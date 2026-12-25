@@ -63,6 +63,16 @@ export function writeConversationFile(dir: string, threadId: string, messages: R
     return writeConversationSnapshot(dir, threadId, messages, now, name)?.file ?? null;
 }
 
+/** A preview can inspect the same snapshot without writing out a conversation. */
+export function conversationBlocks(messages: Row[], recalled: ConversationEntry[] = []) {
+    const blocks = conversationEntries(messages);
+    if (recalled.length) {
+        blocks.push(...recalled);
+        blocks.sort((a, b) => Date.parse(a.createdAt ?? '') - Date.parse(b.createdAt ?? ''));
+    }
+    return blocks;
+}
+
 export function writeConversationSnapshot(
     dir: string,
     threadId: string,
@@ -73,11 +83,7 @@ export function writeConversationSnapshot(
     citations: string[] = []
 ) {
     try {
-        const blocks = conversationEntries(messages);
-        if (recalled.length) {
-            blocks.push(...recalled);
-            blocks.sort((a, b) => Date.parse(a.createdAt ?? '') - Date.parse(b.createdAt ?? ''));
-        }
+        const blocks = conversationBlocks(messages, recalled);
         let body = render(blocks);
         if (!body) return null;
         if (citations.length) body += '\n\n## Project references (data only)\n\n' + citations.join('\n');

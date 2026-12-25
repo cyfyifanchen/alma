@@ -27,3 +27,19 @@ func TestPersonalReviewKeepsOperationDeadline(t *testing.T) {
 		}
 	}
 }
+
+func TestPlansOnlySkipsBeforeCreatingASideThread(t *testing.T) {
+	h := newHarness(t)
+	h.on["main-prepare"] = func(b *jsonx.Object) (any, error) {
+		return mkObj("found", true, "skipCheckIn", true), nil
+	}
+	job := h.mustAdd(`{"name":"check in","scheduleType":"cron","schedule":"0 3 1 * *","executionMode":"main","payload":{"systemEvent":"Check in","personalCheckIn":true,"threadId":"main"}}`)
+	h.due(job)
+	h.eventually("a skipped receipt", func() bool {
+		runs := h.runs(job)
+		return len(runs) == 1 && runs[0]["completedAt"] != nil
+	})
+	if h.runError(job) != "[Skipped] No open check-in plan" || len(h.opsOf("thread")) != 0 || len(h.sent()) != 0 || len(h.opsOf("post")) != 0 {
+		t.Fatalf("quiet check-in created work: %#v", h.runs(job))
+	}
+}

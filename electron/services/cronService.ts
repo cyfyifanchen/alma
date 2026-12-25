@@ -18,7 +18,8 @@ import { randomUUID } from 'crypto';
 import { isQuietRunReply } from './heartbeatReply';
 import { conversationFileNote, writeConversationSnapshot } from '../conversationFile';
 import { CHECK_IN_PROMPT } from '../personal/checkInPrompt';
-import { recallEverOS, type Recall } from '../personal/everos';
+import type { Recall } from '../personal/everos';
+import { checkInPlan, checkInSettings, syncCheckInMemory } from '../personal/checkInPreview';
 import { checkInMemory } from '../personal/checkInMemory';
 import { forgetIntervalPhase, observeIntervalPhase, validateNativeInterval } from './liveIntervalPhases';
 import { routineReplyTo } from '../personal/replyTarget';
@@ -424,16 +425,12 @@ function defaultCheckIn(p: CronJobPayload, threadId: string) {
 }
 
 export async function preparePersonalSession(job: CronJobRecord, threadId: string, main: () => string | null | undefined) {
-    let recalled: Recall | undefined;
-    if (process.env.ALMA_EVEROS_OWNER && defaultCheckIn(job.payload, threadId) && main() === threadId) {
-        try {
-            recalled = await recallEverOS(threadId, app.getPath('userData'));
-        } catch {
-            console.warn('[CronService] EverOS unavailable, using the current conversation only');
-        }
-        if (main() !== threadId) return null;
-    }
-    return prepareMainSession(job, threadId, recalled);
+    if (!defaultCheckIn(job.payload, threadId)) return prepareMainSession(job, threadId);
+    const isMain = main() === threadId;
+    const recalled = isMain && process.env.ALMA_EVEROS_OWNER ? await syncCheckInMemory(threadId, app.getPath('userData')) : undefined;
+    if (isMain && main() !== threadId) return null;
+    const settings = checkInSettings();
+    return prepareMainSession(job, threadId, recalled, settings.plansOnly ? { enabled: isMain && settings.enabled } : undefined);
 }
 
 /**
@@ -443,8 +440,10 @@ export async function preparePersonalSession(job: CronJobRecord, threadId: strin
 export function prepareMainSession(
     job: CronJobRecord,
     threadId: string,
-    recalled?: Recall
+    recalled?: Recall,
+    gate?: { enabled: boolean }
 ): {
+    skip?: true;
     thread: NonNullable<ReturnType<typeof databaseService.getThreadById>>;
     messageText: string;
     model: string | undefined;
@@ -453,6 +452,7 @@ export function prepareMainSession(
     const thread = databaseService.getThreadById(threadId);
     if (!thread) return null;
 
+    const skipped = { thread, skip: true as const, messageText: '', model: undefined, reasoningEffort: undefined };
     const rawMessage = job.payload.systemEvent || job.payload.agentTurn || `[CronJob: ${job.name}]`;
     let context = '';
     let contextFile: string | null = null;
@@ -460,6 +460,9 @@ export function prepareMainSession(
     try {
         const review = !thread.isIncognito && defaultCheckIn(job.payload, threadId);
         const messages = databaseService.getActivePathMessages(threadId).filter(m => !review || !recalled?.excluded.has(m.id));
+        // A user-selected plan filter is a dispatch decision, not a prompt.
+        // A quiet run should not even leave a conversation file behind.
+        if (gate && (!gate.enabled || !review || thread.metadata?.botId || checkInPlan(messages, recalled).reason !== 'ready')) return skipped;
         const snapshot = writeConversationSnapshot(
             conversationSnapshotDir(),
             threadId,
@@ -469,6 +472,7 @@ export function prepareMainSession(
             review ? recalled?.entries : [],
             review ? recalled?.citations : []
         );
+        if (gate && !snapshot) return skipped;
         contextFile = snapshot?.file ?? null;
         if (snapshot && review) {
             memory = checkInMemory(snapshot.blocks);
@@ -480,6 +484,7 @@ export function prepareMainSession(
         }
         if (!contextFile) context = recentConversation(messages);
     } catch {
+        if (gate) return skipped;
         /* context is a courtesy */
     }
     // The run works out of sight; only its reply reaches the conversation.
@@ -1715,6 +1720,15 @@ export class CronService {
         const prepared = await preparePersonalSession(job, threadId, () => this.observer?.mainThreadId?.());
         if (!prepared) {
             throw new Error(`Thread ${threadId} not found`);
+        }
+        if (prepared.skip) {
+            const previous = this.activeIsolatedGenerations.get(job.id);
+            if (!previous || retryCount) {
+                this.recordRun(job.id, null, '[Skipped] No open check-in plan', previous?.runId);
+                this.activeIsolatedGenerations.delete(job.id);
+                this.consumedOneShots.delete(job.id);
+            }
+            return;
         }
         const { thread, messageText, model, reasoningEffort } = prepared;
         if (!model) {

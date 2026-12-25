@@ -300,6 +300,21 @@ func (s *Service) executeMainSession(t *task, job any, retryCount int) error {
 	if get(prep, "found") != true {
 		return fmt.Errorf("Thread %s not found", tid)
 	}
+	// A declined personal check-in is an ordinary quiet skip, including
+	// on a retry. Never open a side thread or ask a model to say nothing.
+	if get(prep, "skipCheckIn") == true && get(payload, "personalCheckIn") == true {
+		runID := ""
+		if previous := s.active[k]; previous != nil {
+			if retryCount == 0 {
+				return nil
+			}
+			runID = previous.runID
+		}
+		s.recordRun(t, id, nil, "[Skipped] No open check-in plan", runID)
+		delete(s.active, k)
+		delete(s.consumed, k)
+		return nil
+	}
 	model := get(prep, "model")
 	if !truthy(model) {
 		model = s.pickModel()

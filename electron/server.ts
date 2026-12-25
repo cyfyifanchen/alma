@@ -803,6 +803,7 @@ import {
     type CronRunObserver,
     type RoutineReplyMeta,
 } from './services/cronService';
+import { previewCheckIn } from './personal/checkInPreview';
 import { forgetIntervalPhase, observeIntervalPhase, setIntervalPhaseSource } from './services/liveIntervalPhases';
 import { writeConversationFile } from './conversationFile';
 import { PersonalAgent, getPersonalAgent, personalStateDir, setPersonalAgent, type PersonalHost } from './personal/personalAgent';
@@ -9105,6 +9106,23 @@ export class APIServer {
         this.app.post('/anthropic-proxy/:providerId/v1/messages', this.handleAnthropicApi.bind(this));
 
         // Memory routes
+        // Only the configured main conversation is eligible. No caller-selected
+        // thread, path, prompt or model. An explicit click may sync local memory.
+        let previewBusy = false;
+        this.app.post('/api/everos/check-in/preview', async (req, res) => {
+            res.set('Cache-Control', 'no-store');
+            if (!req.is('application/json')) return res.sendStatus(415);
+            if (previewBusy) return res.sendStatus(429);
+            previewBusy = true;
+            try {
+                const preview = await previewCheckIn(() => getPersonalAgent()?.mainThreadId(), app.getPath('userData'));
+                return res.json(preview);
+            } catch {
+                return res.sendStatus(503);
+            } finally {
+                previewBusy = false;
+            }
+        });
         this.app.get('/api/memories', this.getMemories.bind(this));
         this.app.get('/api/memories/status', this.getMemoryServiceStatus.bind(this));
         this.app.get('/api/memories/stats', this.getMemoryStats.bind(this));
@@ -45021,6 +45039,7 @@ ${result.logs}
             case 'main-prepare': {
                 const prepared = await preparePersonalSession(b.job as CronJobRecord, String(b.threadId), () => getPersonalAgent()?.mainThreadId());
                 if (!prepared) return { found: false };
+                if (prepared.skip) return { found: true, skipCheckIn: true };
                 return {
                     found: true,
                     messageText: prepared.messageText,

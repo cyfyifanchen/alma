@@ -4,12 +4,18 @@ import { isAbsolute, join } from 'node:path';
 import { redactSecrets } from '../tools/secretRedaction';
 import { databaseService } from '../database-sqlite';
 import { conversationEntries, type ConversationEntry } from '../conversationFile';
-import { checkInMemory, isFollowUpEntry } from './checkInMemory';
+import { assessCheckIn, isFollowUpEntry, type CheckInReason } from './checkInMemory';
 
 type Episode = { id: string; thread: string; timestamp: number; text: string; original?: string; edited?: boolean };
 type Citation = { doc: string; title: string; topic: string; ref: string; text: string };
-type Response = { history: Episode[]; excluded: string[]; knowledge?: Citation[] };
-export type Recall = { entries: ConversationEntry[]; excluded: Set<string>; citations: string[] };
+type Response = { history: Episode[]; excluded: string[]; knowledge?: Citation[]; indexed?: boolean };
+export type Recall = {
+    entries: ConversationEntry[];
+    excluded: Set<string>;
+    citations: string[];
+    scope?: 'markdown' | 'indexed' | 'chat' | 'unavailable';
+    reason?: CheckInReason;
+};
 const safeId = /^[a-zA-Z0-9_-]{1,160}$/;
 
 /** Only a complete pre-index record may survive a failed child process. */
@@ -55,7 +61,7 @@ function exchange(python: string, script: string, input: object): Promise<Respon
 }
 
 export async function recallEverOS(threadId: string, dataDir: string): Promise<Recall> {
-    const empty: Recall = { entries: [], excluded: new Set(), citations: [] };
+    const empty: Recall = { entries: [], excluded: new Set(), citations: [], scope: 'chat' };
     const { ALMA_EVEROS_PYTHON: python, ALMA_EVEROS_BRIDGE: script, ALMA_EVEROS_OWNER: owner } = process.env;
     if (!python || !script || !owner || !isAbsolute(python) || !isAbsolute(script) || !safeId.test(owner) || !safeId.test(threadId)) return empty;
     function memoryAllowed() {
@@ -119,7 +125,6 @@ export async function recallEverOS(threadId: string, dataDir: string): Promise<R
         const corrected = { ...entry, text: row.text };
         if (isFollowUpEntry(corrected)) history.push(corrected);
     }
-    const selected = new Set<ConversationEntry>();
     // A cancellation or earlier nudge can live in another conversation. Keep a
     // stale plan out of the snapshot when the user reopens its original thread.
     const withdrawn = new Set<ConversationEntry>();
@@ -129,7 +134,9 @@ export async function recallEverOS(threadId: string, dataDir: string): Promise<R
         if (entry) originals.set(entry, msg.id);
     }
     const combined = [...history, ...originals.keys()].sort((a, b) => Date.parse(a.createdAt ?? '') - Date.parse(b.createdAt ?? ''));
-    checkInMemory(combined, new Date(now), selected, withdrawn);
+    const review = assessCheckIn(combined, new Date(now), withdrawn);
+    const selected = new Set(review.leads.map(lead => lead.entry));
+    if (review.preference) selected.add(review.preference.entry);
     for (const row of withdrawn) {
         const id = originals.get(row);
         if (id) excluded.add(id);
@@ -149,5 +156,5 @@ export async function recallEverOS(threadId: string, dataDir: string): Promise<R
             if (citations.length === 2) break;
         }
     }
-    return { entries, excluded, citations };
+    return { entries, excluded, citations, reason: review.reason, scope: result.indexed ? 'indexed' : 'markdown' };
 }

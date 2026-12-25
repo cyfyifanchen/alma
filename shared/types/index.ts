@@ -246,6 +246,7 @@ export interface AppSettings {
     // Memory settings (for semantic memory/RAG)
     memory: {
         enabled: boolean; // Master toggle for memory features
+        checkInPlansOnly?: boolean; // Skip default personal check-ins without an open lead, before generation
         autoSummarize: boolean; // Automatically summarize conversations and store memories
         autoRetrieve: boolean; // Automatically retrieve relevant memories before chat
         maxRetrievedMemories: number; // Maximum number of memories to inject (1-20)
