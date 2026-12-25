@@ -257,7 +257,7 @@ func (a *App) n2PersonalRouting(c *ui.Context, p *theme.Palette, st *d6State, ov
 							if open {
 								icon = apIChevronDown
 							}
-							ui.Icon(c, icon).Size(14, 14).Shrink(0).TextColor(p.MutedForeground)
+							ui.Icon(c, icon).Size(sgDisclosureIcon, sgDisclosureIcon).Shrink(0).TextColor(p.MutedForeground)
 						}
 						d6Sm(c, p, x.App).MaxLines(1).Ellipsis("…").Grow(1).Basis(0).MinWidth(0)
 						if x.Count > 0 {
@@ -293,7 +293,7 @@ func (a *App) n2PersonalRouting(c *ui.Context, p *theme.Palette, st *d6State, ov
 // n2ChatRows lists an open app's chats, each with its own switch, indented
 // under the app's row.
 func (a *App) n2ChatRows(c *ui.Context, p *theme.Palette, st *d6State, r api.D6Routing, x api.N2NotificationApp, chats []api.N2NotificationChat) {
-	ui.Column(c.Key("n2-chats-"+x.BundleID)).Padding(0, sgListItemPad, sgFieldY/2, sgListItemPad+14+sgInlineX).Children(func() {
+	ui.Column(c.Key("n2-chats-"+x.BundleID)).Padding(0, sgListItemPad, sgFieldY/2, sgListItemPad+sgDisclosureIcon+sgInlineX).Children(func() {
 		for _, ch := range chats {
 			key := n2ChatKey(x.BundleID, ch.Name)
 			on := !slices.Contains(r.MutedChats, key)
@@ -352,7 +352,7 @@ func (a *App) n2NameField(c *ui.Context, p *theme.Palette, st *d6State, r api.D6
 	if !d.focus && (!d.seen || joined != d.synced) {
 		d.text, d.synced, d.seen = joined, joined, true
 	}
-	ui.Row(c.Key("n2-names-"+key)).AlignItems(ui.Center).Gap(sgRowGapX).Children(func() {
+	ui.Row(c.Key("n2-names-" + key)).AlignItems(ui.Center).Gap(sgRowGapX).Children(func() {
 		d6Sm(c, p, label).Grow(1).Basis(0).MinWidth(0)
 		in := g3ShellInput(c.Key("in"), p, &d.text, i18n.T("settings.personal.notificationNamesPlaceholder", "Names, comma separated")).
 			Width(240).Shrink(1).MinWidth(140).FocusBind(&d.bind, 1)

@@ -388,9 +388,9 @@ func (a *App) mcServerCard(c *ui.Context, p *theme.Palette, st *mcState, s api.M
 // mcToolList is a connected server's tools under its card: each name in
 // mono with its description beside it, two lines at most (Discord: xinmm).
 func mcToolList(c *ui.Context, p *theme.Palette, tools []api.CmpMCPTool) {
-	ui.Column(c).Padding(6.5, sgCodePadX).Radius(sgCodeRadius).Background(p.Muted).Gap(6.5).Children(func() {
+	ui.Column(c).Padding(2*sgRemStep, sgCodePadX).Radius(sgCodeRadius).Background(p.Muted).Gap(2 * sgRemStep).Children(func() {
 		for _, t := range tools {
-			ui.Column(c.Key("tl-" + t.Name)).Gap(1).MinWidth(0).Children(func() {
+			ui.Column(c.Key("tl-" + t.Name)).Gap(sgToolSubtitleY).MinWidth(0).Children(func() {
 				g4Text(c, t.Name, textXs, 16, 600, p.Foreground).Font(theme.FontMono).MaxLines(1).Ellipsis("…")
 				if d := strings.TrimSpace(t.Description); d != "" {
 					g4Xs(c, d, p.MutedForeground).MaxLines(2).Ellipsis("…")

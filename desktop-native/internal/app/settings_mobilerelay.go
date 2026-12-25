@@ -469,7 +469,7 @@ func (a *App) settingsMobileRelay(c *ui.Context, p *theme.Palette) {
 					}
 					xs(desc, p.MutedForeground).Margin(sgTextY, 0, 0, 0)
 					guideLabel := T("settings.mobileRelay.selfHostedInstallGuide", "How to install")
-					b := ui.ButtonBase(c.Key("mr-selfhost-guide")).Row().Gap(3.25).AlignItems(ui.Center).AlignSelf(ui.Start).Shrink(0).
+					b := ui.ButtonBase(c.Key("mr-selfhost-guide")).Row().Gap(sgRemStep).AlignItems(ui.Center).AlignSelf(ui.Start).Shrink(0).
 						Margin(sgTextY, 0, 0, 0).Label(guideLabel)
 					if b.Clicked() {
 						c.OpenURL(guideURL)

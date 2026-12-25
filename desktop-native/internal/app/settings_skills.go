@@ -150,7 +150,7 @@ func skAgentsOffered(sk api.SKSkill) bool {
 // the path chip. It reports whether it was toggled.
 func skAgentsCheck(c *ui.Context, p *theme.Palette, on bool) bool {
 	label := g4T("settings.skills.codingAgents", "Coding agents")
-	row := ui.ButtonBase(c.Key("sk-agents")).Height(sgTinyBtn).Padding(0, sgTinyPad).Radius(sgCodeRadius).Gap(6).AlignItems(ui.Center).Label(label).Shrink(0)
+	row := ui.ButtonBase(c.Key("sk-agents")).Height(sgTinyBtn).Padding(0, sgTinyPad).Radius(sgCodeRadius).Gap(sgIconX).AlignItems(ui.Center).Label(label).Shrink(0)
 	if row.Hovered() {
 		row.Background(rowHover(p))
 	}

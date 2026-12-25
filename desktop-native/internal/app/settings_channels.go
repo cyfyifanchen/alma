@@ -1332,7 +1332,7 @@ func (a *App) chBindings(c *ui.Context, p *theme.Palette, st *chState, platform,
 							if curPrompt != "" {
 								promptLabel = T("settings.channelBindings.editPromptButton", "Edit prompt")
 							}
-							pb := ui.ButtonBase(c.Key("prompt-btn")).Height(20).Padding(0, 6).Shrink(0).Radius(swCardRadius).
+							pb := ui.ButtonBase(c.Key("prompt-btn")).Height(20).Padding(0, sgStep6).Shrink(0).Radius(swCardRadius).
 								AlignItems(ui.Center).Justify(ui.Center).Label(promptLabel)
 							pFg := p.MutedForeground
 							if editing || curPrompt != "" {

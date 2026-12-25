@@ -50,7 +50,7 @@ func (a *App) readCheckIn(st *checkInState) {
 
 func (a *App) settingsCheckIns(c *ui.Context, p *theme.Palette) {
 	st := pageState[checkInState](&a.sw, "checkins")
-	page := ui.Column(c.Key("checkins-page")).Gap(14)
+	page := ui.Column(c.Key("checkins-page")).Gap(sgCheckInGap)
 	if g3Mounted(page) {
 		st.clear()
 	}
@@ -64,10 +64,10 @@ func (a *App) settingsCheckIns(c *ui.Context, p *theme.Palette) {
 	page.Children(func() {
 		hasExample := checkins.HasExample()
 		if hasExample {
-			ui.Row(c.Key("mode")).AlignItems(ui.Center).Gap(4).Children(func() {
+			ui.Row(c.Key("mode")).AlignItems(ui.Center).Gap(sgChipGap).Children(func() {
 				for i, key := range []string{"live", "example"} {
 					chosen := st.sample == (i == 1)
-					b := ui.ButtonBase(c.Key(key)).Label(checkins.Text(key)).Selected(chosen).Radius(8).Padding(7, 12)
+					b := ui.ButtonBase(c.Key(key)).Label(checkins.Text(key)).Selected(chosen).Radius(8).Padding(sgModePadY, sgButtonX)
 					fg := p.MutedForeground
 					if chosen || b.Hovered() {
 						b.Background(p.Muted)
@@ -108,7 +108,7 @@ func (a *App) settingsCheckIns(c *ui.Context, p *theme.Palette) {
 		} else {
 			checkins.Live(c, p, st.preview, on)
 		}
-		ui.Row(c.Key("actions")).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Row(c.Key("actions")).Gap(sgInlineX).AlignItems(ui.Center).Children(func() {
 			label := "preview"
 			if st.loading {
 				label = "checking"

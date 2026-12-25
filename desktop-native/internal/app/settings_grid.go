@@ -196,6 +196,18 @@ const (
 	sgSubformRule = 2
 	sgSubformPadX = 12
 
+	// The check-in preview and the mode buttons above it.
+	sgCheckInGap = 14
+	sgModePadY   = 7
+
+	// Compact lists, including the bot and tool lists. The expandable
+	// notification rows indent their children by one chevron and its gap.
+	sgDisclosureIcon = 14
+	sgCompactRowPadY = 5
+	sgBotSubtitleY   = 1.5
+	sgToolSubtitleY  = 1
+	sgRemStep        = 3.25 // a quarter of the original 13pt rem
+
 	// Lists and tables.
 	sgListGap      = 8   // one item card of a list on the page → the next (an MCP server, a skill, a plugin, a hook, a task)
 	sgCardListGap  = 10  // one item of a list inside a card → the next
