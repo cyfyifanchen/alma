@@ -20,6 +20,7 @@
  * cron store, so it is shared by nothing else and survives restarts.
  */
 
+import { CHECK_IN_PROMPT, CHECK_IN_PROMPT_BEFORE, CHECK_IN_SCHEDULE } from './checkInPrompt';
 import { conversationFileNote } from '../conversationFile';
 import type { PersonalAgentApi } from './goBridge';
 import { DONE_MEANS, stopBrief, type HerdrTaskStop } from '../herdr/watch';
@@ -256,14 +257,7 @@ export interface PersonalHost {
     updateNoticeMeta(messageId: string, meta: PersonalNoticeMeta): void;
     createThread(title: string, model: string, metadata: Record<string, unknown>): string;
     /** Start a turn (or fold into the running one). */
-    startTurn(
-        threadId: string,
-        model: string,
-        text: string,
-        source: string,
-        metadata?: Record<string, unknown>,
-        reasoningEffort?: string
-    ): Promise<void>;
+    startTurn(threadId: string, model: string, text: string, source: string, metadata?: Record<string, unknown>, reasoningEffort?: string): Promise<void>;
     messageText(messageId: string): string | null;
     /** Whether the stored reply ended through AttemptCompletion with a result. */
     endedOnCompletion?(messageId: string): boolean;
@@ -350,23 +344,7 @@ export const FOLLOWUP_SOURCE = 'personal-followup';
 export const FOLLOWUP_TEXT =
     '[System: Your last message told the user you would do something. Do it now with your tools (or dispatch it with `alma personal dispatch` if it is a long job). Do not send another message about what you are going to do. When it is done, text the user in a sentence or two what you did or found. If it is already done, or it is already under way and waiting on something (a job you handed off, CI, a build), do not start it again and do not restate your last message: reply exactly "(no output)".]';
 
-/** When Alma looks around and decides whether to text first. */
-export const CHECK_IN_SCHEDULE = '30 9,13,17,21 * * *';
-const CHECK_IN_CALENDAR =
-    "- their calendar, reminders or anything else you can check that matters today. A calendar event is today's only when today is between its startDay and endDay; a date range you ask for includes its last day.";
-export const CHECK_IN_PROMPT = [
-    "Check in on the user the way a close friend who also handles things for them would. Look at what's going on before deciding:",
-    '- the conversation above: anything you promised to follow up on, a plan or deadline they mentioned, something they were worried about;',
-    '- `alma personal runs` for background work that finished, failed or is waiting for them;',
-    CHECK_IN_CALENDAR,
-    'If there is something genuinely worth saying — a reminder at the right moment, a follow-up on what they told you, a heads-up, a result — text them about it in one or two short sentences, in the language you two use.',
-    'Do not text if there is nothing specific to say, if you already texted them in the last few hours and they have not replied, or if it would just be a greeting or small talk. In that case reply exactly "(no output)".',
-].join('\n');
-/** What a routine made before 0.4.2987 was given; one the user rewrote is theirs. */
-export const CHECK_IN_PROMPT_BEFORE = CHECK_IN_PROMPT.replace(
-    CHECK_IN_CALENDAR,
-    '- their calendar, reminders or anything else you can check that matters today.'
-);
+export { CHECK_IN_PROMPT, CHECK_IN_PROMPT_BEFORE, CHECK_IN_SCHEDULE };
 
 /** Next to the cron store; `devDataDir` is the dev-only ALMA_USER_DATA_DIR override. */
 export function personalStateDir(devDataDir?: string | null): string {

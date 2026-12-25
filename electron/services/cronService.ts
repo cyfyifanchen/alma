@@ -16,7 +16,9 @@ import { getAssistantResponseText, getFinalResponseText, getRoutineCardParts } f
 import { WebSocket } from 'ws';
 import { randomUUID } from 'crypto';
 import { isQuietRunReply } from './heartbeatReply';
-import { conversationFileNote, writeConversationFile } from '../conversationFile';
+import { conversationFileNote, writeConversationSnapshot } from '../conversationFile';
+import { CHECK_IN_PROMPT } from '../personal/checkInPrompt';
+import { checkInMemory } from '../personal/checkInMemory';
 import { forgetIntervalPhase, observeIntervalPhase, validateNativeInterval } from './liveIntervalPhases';
 import { routineReplyTo } from '../personal/replyTarget';
 import { getProjectRunDefaults } from '../projectCard';
@@ -361,12 +363,7 @@ function clipMiddle(text: string, max: number): string {
  * A long one keeps its start and its end, where the question or the offer is;
  * the newest reply gets the most room.
  */
-export function recentConversation(
-    messages: Array<{ message: { role?: string; parts?: unknown } }>,
-    max = 8,
-    clipAt = 400,
-    lastReplyAt = 1600
-): string {
+export function recentConversation(messages: Array<{ message: { role?: string; parts?: unknown } }>, max = 8, clipAt = 400, lastReplyAt = 1600): string {
     const said: Array<{ role: string; text: string }> = [];
     for (const m of messages.slice(-24)) {
         const role = m.message?.role;
@@ -440,9 +437,24 @@ export function prepareMainSession(
     const rawMessage = job.payload.systemEvent || job.payload.agentTurn || `[CronJob: ${job.name}]`;
     let context = '';
     let contextFile: string | null = null;
+    let memory = '';
     try {
         const messages = databaseService.getActivePathMessages(threadId);
-        contextFile = writeConversationFile(conversationSnapshotDir(), threadId, messages);
+        const snapshot = writeConversationSnapshot(conversationSnapshotDir(), threadId, messages);
+        contextFile = snapshot?.file ?? null;
+        const p = job.payload;
+        if (
+            snapshot &&
+            !thread.isIncognito &&
+            p.personalCheckIn === true &&
+            p.threadId === threadId &&
+            p.systemEvent === CHECK_IN_PROMPT &&
+            !p.deliverTo &&
+            !p.viaAgent &&
+            !p.agentTurn
+        ) {
+            memory = checkInMemory(snapshot.blocks);
+        }
         if (!contextFile) context = recentConversation(messages);
     } catch {
         /* context is a courtesy */
@@ -454,6 +466,7 @@ export function prepareMainSession(
         job.payload.deliverTo
             ? `[System: This is your scheduled routine "${job.name}". Your ENTIRE response will be sent directly to ${getDeliveryPlatform(job.payload)} target ${job.payload.deliverTo}. Output ONLY the final content — no meta-commentary. If there is NOTHING to report, output EXACTLY "(no output)" and nothing else.]`
             : `[System: This is your scheduled routine "${job.name}", running quietly in the background; the user never sees this thread. Do what it asks, silently. Your final reply is posted into your conversation with the user as a message from you, so write exactly that message, in the conversation's language and voice — no meta-commentary, no mention of routines, cron or this thread. If there is nothing worth telling the user right now, reply EXACTLY "(no output)" and nothing else.]`,
+        ...(memory ? ['', memory] : []),
         ...(contextFile ? ['', conversationFileNote(contextFile)] : context ? ['', 'The conversation so far (latest last), for context only:', context] : []),
     ].join('\n');
 
@@ -477,7 +490,9 @@ export class CronService {
     private sendToFeishu: ((chatId: string, text: string) => Promise<void>) | null = null;
     private sendToLark: ((chatId: string, text: string) => Promise<void>) | null = null;
     /** Posts a routine's reply into a conversation; null while that conversation is busy. */
-    private postToThread: ((threadId: string, text: string, meta: RoutineReplyMeta, replyTo?: ChatMessageReplyTo, cards?: Record<string, unknown>[]) => string | null) | null = null;
+    private postToThread:
+        | ((threadId: string, text: string, meta: RoutineReplyMeta, replyTo?: ChatMessageReplyTo, cards?: Record<string, unknown>[]) => string | null)
+        | null = null;
     // Track active isolated generations: jobId -> threadId
     private activeIsolatedGenerations = new Map<string, ActiveGeneration>();
     private consumedOneShots = new Set<string>();
@@ -864,7 +879,9 @@ export class CronService {
         }
     }
 
-    setPostToThread(fn: (threadId: string, text: string, meta: RoutineReplyMeta, replyTo?: ChatMessageReplyTo, cards?: Record<string, unknown>[]) => string | null): void {
+    setPostToThread(
+        fn: (threadId: string, text: string, meta: RoutineReplyMeta, replyTo?: ChatMessageReplyTo, cards?: Record<string, unknown>[]) => string | null
+    ): void {
         this.postToThread = fn;
     }
 

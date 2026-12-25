@@ -8,7 +8,7 @@ import { redactSecrets } from './tools/secretRedaction';
  * up, verbatim, as the run's first message).
  */
 
-type Row = { createdAt?: string | null; message: { role?: string; parts?: unknown } };
+type Row = { metadata?: { personal?: { type?: string; jobId?: string } } | null; createdAt?: string | null; message: { role?: string; parts?: unknown } };
 
 /** Keep at most this many messages, latest last. */
 const MAX_MESSAGES = 400;
@@ -29,19 +29,28 @@ function safeTextOf(parts: unknown): string {
     return redactSecrets(textOf(parts));
 }
 
-/** The user and assistant text of a conversation, oldest first, unclipped, credentials masked. */
-export function conversationTranscript(messages: Row[], max = MAX_MESSAGES): string {
-    const blocks: string[] = [];
+export type ConversationEntry = { role: 'user' | 'assistant'; text: string; createdAt?: string | null; personal?: NonNullable<Row['metadata']>['personal'] };
+
+function entries(messages: Row[], max: number): ConversationEntry[] {
+    const blocks: ConversationEntry[] = [];
     for (const m of messages) {
         const role = m.message?.role;
         if (role !== 'user' && role !== 'assistant') continue;
         const text = safeTextOf(m.message.parts);
         // Earlier routine prompts are not the conversation.
         if (!text || /^\[System Event - CronJob /.test(text)) continue;
-        const at = m.createdAt ? ` · ${m.createdAt}` : '';
-        blocks.push(`## ${role}${at}\n\n${text}`);
+        blocks.push({ role, text, createdAt: m.createdAt, personal: m.metadata?.personal });
     }
-    return blocks.slice(-max).join('\n\n');
+    return blocks.slice(-max);
+}
+
+function render(blocks: ConversationEntry[]): string {
+    return blocks.map(({ role, text, createdAt }) => `## ${role}${createdAt ? ' · ' + createdAt : ''}\n\n${text}`).join('\n\n');
+}
+
+/** The user and assistant text of a conversation, oldest first, unclipped, credentials masked. */
+export function conversationTranscript(messages: Row[], max = MAX_MESSAGES): string {
+    return render(entries(messages, max));
 }
 
 /**
@@ -51,8 +60,13 @@ export function conversationTranscript(messages: Row[], max = MAX_MESSAGES): str
  * than a week in `dir` are swept on every write.
  */
 export function writeConversationFile(dir: string, threadId: string, messages: Row[], now = Date.now(), name?: string): string | null {
+    return writeConversationSnapshot(dir, threadId, messages, now, name)?.file ?? null;
+}
+
+export function writeConversationSnapshot(dir: string, threadId: string, messages: Row[], now = Date.now(), name?: string) {
     try {
-        const body = conversationTranscript(messages);
+        const blocks = entries(messages, MAX_MESSAGES);
+        const body = render(blocks);
         if (!body) return null;
         fs.mkdirSync(dir, { recursive: true });
         for (const name of fs.readdirSync(dir)) {
@@ -65,7 +79,7 @@ export function writeConversationFile(dir: string, threadId: string, messages: R
         }
         const file = path.join(dir, `${(name || `${threadId}-${now}`).replace(/[^\w.-]/g, '_')}.md`);
         fs.writeFileSync(file, `# Conversation ${threadId}\n\nOldest first; the latest message is at the end.\n\n${body}\n`);
-        return file;
+        return { file, blocks };
     } catch (err) {
         console.warn('[conversationFile] write failed:', err instanceof Error ? err.message : err);
         return null;
