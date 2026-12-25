@@ -1,0 +1,40 @@
+{
+  "zh": {
+    "title": "我只说了声早。",
+    "copy": "换了个对话，她还记得改期。\n复盘取消后，她没再提。",
+    "panels": [
+      [
+        "我只说了声早。",
+        "原版只读到新对话。接上 EverOS，\n她记得复盘改到了十一点。"
+      ],
+      [
+        "复盘取消了。",
+        "我开了「只跟进待办」。\n这一次，她没问模型。"
+      ],
+      [
+        "她没再提。",
+        "又换了个对话，取消依然有效。\n三次检查，原版请求 {before} 次，她只请求 {after} 次。"
+      ]
+    ],
+    "note": "模拟对话回放   ·   cyfyifanchen.github.io/alma/zh/"
+  },
+  "en": {
+    "title": "“Morning.”",
+    "copy": "New chat. She remembered 11 AM.\nI cancelled. She let it go.",
+    "panels": [
+      [
+        "Just “Morning.”",
+        "The original saw one word.\nAlma with EverOS remembered 11 AM."
+      ],
+      [
+        "I cancelled.",
+        "With Plans only on, Alma skipped\nthe next model request."
+      ],
+      [
+        "A new chat. Still quiet.",
+        "Across three checks, the original made\n{before} requests. Plans only made {after}."
+      ]
+    ],
+    "note": "Sample replay   ·   cyfyifanchen.github.io/alma/"
+  }
+}

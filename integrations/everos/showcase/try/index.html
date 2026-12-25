@@ -7,10 +7,10 @@
 <link rel="icon" href="data:,">
 <title>Sample day · Alma × EverOS</title>
 <style>
-html,body{margin:0;height:100%;font-family:system-ui,sans-serif;color:#163e35;background:#fafaf8}
+html,body{margin:0;height:100%;font-family:system-ui,sans-serif;color:#113d68;background:#f4f6fb}
 body{display:grid;place-items:center}
 main{max-width:360px;text-align:center;padding:24px}
-b{font-weight:650;letter-spacing:-.05em;font-size:23px}
+b{font-weight:650;letter-spacing:-.032em;font-size:23px}
 p{line-height:1.6;font-size:14px}
 a{color:inherit}
 html.embedded.fitted .mygo-window>canvas{touch-action:pan-y pinch-zoom;overscroll-behavior:auto}
@@ -49,7 +49,7 @@ html.embedded.fitted .mygo-window>canvas{touch-action:pan-y pinch-zoom;overscrol
  }
  try{
    const go=new Go();
-   const response=await fetch('demo.wasm.gz');
+   const response=await fetch('demo.wasm.gz?ep03');
    if(!response.ok)throw new Error('No build');
    const bytes=new Uint8Array(await response.arrayBuffer());
    const binary=bytes[0]===31&&bytes[1]===139 ?

@@ -1,4 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 42 35" fill="none">
-<g stroke-width="4.1"><circle cx="14.5" cy="17.5" r="12" stroke="#12634c"/><circle cx="27.5" cy="17.5" r="12" stroke="#77b779"/></g>
-<path d="M14.5 5.5a12 12 0 0 1 12 12" stroke="#12634c" stroke-width="4.1"/>
+<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <path id="petal" d="M24 23C19 18 13 12 16 5.6Q19 .3 24 2Q29 .3 32 5.6C35 12 29 18 24 23Z"/>
+  </defs>
+  <g fill="#ed4e39">
+    <use href="#petal"/><use href="#petal" transform="rotate(72 24 24)"/>
+    <use href="#petal" transform="rotate(144 24 24)"/><use href="#petal" transform="rotate(216 24 24)"/>
+    <use href="#petal" transform="rotate(288 24 24)"/>
+  </g>
+  <circle cx="24" cy="24" r="4" fill="#fff2b1"/>
 </svg>

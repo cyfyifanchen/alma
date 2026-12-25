@@ -1,9 +1,10 @@
-"""Build the bilingual article from the same public files as the Go sample."""
+"""Build the two public pages from the recorded scheduler and model fixtures."""
 import html
 import json
 import re
 import shutil
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -11,29 +12,53 @@ ASSETS = HERE.parent / "demo" / "check-ins"
 RECEIPTS = HERE.parents[2] / "desktop-native" / "internal" / "checkins" / "samples"
 REPO = "https://github.com/cyfyifanchen/alma"
 URL = "https://cyfyifanchen.github.io/alma/"
+RELEASE = "alma-everos-ep03"
+SHANGHAI = timezone(timedelta(hours=8))
 esc = html.escape
+
+SUN = '<circle cx="12" cy="12" r="4.4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.3 2.3m11.4 11.4L20 20M4 20l2.3-2.3M17.7 6.3 20 4"/>'
+MORNING = '<path d="M1 17h22m-17 4h12m-12-4a6 6 0 0 1 12 0M12 2v5M4 8l2 2m14-2-2 2M1 13h2m18 0h2"/>'
+MOON = '<path d="M21 14a9.4 9.4 0 0 1-12-12 9.7 9.7 0 1 0 12 12Z"/>'
 
 
 def load(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def render(dest, code):
+def render(dest, code, draft=False):
     zh = code == "zh"
-    root = "../" if zh else "./"
     data = load(HERE / f"{code}.json")
     prefix = "zh-" if zh else ""
     before = load(RECEIPTS / f"{prefix}baseline-dispatch.json")
     after = load(RECEIPTS / f"{prefix}full-dispatch.json")
     outputs = load(ASSETS / f"readout-{code}.json")["outputs"]
+    assert [m["at"] for m in before] == [m["at"] for m in after]
+    times = [
+        datetime.fromisoformat(row["at"].replace("Z", "+00:00")).astimezone(SHANGHAI).strftime("%H:%M")
+        for row in after
+    ]
+    chapters, buttons = [], []
+    shorts = data.pop("shorts")
+    totals = dict(
+        before=sum(row["default"]["requests"] for row in before),
+        after=sum(row["plansOnly"]["requests"] for row in after),
+    )
     parts = data.pop("chapters")
-    chapters = []
-    for i, (head, title, body, action) in enumerate(parts):
-        attr = " hidden" if i else ""
-        space = "" if zh else " "
+    assert len(parts) == len(times) == 3
+    for i, (head, body, end, label) in enumerate(parts):
+        tag = "h1" if not i else "h2"
+        hidden = " hidden" if i else ""
+        pressed = "false" if i else "true"
+        icon = [MORNING, SUN, MOON][i]
+        sep = "" if zh else " "
+        line, endline = [esc(text.format(**totals)) for text in shorts[i]]
         chapters.append(
-            f'<div class="chapter" data-next="{esc(action)}"{attr}>'
-            f"<h1><span>{esc(head)}</span>{space}{esc(title)}</h1><p>{esc(body)}</p></div>"
+            f'<div class="chapter"{hidden}><{tag}>{esc(head)}</{tag}>'
+            f'<p data-line="{line}" data-end="{endline}">{esc(body)}{sep}<span>{esc(end)}</span></p></div>'
+        )
+        buttons.append(
+            f'<button type="button" aria-pressed="{pressed}" aria-label="{times[i]} · {esc(label)}">'
+            f'<svg viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>{times[i]}</button>'
         )
     rows = []
     for name, (receipts, mode) in zip(
@@ -44,26 +69,36 @@ def render(dest, code):
         rows.append(f'<tr><th scope="row">{esc(name)}</th>{cells}</tr>')
     data.update(
         lang="zh-CN" if zh else "en", code=code, otherCode="en" if zh else "zh-CN",
-        root=root, canonical=URL + ("zh/" if zh else ""), here="./",
-        other="../" if zh else "zh/", repo=REPO, next=parts[0][3],
+        font="noto-sc" if zh else "eb-garamond",
+        root="../" if zh else "./", canonical=URL + ("zh/" if zh else ""),
+        other="../" if zh else "zh/", repo=REPO,
+        siteName=URL.removeprefix("https://") + ("zh/" if zh else ""),
         raw=REPO + "/blob/main/integrations/everos/demo/check-ins",
+        release=REPO + "/releases/tag/" + RELEASE,
+        setupURL=REPO + ("/blob/main/README.zh-CN.md" if zh else "/tree/main/integrations/everos"),
         baselineQuote=outputs["baseline"]["open"], answer=outputs["full"]["open"],
     )
     tokens = {k: esc(v) for k, v in data.items()}
-    tokens.update(chapters="\n".join(chapters), rows="\n".join(rows))
+    tokens.update(
+        chapters="\n".join(chapters), rows="\n".join(rows), timelineButtons="\n".join(buttons),
+        columns="".join(f'<th scope="col">{t}</th>' for t in times),
+    )
+    page = re.sub(r"@@(\w+)@@", lambda m: tokens[m[1]], (HERE / "page.html").read_text())
     path = dest / "zh" if zh else dest
     path.mkdir(parents=True, exist_ok=True)
-    page = re.sub(r"@@(\w+)@@", lambda m: tokens[m[1]], (HERE / "page.html").read_text())
     (path / "index.html").write_text(page, encoding="utf-8")
     media = dest / "media"
     media.mkdir(exist_ok=True)
     for source, target in [
         (f"{code}-preview.png", f"desktop-{code}.png"),
-        (f"social-{code}.png", f"social-{code}.png"),
+        (f"social-{code}.jpg", f"blue-{code}.jpg"),
         (f"poster-{code}.png", f"poster-{code}.png"),
-        (f"Alma-EverOS-EP02-{code}-16x9.mp4", f"replay-{code}.mp4"),
+        (f"portrait-{code}.png", f"portrait-{code}.png"),
+        (f"Alma-EverOS-EP03-{code}-4x5.mp4", f"portrait-{code}.mp4"),
+        (f"Alma-EverOS-EP03-{code}-9x16.mp4", f"short-{code}.mp4"),
+        (f"Alma-EverOS-EP03-{code}-16x9.mp4", f"replay-{code}.mp4"),
     ]:
-        if not (ASSETS / source).is_file() and "--draft" in sys.argv:
+        if not (ASSETS / source).is_file() and draft:
             continue
         shutil.copyfile(ASSETS / source, media / target)
 
@@ -71,7 +106,9 @@ def render(dest, code):
 if __name__ == "__main__":
     dest = Path(sys.argv[1])
     for code in ("en", "zh"):
-        render(dest, code)
+        render(dest, code, "--draft" in sys.argv)
     for name in ("story.js", "style.css", "mark.svg", "try/index.html"):
         (dest / name).parent.mkdir(exist_ok=True)
         shutil.copyfile(HERE / name, dest / name)
+    for directory in ("art", "type"):
+        shutil.copytree(HERE / directory, dest / directory, dirs_exist_ok=True)

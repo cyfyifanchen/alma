@@ -23,7 +23,7 @@ gzip -nc -9 "$tmp/demo.wasm" > "$out/try/demo.wasm.gz"
 goroot="$(go env GOROOT)"
 cp "$goroot/lib/wasm/wasm_exec.js" "$out/try/"
 {
-    for license in ../LICENSE third_party/mygo/LICENSE "$goroot/LICENSE" "$here/lucide-license.txt"; do
+    for license in "$here"/type/*-OFL.txt ../LICENSE third_party/mygo/LICENSE "$goroot/LICENSE" "$here/lucide-license.txt"; do
         cat "$license"
         printf '\n\n'
     done

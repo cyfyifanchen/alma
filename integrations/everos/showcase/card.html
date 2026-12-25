@@ -3,46 +3,65 @@
 <head>
 <meta charset="utf-8">
 <title>Alma × EverOS</title>
+<link rel="stylesheet" href="style.css">
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#103e34;color:#f6f9ef;line-height:1.2;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,"PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
-main{width:100vw;height:100vh;padding:60px 0 55px 66px;display:flex;flex-direction:column;align-items:flex-start}
-.logo{font-size:33px;font-weight:620;letter-spacing:-.055em;display:flex;gap:10px;align-items:center}
-.logo b{font-weight:390;color:#c6efaf}
-.logo svg{width:47px;height:44px;margin-right:4px}
-h1,p{margin:0}
-h1{font-size:77px;line-height:1.02;letter-spacing:-.063em;font-weight:610;margin:auto 0}
-h1 span{display:block;color:#c5efad}
-:lang(zh-CN) h1{font-size:67px;letter-spacing:-.06em;line-height:1.24}
-p{font-size:23px;color:#dfebe5;line-height:1.42;letter-spacing:-.019em}
-.meta{padding-top:19px;border-top:1px solid #ffffff42;width:510px}
-.meta small{font-size:17px;color:#b6d2c7;display:block;margin-top:9px}
-aside{position:fixed;width:644px;height:624px;right:31px;top:50%;transform:translateY(-50%) scale(.885);border-radius:24px;overflow:hidden;background:#f4f4f6;box-shadow:0 20px 50px #00261e55}
-iframe{display:block;width:100%;height:100%;border:0}
+html,body{margin:0;color:white;background:#124773}
+main{position:relative;isolation:isolate;width:100vw;height:100vh}
+.art,.shade{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:55% 37%;z-index:-2}
+.shade{z-index:-1;background:linear-gradient(90deg,rgba(0,22,66,.41),rgba(0,35,86,.17) 42%,transparent 66%)}
+.identity{gap:.24em;line-height:1.25}
+.identity img{height:1.42em;width:1.42em}
+.title,.panel h2{font-family:var(--title);font-weight:470;letter-spacing:-.028em}
+h1,p,h2{margin:0}
+:lang(zh-CN) :is(.title,.panel h2){font-weight:540;letter-spacing:.02em}
+.cover{padding:0 6.2vw}
+.cover .identity{position:absolute;top:8.5vh;font-size:2.8vw}
+.cover .text{position:absolute;top:32.5vh}
+.cover .title{font-size:10.3vw;line-height:1.04;margin-left:-.24em}
+.cover .copy{font-weight:510;font-size:2.27vw;line-height:1.5;margin-top:2.6vh;white-space:pre-line}
+:lang(zh-CN) .cover .title{margin:0;font-size:6.24vw;line-height:1.3}
+:lang(zh-CN) .cover .copy{font-size:2.24vw;line-height:1.68;letter-spacing:.045em;margin-top:4vh}
+.portrait{padding-inline:7.45vw}
+.portrait .art{object-position:50% 46%}
+.portrait .shade{background:linear-gradient(180deg,rgba(0,25,72,.2),rgba(0,18,46,.06) 40%,transparent 63%)}
+.portrait .identity{top:6.3vh;font-size:3.7vw}
+.portrait .text{top:18.2vh}
+.portrait .title{font-size:15.5vw}
+.portrait .copy{font-size:3.74vw;margin-top:1.35vh;line-height:1.51}
+:lang(zh-CN) .portrait .title{font-size:9.56vw}
+:lang(zh-CN) .portrait .copy{font-size:3.72vw;line-height:1.68;margin-top:2.3vh}
+.strip{display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:.32vh;background:white}
+.panel{position:relative;isolation:isolate;overflow:hidden;padding:0 5.85vw;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+.panel header{display:flex;align-items:center;gap:2vw;font-size:2.26vw;font-weight:600;letter-spacing:.012em}
+.panel .identity{font-size:2.5vw}
+.panel:first-child time{border-left:1px solid #ffffff80;padding-left:2vw}
+.panel header svg{display:block;width:1.38em;height:1.38em}
+.panel h2{font-size:5.92vw;line-height:1.1;margin-top:1.65vw}
+.panel .detail{font-size:2.55vw;line-height:1.48;font-weight:510;margin-top:1vw;white-space:pre-line}
+:lang(zh-CN) .panel h2{font-size:4.24vw;line-height:1.35;margin-top:1.95vw}
+:lang(zh-CN) .panel .detail{font-size:2.63vw;line-height:1.55;letter-spacing:.02em;margin-top:1.36vw}
+.panel:nth-child(2) .art{object-position:60% 78%}
+.panel:nth-child(3) .art{object-position:53% 58%}
+.panel .shade{background:linear-gradient(90deg,rgba(0,24,60,.57),rgba(0,30,72,.48) 39%,transparent 63%)}
+.panel:nth-child(3) .shade{background:linear-gradient(90deg,rgba(3,12,45,.77),rgba(4,19,59,.58) 45%,transparent 73%)}
+.panel:last-child .note{margin-top:2.2vw;font-size:1.95vw;letter-spacing:.012em}
 </style>
 </head>
 <body>
-<main>
- <div class="logo"><svg viewBox="0 0 42 35" fill="none" stroke-width="4.1"><circle cx="14.5" cy="17.5" r="12" stroke="#fff"/><circle cx="27.5" cy="17.5" r="12" stroke="#abe797"/><path d="M14.5 5.5a12 12 0 0 1 12 12" stroke="#fff"/></svg>Alma <b>×</b> EverOS</div>
- <h1><span>“Morning.”</span>It remembered<br>the rest.</h1>
- <div class="meta"><p>Three checks. One generation request.</p><small>Plans only · Recorded example · cyfyifanchen/alma</small></div>
-</main>
-<aside><iframe title="Recorded sample"></iframe></aside>
-<script>
-const lang = new URLSearchParams(location.search).get('lang') === 'zh' ? 'zh' : 'en'
-if(lang === 'zh'){
- document.documentElement.lang='zh-CN'
- document.querySelector('h1').innerHTML='<span>只说了声“早”。</span>它还记得改期。'
- document.querySelector('.meta p').textContent='三次检查，一次生成请求。'
- document.querySelector('.meta small').textContent='只跟进待办 · 测试样例 · cyfyifanchen/alma'
-}
-const frame=document.querySelector('iframe')
-window.addEventListener('message',e=>{
- if(e.origin!==location.origin || e.source!==frame.contentWindow || e.data.sample!=='alma-everos') return
- document.querySelector('aside').style.height=(e.data.height+2)+'px'
- document.documentElement.dataset.ready='true'
-})
-frame.src='./try/?lang='+lang
-</script>
+<template id="identity">
+ <div class="identity"><img src="mark.svg" alt="">Alma <span>×</span> EverOS</div>
+</template>
+<template id="cover">
+ <img class="art" alt=""><div class="shade"></div>
+ <div class="text"><h1 class="title"></h1><p class="copy"></p></div>
+</template>
+<template id="panel">
+ <section class="panel">
+   <img class="art" alt=""><div class="shade"></div>
+   <header><time></time></header>
+   <h2></h2><p class="detail"></p>
+ </section>
+</template>
+<main></main>
 </body>
 </html>

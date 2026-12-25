@@ -16,8 +16,8 @@ end = page.index("   const binary=", start)
 page = page[:start] + "   const bytes=Uint8Array.from(atob('" + wasm + "'),c=>c.charCodeAt(0));\n" + page[end:]
 page = page.replace('</style>', """
 body>.mygo-window{top:58px!important}
-header{position:fixed;inset:0 0 auto;height:58px;display:flex;align-items:center;padding:0 max(12px,calc((100vw - 836px)/2));gap:16px;font-size:14px;background:#f7f8f2}
-header strong{font-size:18px;margin-right:auto;letter-spacing:-.055em}
+header{position:fixed;inset:0 0 auto;height:58px;display:flex;align-items:center;padding:0 max(12px,calc((100vw - 836px)/2));gap:16px;font-size:14px;background:#ffffff}
+header strong{font-size:18px;margin-right:auto;letter-spacing:-.032em}
 @media(max-width:435px){header{font-size:12px;gap:10px}header strong{font-size:16px}}
 </style>""")
 page = page.replace('<body>', '''<body>
@@ -33,5 +33,5 @@ page = page.replace("progress.querySelector('a').href='../?lang=zh';", """
    results.href=progress.querySelector('a').href;
    results.textContent='在线对照 ↗';""")
 page = page.replace('</body>', '<pre hidden id="licenses">' + html.escape((public / 'licenses.txt').read_text()) + '</pre>\n</body>')
-assert "fetch('demo.wasm.gz')" not in page
+assert "fetch('demo.wasm.gz" not in page
 destination.write_text(page, encoding='utf-8')

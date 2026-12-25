@@ -1,21 +1,20 @@
-# Alma × EverOS · EP02
+[![Alma × EverOS · Morning. A new conversation, a rescheduled review and a cancellation.](hero-en.jpg)](https://cyfyifanchen.github.io/alma/)
 
-[Interactive replay](https://cyfyifanchen.github.io/alma/) · [中文演示](https://cyfyifanchen.github.io/alma/zh/) · [Source setup](../../README.md) · [Download the media kit](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep02)
+[Interactive replay](https://cyfyifanchen.github.io/alma/) · [中文演示](https://cyfyifanchen.github.io/alma/zh/) · [Downloads](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep03) · [Bilingual captions](POSTS.md) · [Source setup](../../README.md)
 
-The same fictional growth review runs through three main conversations. At 09:30, what evidence can Alma find in a new chat? After the user cancels at 10:05, does the next scheduled check need a model?
+## One day in three scenes
 
-[English and Chinese captions](POSTS.md) · [English comparison](compare-en.png) · [中文一图对比](compare-zh.png)
+At 09:30 Alma finds a rescheduled meeting in an old chat. At 10:05 the user cancels. Follow the same fictional review into the [afternoon](https://cyfyifanchen.github.io/alma/?at=1330) and [evening](https://cyfyifanchen.github.io/alma/?at=1730). The optional **Plans only** check happens before a generation request.
 
-Each 1080 × 1350 comparison pairs the two original 09:30 outputs with the scheduler counts below. The QR code opens the sample in the same language. These graphics use the recorded JSON files, with the two measurements labeled separately.
+| | English | 中文 |
+| --- | --- | --- |
+| **15 seconds** · 1080 × 1920 | [Phone story](Alma-EverOS-EP03-en-9x16.mp4) · [Try it](https://cyfyifanchen.github.io/alma/?view=short) | [手机竖版](Alma-EverOS-EP03-zh-9x16.mp4) · [点击体验](https://cyfyifanchen.github.io/alma/zh/?view=short) |
+| **30 seconds** · 1080 × 1350 | [Portrait demo](Alma-EverOS-EP03-en-4x5.mp4) | [竖版演示](Alma-EverOS-EP03-zh-4x5.mp4) |
+| **30 seconds** · 1920 × 1080 | [Watch](https://cyfyifanchen.github.io/alma/#film) · [Landscape MP4](Alma-EverOS-EP03-en-16x9.mp4) | [播放](https://cyfyifanchen.github.io/alma/zh/#film) · [横版演示](Alma-EverOS-EP03-zh-16x9.mp4) |
+| Artwork | [Three scenes](compare-en.jpg) · [Cover](cover-en.jpg) · [Link preview](social-en.jpg) | [三格对比](compare-zh.jpg) · [竖版封面](cover-zh.jpg) · [分享卡片](social-zh.jpg) |
+| Native Settings | [Preview](en-preview.png) · [09:30](en-open.png) · [13:30](en-cancel.png) · [17:30](en-restart.png) | [预览](zh-preview.png) · [早晨](zh-open.png) · [午后](zh-cancel.png) · [傍晚](zh-restart.png) |
 
-## Screen recordings
-
-| Language | 16:9 · 1920 × 1080 | 4:5 · 1080 × 1350 | Cover | Native Settings |
-| --- | --- | --- | --- | --- |
-| English | [Watch](https://cyfyifanchen.github.io/alma/#film) · [MP4](Alma-EverOS-EP02-en-16x9.mp4) | [MP4](Alma-EverOS-EP02-en-4x5.mp4) | [2:1](social-en.png) · [4:5](portrait-en.png) | [Preview](en-preview.png) · [09:30](en-open.png) · [13:30](en-cancel.png) · [17:30](en-restart.png) |
-| 中文 | [播放](https://cyfyifanchen.github.io/alma/zh/#film) · [MP4](Alma-EverOS-EP02-zh-16x9.mp4) | [MP4](Alma-EverOS-EP02-zh-4x5.mp4) | [横图](social-zh.png) · [竖图](portrait-zh.png) | [预览](zh-preview.png) · [09:30](zh-open.png) · [13:30](zh-cancel.png) · [17:30](zh-restart.png) |
-
-The 30-second silent videos show the running browser sample, the model readout and the scheduler count table. Playwright records each interaction and holds unchanged frames for reading. The only overlay is the cursor with a click indicator. The 4:5 layout was recorded separately. The desktop PNGs come from [Alma’s native MyGo rendering tests](../../../../desktop-native/internal/app/settings_checkins_test.go). The **My chat** screenshot uses a local test server returning a recorded preview. No private conversation, real account, provider session or user notification appears.
+The 15-second clip records the illustrated timeline. The two longer formats record the running Go WebAssembly view, two model outputs and the scheduler comparison. The [capture script](../../showcase/capture.mjs) adds a pointer or tap ring and holds frames for reading. The illustrations are original to this fork. [Alma’s native MyGo tests](../../../../desktop-native/internal/app/settings_checkins_test.go) render the desktop PNGs, with a local test server supplying the recorded **My chat** preview. No private profile or live provider session is shown. No messages were delivered.
 
 ## What the fixture does
 

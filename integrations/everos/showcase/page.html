@@ -2,98 +2,144 @@
 <html lang="@@lang@@">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#f7f8f2">
+<meta name="theme-color" content="#014b9e">
 <title>@@title@@</title>
 <meta name="description" content="@@description@@">
 <meta property="og:title" content="@@title@@">
 <meta property="og:description" content="@@description@@">
 <meta property="og:type" content="website">
 <meta property="og:url" content="@@canonical@@">
-<meta property="og:image" content="https://cyfyifanchen.github.io/alma/media/social-@@code@@.png">
+<meta property="og:image" content="https://cyfyifanchen.github.io/alma/media/blue-@@code@@.jpg">
 <meta property="og:image:alt" content="@@posterAlt@@">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://cyfyifanchen.github.io/alma/media/blue-@@code@@.jpg">
 <link rel="canonical" href="@@canonical@@">
 <link rel="alternate" hreflang="en" href="https://cyfyifanchen.github.io/alma/">
 <link rel="alternate" hreflang="zh-CN" href="https://cyfyifanchen.github.io/alma/zh/">
-<link rel="icon" href="@@root@@mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="@@root@@style.css">
-<script src="@@root@@story.js" defer></script>
-<noscript><style>.next,.stage{display:none}.story{display:block;min-height:auto}</style></noscript>
+<link rel="icon" href="@@root@@mark.svg?ep03" type="image/svg+xml">
+<link rel="preload" href="@@root@@type/@@font@@.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="@@root@@style.css?ep03">
+<script src="@@root@@story.js?ep03" defer></script>
+<noscript><style>.controls,.ask{display:none}</style></noscript>
 </head>
 <body>
 <a class="skip" href="#compare">@@skip@@</a>
-<header>
-  <div class="wrap bar">
-    <a class="logo" href="@@here@@"><img src="@@root@@mark.svg" width="37" height="30" alt="">Alma <span>×</span> EverOS</a>
-    <nav aria-label="@@navigation@@">
-      <a class="detail" href="#compare">@@comparison@@</a>
-      <a class="detail" href="#method">@@how@@</a>
-      <a lang="@@otherCode@@" hreflang="@@otherCode@@" href="@@other@@">@@otherLang@@</a>
-      <a class="repo" href="@@repo@@">GitHub <span aria-hidden="true">↗</span></a>
-    </nav>
-  </div>
-</header>
 <main>
- <section class="wrap story" id="story">
-  <div class="copy">
-   <div class="sequence" aria-hidden="true"><i></i><i></i><i></i><span id="sequence-count">01 / 03</span></div>
-   <div id="chapters" aria-live="polite" aria-atomic="true">
-    @@chapters@@
-   </div>
+ <section class="story" id="story" data-moment="0" aria-label="@@headline@@">
+  <div class="scenery" aria-hidden="true">
+   <picture class="still current">
+    <source media="(max-aspect-ratio: 6/5)" srcset="@@root@@art/portrait.webp">
+    <img fetchpriority="high" src="@@root@@art/morning.webp" alt="">
+   </picture>
+   <picture class="still"><img loading="lazy" src="@@root@@art/noon.webp" alt=""></picture>
+   <picture class="still"><img loading="lazy" src="@@root@@art/dusk.webp" alt=""></picture>
+  </div>
+  <header class="bar">
+   <a class="identity" href="./"><img src="@@root@@mark.svg?ep03" width="32" height="32" alt="">Alma <span>×</span> EverOS</a>
+   <nav aria-label="@@navigation@@">
+    <a class="desktop" href="#try">@@experience@@</a>
+    <a class="desktop" href="#compare">@@comparison@@</a>
+    <a class="language" aria-label="@@otherLabel@@" lang="@@otherCode@@" hreflang="@@otherCode@@" href="@@other@@">@@otherLang@@</a>
+    <a class="repo" href="@@repo@@">GitHub <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 13 10-10m-9 0h9v9"/></svg></a>
+   </nav>
+  </header>
+  <div class="opening">
+   <div id="chapters" aria-live="polite" aria-atomic="true">@@chapters@@</div>
+   <a href="#compare" class="short-note">@@shortNote@@ <span>·</span> @@siteName@@</a>
    <div class="actions">
-    <button class="next" id="next" type="button" disabled><span>@@next@@</span><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
-    <a href="#film" class="watch"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9.5"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke-linejoin="round"/></svg>@@watch@@</a>
+    <a href="#film" class="watch" aria-haspopup="dialog">
+     <span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M8 4.8q0-1.2 1.2-.5l11.1 7q1.1.7 0 1.4l-11.1 7q-1.2.7-1.2-.6Z"/></svg></span>
+     <b>@@watch@@</b> <time datetime="PT30S">00:30</time>
+    </a>
+    <a class="ask" href="#try">@@read@@ <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14m-6-6 6 6 6-6"/></svg></a>
    </div>
-   <p class="scope">@@scope@@</p>
   </div>
-  <div class="stage">
-   <div class="rail"><strong>@@rail@@</strong><a href="@@root@@try/?lang=@@code@@" target="_blank" rel="noopener" title="@@expand@@"><span>@@expand@@</span> ↗</a></div>
-   <div class="window">
-    <iframe allow="fullscreen" id="sample" src="@@root@@try/?lang=@@code@@" title="@@sampleTitle@@" loading="eager" referrerpolicy="no-referrer"></iframe>
+  <div class="controls">
+   <div class="timeline" role="group" aria-label="@@timeline@@">@@timelineButtons@@</div>
+   <div class="arrows">
+    <button type="button" id="previous" aria-label="@@previous@@"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+    <button type="button" id="next" aria-label="@@next@@" data-next="@@next@@" data-restart="@@restart@@"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
    </div>
   </div>
  </section>
- <section id="compare" class="contrast">
-  <div class="wrap">
-   <div class="intro"><div><p class="kicker">@@resultKicker@@</p><h2>@@result@@</h2></div><p>@@modelIntro@@</p></div>
-   <div class="comparison">
+ <section id="try" class="page try">
+  <div class="prose">
+   <h2>@@sampleHeading@@</h2>
+   <p>@@sampleBody@@</p>
+   <p>@@sampleAction@@</p>
+   <a class="line" href="@@root@@try/?lang=@@code@@&amp;ep=03" target="_blank" rel="noopener">@@expand@@ <span>↗</span></a>
+   <p class="small">@@plansNote@@</p>
+  </div>
+  <figure>
+   <iframe id="sample" src="@@root@@try/?lang=@@code@@&amp;ep=03" title="@@sampleTitle@@" loading="lazy" referrerpolicy="no-referrer"></iframe>
+   <figcaption>@@scope@@</figcaption>
+  </figure>
+ </section>
+ <section class="comparison" id="compare">
+  <div class="page">
+   <h2>@@result@@</h2>
+   <p class="summary">@@modelIntro@@</p>
+   <div class="quotes">
     <article><h3>@@before@@</h3><p>@@beforeData@@</p><blockquote>@@baselineQuote@@</blockquote></article>
-    <article><h3>@@after@@</h3><p>@@afterData@@</p><blockquote>@@answer@@</blockquote></article>
+    <article><h3><img src="@@root@@mark.svg?ep03" width="20" height="20" alt="">@@after@@</h3><p>@@afterData@@</p><blockquote>@@answer@@</blockquote></article>
    </div>
-   <p class="fine">@@modelNote@@ <a href="@@raw@@/readout-@@code@@.json">@@readoutLink@@ ↗</a></p>
+   <details id="method">
+    <summary>@@countTitle@@</summary>
+    <div class="data">
+     <p>@@countIntro@@</p>
+     <table>
+      <caption>@@tableCaption@@</caption>
+      <thead><tr><th scope="col">@@mode@@</th>@@columns@@<th scope="col">@@total@@</th></tr></thead>
+      <tbody>@@rows@@</tbody>
+     </table>
+     <p class="small">@@countNote@@ <a href="@@repo@@/tree/main/desktop-native/internal/checkins/samples">@@counters@@ ↗</a></p>
+    </div>
+   </details>
+   <p class="small">@@modelNote@@ <a href="@@raw@@/readout-@@code@@.json">@@readoutLink@@ ↗</a></p>
   </div>
  </section>
- <section id="method" class="wrap method">
-  <div class="intro"><div><p class="kicker">@@countLabel@@</p><h2>@@countTitle@@</h2></div><p>@@countIntro@@</p></div>
-  <div class="table-wrap"><table>
-   <caption>@@tableCaption@@</caption>
-   <thead><tr><th scope="col">@@mode@@</th><th scope="col">09:30</th><th scope="col">13:30</th><th scope="col">17:30</th><th scope="col">@@total@@</th></tr></thead>
-   <tbody>@@rows@@</tbody>
-  </table></div>
-  <p class="fine">@@countNote@@ <a href="@@repo@@/tree/main/desktop-native/internal/checkins/samples">@@counters@@ ↗</a></p>
-  <a class="source-link" href="@@repo@@"><img alt="" src="@@root@@mark.svg" width="27" height="22">github.com/cyfyifanchen/alma ↗</a>
- </section>
- <section id="film" class="wrap movie">
-  <div class="intro"><div><p class="kicker">@@filmLabel@@</p><h2>@@filmTitle@@</h2></div><p>@@filmDescription@@</p></div>
-  <video controls playsinline muted preload="none" aria-label="@@filmTitle@@" poster="@@root@@media/poster-@@code@@.png" src="@@root@@media/replay-@@code@@.mp4"></video>
-  <div class="downloads"><a href="@@root@@media/replay-@@code@@.mp4" download>@@download@@ ↓</a><a href="@@repo@@/releases/tag/alma-everos-ep02">@@mediaKit@@ ↗</a></div>
- </section>
- <section class="wrap build">
-  <div class="visual"><a href="@@root@@media/desktop-@@code@@.png"><img src="@@root@@media/desktop-@@code@@.png" width="2000" height="1500" alt="@@screenAlt@@" loading="lazy"></a></div>
-  <div class="prose"><p class="kicker">@@buildLabel@@</p><h2>@@buildTitle@@</h2>
-   <p>@@buildText@@</p><p>@@architecture@@</p>
-   <a class="primary" href="@@repo@@/blob/main/@@readme@@">@@setup@@ ↗</a>
-   <p class="fine">@@buildNote@@</p>
+ <section class="page build" id="build">
+  <a class="preview" href="@@root@@media/desktop-@@code@@.png?ep03"><img alt="@@desktopAlt@@" src="@@root@@media/desktop-@@code@@.png?ep03" loading="lazy" width="2000" height="1500"></a>
+  <div class="prose">
+   <h2>@@buildTitle@@</h2>
+   <p>@@buildText@@</p>
+   <p>@@architecture@@</p>
+   <a class="line" href="@@setupURL@@">@@setup@@ <span>↗</span></a>
+   <p class="small">@@buildNote@@</p>
   </div>
  </section>
 </main>
 <footer>
- <div class="wrap"><p>@@credit1@@ <a href="https://github.com/yetone/alma">yetone / Alma</a> @@credit2@@ <a href="https://github.com/EverMind-AI/EverOS">EverMind / EverOS</a>@@period@@</p>
- <p><a href="@@repo@@/tree/main/integrations/everos/showcase">@@source@@</a> · <a href="@@root@@licenses.txt">@@licenses@@</a> · <a href="#story">@@back@@ ↑</a></p></div>
+ <img src="@@root@@art/dusk.webp" loading="lazy" alt="">
+ <div class="page end">
+  <div>
+   <p class="identity">Alma <span>×</span> EverOS</p>
+   <p>@@credits@@</p>
+   <a href="https://github.com/yetone/alma">yetone / Alma ↗</a>
+   <a href="https://github.com/EverMind-AI/EverOS">EverOS ↗</a>
+  </div>
+  <nav><a href="#reel" class="watch" aria-haspopup="dialog">@@shortWatch@@ 00:15</a><a href="#film" class="watch" aria-haspopup="dialog">@@watch@@ 00:30</a><a class="focus-link" href="?view=focus" data-normal="@@normal@@">@@focus@@</a><a href="@@release@@">@@mediaKit@@ ↗</a><a href="@@repo@@/tree/main/integrations/everos/showcase">@@source@@ ↗</a><a href="@@root@@licenses.txt">@@licenses@@</a><a href="#story">@@home@@ ↑</a></nav>
+ </div>
 </footer>
+<dialog id="film" aria-labelledby="film-title">
+ <div class="movie">
+  <header><h2 id="film-title">@@filmTitle@@</h2><button type="button" id="close" aria-label="@@close@@" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></header>
+  <video controls playsinline preload="none" data-root="@@root@@media/" data-code="@@code@@" aria-describedby="movie-description" aria-labelledby="film-title"></video>
+  <div class="editions" role="group" aria-label="@@filmTitle@@">
+   <button type="button" data-film="film" aria-pressed="true">@@demoWatch@@ <time datetime="PT30S">00:30</time></button>
+   <button type="button" data-film="reel" aria-pressed="false">@@shortWatch@@ <time datetime="PT15S">00:15</time></button>
+  </div>
+  <p id="movie-description" data-long="@@filmDescription@@" data-short="@@shortDescription@@">@@filmDescription@@</p>
+  <div class="downloads">
+   <a id="download" href="@@root@@media/replay-@@code@@.mp4?ep03" download>@@download@@ ↓</a>
+   <a href="@@release@@">@@mediaKit@@ ↗</a>
+  </div>
+ </div>
+</dialog>
+<noscript><p class="page"><a href="@@root@@media/replay-@@code@@.mp4?ep03">@@watch@@ 00:30</a></p></noscript>
 </body>
 </html>

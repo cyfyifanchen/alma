@@ -1,33 +1,44 @@
-# Alma × EverOS
+[![Alma × EverOS · “Morning.” New chat. She remembered 11 AM. I cancelled. She let it go.](integrations/everos/demo/check-ins/hero-en.jpg)](https://cyfyifanchen.github.io/alma/)
 
-[简体中文](README.zh-CN.md) · **[Try the interactive demo](https://cyfyifanchen.github.io/alma/)** · [Watch 30 seconds](https://cyfyifanchen.github.io/alma/#film) · [Build from source](integrations/everos/README.md#run-the-fork)
+<p align="center">
+  <a href="https://cyfyifanchen.github.io/alma/">Try the demo</a> &nbsp; · &nbsp;
+  <a href="https://cyfyifanchen.github.io/alma/#film">Watch 30 seconds</a> &nbsp; · &nbsp;
+  <a href="#try-it">Run locally</a> &nbsp; · &nbsp;
+  <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep03">Media kit</a> &nbsp; · &nbsp;
+  <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-I opened a new chat and said **“Morning.”** At the next scheduled check-in, Alma remembered I’d moved the growth review to 11 AM. It also found my reporting format and the payment rule in our handbook.
+I added [EverOS](https://github.com/EverMind-AI/EverOS) to [yetone’s Alma](https://github.com/yetone/alma) to see if she’d remember a change of plans across chats. I was just as curious about what would happen **after I cancelled**.
 
-Then I cancelled the review. **The next two checks skipped the model entirely**, even after I switched chats again.
+[**09:30**](https://cyfyifanchen.github.io/alma/)　I said “Morning.” in a new chat. Alma found the new time for the growth review, my preferred columns and the payment rule in our handbook.
 
-[![Step through 09:30, 13:30 and 17:30 in Alma’s Check-ins view. The rescheduled review is open at 09:30. After cancellation, Plans only sends zero generation requests at the remaining two checks.](integrations/everos/demo/check-ins/demo-en.gif)](https://cyfyifanchen.github.io/alma/)
+[**13:30**](https://cyfyifanchen.github.io/alma/?at=1330)　I’d called off the review at 10:05. With **Plans only** on, the afternoon check skipped the model.
 
-[Landscape MP4](https://github.com/cyfyifanchen/alma/releases/download/alma-everos-ep02/Alma-EverOS-EP02-en-16x9.mp4) · [Portrait MP4](https://github.com/cyfyifanchen/alma/releases/download/alma-everos-ep02/Alma-EverOS-EP02-en-4x5.mp4) · [Screenshots and evidence](integrations/everos/demo/check-ins/) · [Offline demo and media kit](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep02)
+[**17:30**](https://cyfyifanchen.github.io/alma/?at=1730)　Another new chat. The cancellation still held. No model request.
 
-This is an independent fork of [yetone’s Alma](https://github.com/yetone/alma), built with [EverOS](https://github.com/EverMind-AI/EverOS). Alma already has memory, search and scheduled check-ins. This fork changes **what the default personal check-in can bring forward, how you inspect its sources and when it can skip generation**. The story above is a controlled replay with synthetic conversations. No messages were delivered.
+This independent source preview uses ten days of synthetic chats for the replay. No messages were sent.
 
 ## Before and after
 
-Same ten days of messages, same new chat, same local Qwen3-4B model. We gave it each version’s check-in snapshot at 09:30.
+[Original Alma](https://github.com/cyfyifanchen/alma/tree/395ab873e0a037cddbe57c071395e7cd45655111) already has memory, search and scheduled check-ins. What changed here is the context of the default personal check-in. At 09:30, the original snapshot contained just the new chat. The EverOS snapshot also included the rescheduled plan, a reporting preference and a section from the Metrics handbook.
 
-| | [Original Alma · 395ab87](https://github.com/cyfyifanchen/alma/tree/395ab873e0a037cddbe57c071395e7cd45655111) | Alma × EverOS |
-| --- | --- | --- |
-| Available context | The new conversation, “Morning.” | The greeting, updated 11 AM time, preferred columns and the relevant section of the Metrics handbook |
-| Actual output | `(no output)` | Growth review at 11 AM — let’s confirm: should we include the “settled payments only” filter from the Metrics handbook as you’d prefer? |
+The local Qwen3-4B model returned `(no output)` for the original. Here’s its reply with EverOS.
 
-[Save the 4:5 comparison](integrations/everos/demo/check-ins/compare-en.png) · [See all four variants and the exact inputs](integrations/everos/demo/check-ins/readout-en.json) · [Read the separate Chinese run](README.zh-CN.md)
+> Growth review at 11 AM — let’s confirm: should we include the “settled payments only” filter from the Metrics handbook as you’d prefer?
 
-The model had no tools, calendar or independent search in this readout. It would be a mistake to generalize one reply to everything the original app can do.
+<details>
+<summary>Inspect all four input snapshots and both languages</summary>
 
-### Silence can still take a model call
+Each configuration used a separate SQLite history. The model had no tools, calendar or independent search. In a separate Chinese run the original response mentioned a requirements document absent from the input. One reply can change with the language, model or prompt.
 
-A separate replay counted generation requests at the scheduler. **Plans only** is a new opt-in switch. It checks for an open plan before asking a model to respond.
+[English readout](integrations/everos/demo/check-ins/readout-en.json) · [Chinese readout](integrations/everos/demo/check-ins/readout-zh.json) · [Method](integrations/everos/demo/check-ins/README.md#two-measurements)
+
+</details>
+
+Silence can still take a model call. The new **Plans only** switch, off by default, checks for an open plan before requesting a generation. In a separate scheduler replay, original Alma and standard EverOS each requested three generations. Plans only requested one.
+
+<details>
+<summary>Inspect the requests at each check</summary>
 
 | Configuration | 09:30 · New chat | 13:30 · After cancellation | 17:30 · Another chat | Total |
 | --- | ---: | ---: | ---: | ---: |
@@ -37,21 +48,32 @@ A separate replay counted generation requests at the scheduler. **Plans only** i
 
 The user cancelled at 10:05. The [scheduler replay](integrations/everos/replay/dispatch.ts.in) counted `generate_response` events on a local test socket. It made no paid calls. These are [counts for one example](desktop-native/internal/checkins/samples/), with no estimate of typical cost savings or notification volume.
 
+</details>
+
 ## What changed in the app
 
-Open **Settings → Check-ins** in a source build. Choose **Sample day** to explore the recorded example without a model or account. Choose **My chat → Preview now** to check the plan, preference and project reference that could shape a real check-in. The preview labels its search scope and clears after a minute. It can sync enabled local memory without asking the model or sending a message.
+Open **Settings → Check-ins → My chat → Preview now** to see the plan, preference and handbook passage that could shape the next check-in. The preview shows its search scope and clears after a minute. It can sync enabled local memory without asking the model or sending a message.
 
-[![Alma Settings showing the new Plans only switch and three sources under Why now, rendered with a recorded API response.](integrations/everos/demo/check-ins/en-preview.png)](integrations/everos/demo/check-ins/en-preview.png)
+[![The Plans only switch and three sources in Alma’s native Settings, rendered with a recorded test response.](integrations/everos/demo/check-ins/en-preview.png)](integrations/everos/demo/check-ins/en-preview.png)
 
-[See the cancellation in dark mode](integrations/everos/demo/check-ins/en-cancel.png) · [See the following chat](integrations/everos/demo/check-ins/en-restart.png)
+Choose **Sample day** to explore without an account or a model. [Morning](integrations/everos/demo/check-ins/en-open.png) · [After cancellation](integrations/everos/demo/check-ins/en-cancel.png) · [Another chat](integrations/everos/demo/check-ins/en-restart.png)
 
-| Improvement | What you can do |
-| --- | --- |
-| [Editable Markdown](integrations/everos/README.md#edit-memory-and-documents) | Add, list, search, correct and delete a note locally. Edit the Markdown Content section without rewriting the original chat. |
-| [Markdown + SQLite + LanceDB](integrations/everos/bridge.py) | Keep readable notes, track sources and deletions in SQLite, and use local lexical retrieval with LanceDB. |
-| [Reflection](integrations/everos/reflection.py) | Select revisions of one fact, keep the newest active and archive the earlier versions. In the demo this retires the old meeting time. |
-| [Workspace knowledge base](integrations/everos/runtime.py) | Import a Markdown handbook. A relevant section can accompany a plan, with its title and heading. A document alone cannot start a check-in. |
-| [Proactive follow-up](electron/personal/checkInMemory.ts) | Rank time-sensitive plans and suppress recognized cancellations, completions, opt-outs and unanswered nudges. Preview the sources. Turn on **Plans only** to skip generation when no plan qualifies. |
+## How memory works
+
+- **[Editable Markdown](integrations/everos/README.md#edit-memory-and-documents)** lets you add, list, search, correct and delete notes. Edit the `Content` section directly and keep the original chat intact.
+- **[Local storage](integrations/everos/bridge.py)** keeps text in Markdown, tracks sources, versions and deletions in SQLite, and uses LanceDB for local lexical retrieval.
+- **[Reflection](integrations/everos/reflection.py)** takes revisions you select, keeps the newest one active and archives earlier versions. That retires the old meeting time in the example.
+- **[Workspace knowledge base](integrations/everos/runtime.py)** brings in a relevant section of an imported Markdown handbook. A document alone cannot trigger a check-in.
+- **[Proactive follow-up](electron/personal/checkInMemory.ts)** ranks plans by time and handles recognized rescheduling, cancellations, completions, opt-outs and unanswered nudges.
+
+<details>
+<summary>Watch the replay and download the artwork</summary>
+
+[![Selections from the recording of the three checks](integrations/everos/demo/check-ins/demo-en.gif)](https://cyfyifanchen.github.io/alma/#film)
+
+[15s phone story](integrations/everos/demo/check-ins/Alma-EverOS-EP03-en-9x16.mp4) · [Three-panel comparison](integrations/everos/demo/check-ins/compare-en.jpg) · [Landscape MP4](integrations/everos/demo/check-ins/Alma-EverOS-EP03-en-16x9.mp4) · [Portrait MP4](integrations/everos/demo/check-ins/Alma-EverOS-EP03-en-4x5.mp4) · [Offline demo and media kit](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep03)
+
+</details>
 
 ## Try it
 

@@ -1,35 +1,35 @@
-# Alma × EverOS · Captions
+# Alma × EverOS
 
 ## 中文
 
-[一图对比](compare-zh.png) · [竖版录屏](Alma-EverOS-EP02-zh-4x5.mp4) · [分享封面](social-zh.png)
+[三格对比](compare-zh.jpg) · [15 秒竖版](Alma-EverOS-EP03-zh-9x16.mp4) · [30 秒完整演示](Alma-EverOS-EP03-zh-4x5.mp4) · [封面](cover-zh.jpg)
 
 ```text
 我给叶童的 Alma 接上了 EverOS。
 
-换个对话，只说了句“早”，它还记得复盘改到了 11 点，问我要不要先搭个草稿。
+换了个对话，我只说了声“早”。她还记得复盘改到了 11 点，连哪几笔订单算付费都找回来了。
 
-我更喜欢后半段。复盘取消后，又换了个对话，它没再提。
+我更喜欢后半段。我取消了复盘，又换了个对话。她没再提。
 
-这组回放里，打开「只跟进待办」，三次检查只发出一次模型请求。
+这组模拟对话里，打开「只跟进待办」，三次检查只请求了一次模型。
 
 https://cyfyifanchen.github.io/alma/zh/
 ```
 
 ## English
 
-[Before and after](compare-en.png) · [Portrait recording](Alma-EverOS-EP02-en-4x5.mp4) · [Link card](social-en.png)
+[Three scenes](compare-en.jpg) · [15s story](Alma-EverOS-EP03-en-9x16.mp4) · [30s demo](Alma-EverOS-EP03-en-4x5.mp4) · [Cover](cover-en.jpg)
 
 ```text
-An agent can stay quiet and still call a model.
+I added EverOS to yetone’s Alma.
 
-I forked yetone’s Alma and added EverOS. In my replay, it found the new 11 AM review time in an old chat.
+New chat. I said “Morning.” She remembered I’d moved the review to 11 AM.
 
-I cancelled. With Plans only on, the next two checks skipped the model entirely.
+Then I cancelled it. With Plans only on, the next two checks in this replay skipped the model entirely.
 
 https://cyfyifanchen.github.io/alma/
 ```
 
 ## Source
 
-[Independent fork](https://github.com/cyfyifanchen/alma) · [yetone’s Alma](https://github.com/yetone/alma) · [EverOS](https://github.com/EverMind-AI/EverOS) · [Test inputs and limitations](https://github.com/cyfyifanchen/alma/blob/alma-everos-ep02/integrations/everos/demo/check-ins/README.md#two-measurements)
+[Independent fork](https://github.com/cyfyifanchen/alma) · [yetone’s Alma](https://github.com/yetone/alma) · [EverOS](https://github.com/EverMind-AI/EverOS) · [Test inputs and limitations](https://github.com/cyfyifanchen/alma/blob/alma-everos-ep03/integrations/everos/demo/check-ins/README.md#two-measurements)
