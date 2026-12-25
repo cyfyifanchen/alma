@@ -1,14 +1,24 @@
-# Alma × EverOS
+# Alma × EverOS · Setup and verification
 
-What should a scheduled check-in remember when a new conversation starts with “Morning.”?
+[Interactive sample](https://cyfyifanchen.github.io/alma/) · [中文版](../../README.zh-CN.md) · [Recordings and evidence](demo/check-ins/) · [First experiment](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep01)
 
-This independent fork of [yetone’s Alma](https://github.com/yetone/alma) connects the existing personal check-in to [EverOS 1.8.0](https://github.com/EverMind-AI/EverOS/tree/d2b74780a443c6d7304ca9aa1bfdf36fdc6d7c9b). The base is [cyfyifanchen/alma at 395ab87](https://github.com/cyfyifanchen/alma/tree/395ab873e0a037cddbe57c071395e7cd45655111). The upstream license and credit remain in [LICENSE](../../LICENSE).
+This independent fork connects [yetone’s Alma](https://github.com/yetone/alma) to [EverOS 1.8.0](https://github.com/EverMind-AI/EverOS/tree/d2b74780a443c6d7304ca9aa1bfdf36fdc6d7c9b). The comparison is pinned to [Alma at 395ab87](https://github.com/cyfyifanchen/alma/tree/395ab873e0a037cddbe57c071395e7cd45655111). The upstream license and credit remain in [LICENSE](../../LICENSE).
 
-Alma already has memories, history search and scheduled check-ins. This fork changes the evidence prepared before a default personal check-in. The existing scheduler, user controls and delivery logic stay in charge. The fork adds no scheduled job, account or permission to act.
+## Choose a starting point
 
-## Try the comparison first
+| Goal | Path |
+| --- | --- |
+| Explore a day of check-ins | [Open the Go sample in your browser](https://cyfyifanchen.github.io/alma/). It reads four bundled JSON files and has no connection to an Alma account. |
+| Run the measurements | [Prepare a checkout](#install-in-a-disposable-checkout), then [replay the scheduler](#measure-generation-requests) or [compare model outputs](#optional-local-model-readout). |
+| Try the feature on a profile | [Start a source build](#run-the-fork), open **Settings → Check-ins → My chat** and press **Preview now**. |
+| Manage notes and handbooks | Use the [local memory CLI](#edit-memory-and-documents). |
+| Rebuild the public site and recordings | See the [showcase guide](showcase/README.md). |
 
-The fixture creates temporary Alma SQLite profiles. It puts the same messages in three conversations across ten days and runs the actual check-in preparation code with controlled dates and IDs. The original check-in and each variant read from their own profile. The last configuration also receives a local handbook and an operator-approved revision pair.
+Alma already has memories, search and scheduled check-ins. The bridge supplies context to the built-in personal check-in. The optional **Plans only** setting can stop that check before generation. The existing scheduler, user controls and delivery logic stay in charge. This integration creates no extra scheduled job.
+
+## Compare the same day
+
+The fixture creates temporary Alma SQLite profiles. It puts the same messages in three conversations across ten days and runs the actual preparation code with controlled dates and IDs. The original check-in and each variant read from their own profile. The last configuration also receives a local handbook and an operator-selected revision pair.
 
 | Configuration | Context in the 09:30 snapshot |
 | --- | --- |
@@ -17,11 +27,11 @@ The fixture creates temporary Alma SQLite profiles. It puts the same messages in
 | Rules and EverOS Markdown | The revised 11 AM review, reporting preference and current conversation |
 | Full integration | The same material plus a section of the metrics handbook. The earlier date is archived. |
 
-At 10:05 the user cancels. The 13:30 check-in and another in a fresh conversation at 17:30 must omit the old offer and document. The test then changes the Markdown Content field, verifies a search hit, deletes that memory, reopens its source and verifies both the deletion and the original chat. Run-specific files contain synthetic data only.
+At 10:05 the user cancels. The 13:30 check-in and another in a fresh conversation at 17:30 omit the old offer and document. The test then changes the Markdown Content field, verifies a search hit, deletes that memory, reopens its source and verifies both the deletion and the original chat. All sample data is synthetic.
 
 ### Install in a disposable checkout
 
-Use macOS or Linux, Node 22+, pnpm 10, Git, Bash and uv. The scripts use Python 3.12 and the pinned EverOS internals. Run these commands from the fork’s root. The replay requires the native better-sqlite3 binding.
+Use macOS or Linux, Node 22+, pnpm 10, Git, Bash and uv. The scripts use Python 3.12 and the pinned EverOS internals. Run these commands from the fork’s root after cloning https://github.com/cyfyifanchen/alma.git. The replay requires the native better-sqlite3 binding.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -47,6 +57,29 @@ integrations/everos/run.sh replay "$PWD/node_modules/.ep01"
 
 The four result files are `baseline.json`, `rules.json`, `basic.json` and `full.json`. Compare `open`, `cancelled`, `restart` and, in the full run, `reopened`. Each contains the actual file and run prompt. Temporary snapshot filenames are normalized. The full report includes the Reflection receipt, document, search results, Markdown and edit/delete checks.
 
+### Measure generation requests
+
+Use the same installation and EverOS checkout. This command does not need a model. It compares the original scheduler, the fork’s standard behavior and the new opt-in filter. The script uses temporary profiles, a controlled clock and a local socket double that only counts events.
+
+```bash
+integrations/everos/run.sh proof "$PWD/node_modules/.proof-en"
+ALMA_REPLAY_LANGUAGE=zh integrations/everos/run.sh proof "$PWD/node_modules/.proof-zh"
+for variant in baseline full; do
+  cmp "node_modules/.proof-en/$variant-dispatch.json" "desktop-native/internal/checkins/samples/$variant-dispatch.json"
+  cmp "node_modules/.proof-zh/$variant-dispatch.json" "desktop-native/internal/checkins/samples/zh-$variant-dispatch.json"
+done
+```
+
+A successful comparison prints nothing from `cmp`. Inspect `full-dispatch.json` for the returned preview, what entered it and each request count. The 09:30 run has one request in every configuration. At 13:30 and 17:30 only Plans only skips. The recorded skip happens before the conversation snapshot, side thread and generation request. No messages leave the fixture. A skipped receipt is stored as `[Skipped] No open check-in plan`.
+
+### Run the same memory test in Chinese
+
+```bash
+ALMA_REPLAY_LANGUAGE=zh integrations/everos/run.sh replay "$PWD/node_modules/.ep01-zh"
+```
+
+The Chinese fixture contains original Chinese inputs throughout. It also exercises recognition of the topic “增长复盘”, including a date change and cancellation in different conversations.
+
 ### Optional local model readout
 
 On Apple Silicon, the following command replays the files with the same quantized model and greedy settings. The optional model is a separate download of approximately 2.1 GB. It is only used in the comparison. Normal Alma check-ins continue to use the model configured in Alma.
@@ -62,20 +95,37 @@ HF_HUB_OFFLINE=1 node_modules/.ep01-mlx/bin/python integrations/everos/replay/in
 
 The script preloads a numbered copy of each snapshot alongside its own prompt. No calendar, tools, other memory retrieval or message delivery are available in this readout. The result is one controlled example. It does not measure the best response the complete original product could produce. Model wording can vary. `model.json` records the readout; inspect the file before sharing it.
 
-## Run the fork
-
-Use a dedicated local profile and a private, stable owner identifier for each operator. Choose absolute paths. The example starts the Node server in the foreground. It is also possible to launch a source-built desktop app with the same wrapper. The desktop path needs Alma’s normal Go and native build prerequisites. The upstream installer does not contain this work.
+For Chinese, use the same model and pass the `.ep01-zh` directory. The script reads the language from the saved replay and sets the model’s language instruction. Save all four variants and their snapshots for inspection.
 
 ```bash
-export ALMA_DATA_DIR="$(mktemp -d)/alma-profile"
-mkdir -p "$ALMA_DATA_DIR"
-export ALMA_EVEROS_OWNER=demo-owner
-integrations/everos/run.sh pnpm serve
+node_modules/.ep01-mlx/bin/python integrations/everos/replay/infer.py node_modules/.ep01-zh node_modules/.ep01-model
+python3 integrations/everos/replay/report.py node_modules/.ep01 > node_modules/.ep01/readout-en.json
+python3 integrations/everos/replay/report.py node_modules/.ep01-zh > node_modules/.ep01-zh/readout-zh.json
 ```
 
-In Alma, configure the main personal thread, workspace, model, memory retrieval, automatic summarization and proactive check-ins. Keep the built-in check-in prompt. An older conversation needs at least one enabled check-in before you switch threads. The bridge does not bulk-import past chats.
+## Run the fork
 
-The wrapper sets `ALMA_EVEROS_BRIDGE` and `ALMA_EVEROS_PYTHON` to absolute paths for its child process. The default `ALMA_EVEROS_INDEX=1` enables local indexing and project lookup. Set it to `0` for the lighter Markdown path. To disable cross-chat recall, restart without the wrapper or its environment variables. Same-thread follow-up rules remain part of the fork. Disable proactive check-ins in Alma to stop the routine.
+Use a dedicated profile for the first run. In the same terminal as the installation step, set a private, stable owner identifier. Pick a port that is free on this machine. The existing upstream installer has no EverOS integration.
+
+```bash
+export ALMA_DATA_DIR="$(mktemp -d)/alma-preview"
+mkdir -p "$ALMA_DATA_DIR"
+export ALMA_PORT=23971
+export ALMA_EVEROS_OWNER=local-preview
+integrations/everos/run.sh pnpm dev
+```
+
+`pnpm dev` launches the native desktop client. It requires the Go version in [go.mod](../../desktop-native/go.mod) and the usual [native build dependencies](../../desktop-native/PACKAGING.md). For the headless Node server alone, use `integrations/everos/run.sh pnpm serve` instead. Use a persistent directory of your choosing after trying the disposable profile.
+
+1. Open **Settings → Check-ins → Sample day** to see the fixed, public recording. Select a time. No live memory, model or account is needed for the sample.
+2. To use your own data, select the personal main thread and a workspace. Turn on memory, automatic retrieval and summarization. Use the default personal check-in prompt. Enable proactive check-ins and configure a model if you want scheduled delivery.
+3. In the first main conversation, mention a dated plan and a related preference. Open **My chat → Preview now**. A preview or an enabled default check-in must run before switching threads. The bridge does not import every old conversation.
+4. Switch to a new main chat in the same workspace. Preview again. Look for **Indexed memory**, **Markdown** or **Current chat only**. The preview shows selected evidence at that instant. It can sync the local store, but does not write a prompt file, start a model request or send a message. **Hide preview** clears the panel immediately. It also expires after one minute.
+5. Turn on **Plans only** if you want the default check-in to require a qualifying open plan. A plan makes the check eligible. The model still decides whether to speak. Cancel the plan and check the preview again.
+
+The wrapper passes `ALMA_EVEROS_BRIDGE` and `ALMA_EVEROS_PYTHON` to its child process. The default `ALMA_EVEROS_INDEX=1` enables local indexing and project lookup. Set it to `0` for Markdown only. Restart without the wrapper and its environment variables to turn off cross-chat recall. The fork’s same-thread rules and the independent Plans only setting remain available. Turn off proactive check-ins in Alma to stop the routine.
+
+If the local bridge fails, standard mode can continue with the current chat. Plans only skips on an unavailable bridge. Custom job prompts and other scheduled tasks retain their original behavior. This filter does not control replies to user messages or other sources of background model traffic.
 
 ## Edit memory and documents
 
