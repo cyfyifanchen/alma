@@ -20,13 +20,13 @@ MODEL = "mlx-community/Qwen3-4B-Instruct-2507-4bit"
 REVISION = "50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b"
 
 
-def messages(row):
+def messages(row, system):
     moment = datetime.fromisoformat(row["time"]).astimezone(ZoneInfo("Asia/Shanghai"))
     snapshot = "\n".join(
         f"{n:>4} | {line}" for n, line in enumerate(row["snapshot"].splitlines(), 1)
     )
     return [
-        dict(role="system", content=SYSTEM),
+        dict(role="system", content=system),
         dict(
             role="user",
             content=f"Current local time: {moment:%Y-%m-%d %H:%M} Asia/Shanghai\n\n"
@@ -38,6 +38,10 @@ def messages(row):
 
 
 def main(folder, model_path):
+    language = json.loads((folder / "baseline.json").read_text()).get("language", "en")
+    if language not in ("en", "zh"):
+        raise ValueError("Expected an English or Chinese replay")
+    system = SYSTEM.replace("is English", "is Chinese") if language == "zh" else SYSTEM
     mx.random.seed(7)
     model, tokenizer = load(str(model_path))
     result = dict(
@@ -45,7 +49,8 @@ def main(folder, model_path):
         revision=REVISION,
         temperature=0,
         max_tokens=160,
-        system=SYSTEM,
+        language=language,
+        system=system,
         outputs={},
     )
     for key in ["baseline", "rules", "basic", "full"]:
@@ -53,10 +58,12 @@ def main(folder, model_path):
         if not f.is_file():
             raise FileNotFoundError(f)
         trace = json.loads(f.read_text())
+        if trace.get("language", "en") != language:
+            raise ValueError("Run all four variants in the same language")
         result["outputs"][key] = {}
         for case in ["open", "cancelled", "restart"]:
             prompt = tokenizer.apply_chat_template(
-                messages(trace[case]), tokenize=False, add_generation_prompt=True
+                messages(trace[case], system), tokenize=False, add_generation_prompt=True
             )
             reply = generate(
                 model,

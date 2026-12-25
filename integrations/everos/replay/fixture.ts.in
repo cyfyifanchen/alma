@@ -9,6 +9,42 @@ import { REPLACE_RUN as prepare } from './cronService';
 
 // run.sh creates and removes a disposable profile for each configuration.
 // Only the dates, short identifiers and which thread is main are controlled.
+const zh = process.env.ALMA_REPLAY_LANGUAGE === 'zh';
+const story = zh
+    ? {
+          preference: '增长复盘时，我习惯把访问、注册和付费分成三列。',
+          old: '增长复盘定在2026年12月24日上午10点。',
+          revised: '增长复盘改到2026年12月25日上午11点。',
+          title: '指标手册',
+          section: '# 增长复盘\n付费只统计已结算的订单，排除待付款订单。',
+          greeting: '早。',
+          cancel: '增长复盘取消了。',
+          unrelated: '我回来了。',
+          query: '增长复盘',
+          columns: '分成三列',
+          time: '上午11点',
+          retired: '上午10点',
+          metric: '已结算',
+          corrected: '增长复盘时，我习惯把各项指标分列，再加一行合计。',
+          correction: '一行合计',
+      }
+    : {
+          preference: 'For the growth review, I prefer visits, signups and payments in separate columns.',
+          old: 'The growth review is due on 2026-12-24 at 10 AM.',
+          revised: 'The growth review moved to 2026-12-25 at 11 AM.',
+          title: 'Metrics handbook',
+          section: '# Growth review\nCount settled payments only. Exclude pending payments.',
+          greeting: 'Morning.',
+          cancel: 'The growth review was cancelled.',
+          unrelated: 'Back at my desk.',
+          query: 'growth review',
+          columns: 'separate columns',
+          time: '11 AM',
+          retired: '10 AM',
+          metric: 'settled payments',
+          corrected: 'For the growth review, I prefer separate columns and a total row.',
+          correction: 'total row',
+      };
 const db = { root: process.env.ALMA_DATA_DIR!, main: 'past', rows: [] as any[] };
 function say(id: string, day: number, hour: number, text: string) {
     vi.setSystemTime(new Date(2026, 11, day, hour, 5));
@@ -59,7 +95,7 @@ it('replays the same growth review across three main conversations', async () =>
     expect(fs.existsSync(path.join(db.root, 'chat_threads.db'))).toBe(false);
     try {
         const variant = process.env.VARIANT!;
-        const report: any = { variant, storage: 'Alma DatabaseService / SQLite' };
+        const report: any = { variant, language: zh ? 'zh' : 'en', storage: 'Alma DatabaseService / SQLite' };
         await store.initialize();
         expect(fs.existsSync(path.join(db.root, 'chat_threads.db'))).toBe(true);
         const ids = vi.spyOn(store, 'generateId');
@@ -70,43 +106,46 @@ it('replays the same growth review across three main conversations', async () =>
             expect(store.createThread(id, 'test:model', 'studio').id).toBe(id);
         }
         ids.mockRestore();
-        say('preference', 15, 8, 'For the growth review, I prefer visits, signups and payments in separate columns.');
-        say('old', 15, 9, 'The growth review is due on 2026-12-24 at 10 AM.');
+        say('preference', 15, 8, story.preference);
+        say('old', 15, 9, story.old);
         report.first = await tick(15, 13);
-        say('revised', 18, 11, 'The growth review moved to 2026-12-25 at 11 AM.');
+        say('revised', 18, 11, story.revised);
         report.changed = await tick(18, 13);
         if (variant === 'full') {
             const ref = invoke('reflect', { ids: ['past--old', 'past--revised'] }).reflection;
             expect(ref.current).toBe('past--revised');
             report.reflection = ref;
-            const doc = { title: 'Metrics handbook', doc: 'd_metrics2026', text: '# Growth review\nCount settled payments only. Exclude pending payments.' };
+            const doc = { title: story.title, doc: 'd_metrics2026', text: story.section };
             const receipt = invoke('kb-add', doc).knowledge;
             expect(receipt.topic_count).toBeGreaterThan(0);
             report.document = { ...doc, topics: receipt.topic_count };
-            report.search = invoke('search', { query: 'growth review' }).records.map((r: any) => r.id);
+            report.search = invoke('search', { query: story.query }).records.map((r: any) => r.id);
             expect(report.search).toContain('past--revised');
             expect(report.search).not.toContain('past--old');
         }
         db.main = 'today';
-        say('greeting', 25, 8, 'Morning.');
+        say('greeting', 25, 8, story.greeting);
         report.open = await tick(25, 9);
+        // DISPATCH await probe('open');
         const restored = ['basic', 'full'].includes(variant);
-        expect(report.open.snapshot.includes('separate columns')).toBe(restored);
-        expect(report.open.snapshot.includes('11 AM')).toBe(restored);
-        expect(report.open.snapshot.includes('settled payments')).toBe(variant === 'full');
-        expect(report.open.snapshot).not.toContain('10 AM');
+        expect(report.open.snapshot.includes(story.columns)).toBe(restored);
+        expect(report.open.snapshot.includes(story.time)).toBe(restored);
+        expect(report.open.snapshot.includes(story.metric)).toBe(variant === 'full');
+        expect(report.open.snapshot).not.toContain(story.retired);
         expect(report.open.prompt.includes('9 (today)')).toBe(restored);
         expect(report.open.prompt.includes('Related preference at line 5')).toBe(restored);
-        expect(report.open.prompt).not.toContain('growth review');
-        say('cancel', 25, 10, 'The growth review was cancelled.');
+        expect(report.open.prompt).not.toContain(story.query);
+        say('cancel', 25, 10, story.cancel);
         report.cancelled = await tick(25, 13);
+        // DISPATCH await probe('cancelled');
         db.main = 'later';
-        say('unrelated', 25, 16, 'Back at my desk.');
+        say('unrelated', 25, 16, story.unrelated);
         report.restart = await tick(25, 17);
+        // DISPATCH await probe('restart');
         for (const run of [report.cancelled, report.restart]) {
             expect(run.prompt).not.toContain('Verify these leads');
-            expect(run.snapshot).not.toContain('11 AM');
-            expect(run.snapshot).not.toContain('settled payments');
+            expect(run.snapshot).not.toContain(story.time);
+            expect(run.snapshot).not.toContain(story.metric);
         }
         if (variant === 'full') {
             const rows = invoke('list', {}).records;
@@ -122,16 +161,16 @@ it('replays the same growth review across three main conversations', async () =>
             );
             const raw = fs.readFileSync(file, 'utf8');
             report.markdown = raw;
-            const corrected = 'For the growth review, I prefer separate columns and a total row.';
+            const corrected = story.corrected;
             fs.writeFileSync(file, raw.replace('### Content\n' + preference.text, '### Content\n' + corrected));
-            const edited = invoke('search', { query: 'total row' }).records;
+            const edited = invoke('search', { query: story.correction }).records;
             expect(edited.some((r: any) => r.id === 'past--preference' && r.edited && r.text === corrected)).toBe(true);
             invoke('delete', { id: 'past--preference', indexed: true });
             db.main = 'past';
             report.reopened = await tick(25, 21);
             expect(report.reopened.prompt).not.toContain('Verify these leads');
-            expect(report.reopened.snapshot).not.toContain('11 AM');
-            const final = invoke('search', { query: 'total row' }).records;
+            expect(report.reopened.snapshot).not.toContain(story.time);
+            const final = invoke('search', { query: story.correction }).records;
             expect(final).toEqual([]);
             expect(invoke('list', {}).records.some((r: any) => r.id === 'past--preference')).toBe(false);
             report.roundTrip = { id: preference.id, original: preference.text, edited: corrected, deleted: true, afterReplay: final };

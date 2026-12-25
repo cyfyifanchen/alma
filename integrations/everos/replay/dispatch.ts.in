@@ -1,0 +1,45 @@
+// Inserted into the disposable base/full fixtures only by the proof command.
+// The socket is a counting test double. No model, channel or real user account.
+import { CronService } from './cronService';
+const calls: any[] = [];
+
+async function probe(phase: string) {
+    const full = process.env.VARIANT === 'full';
+    const result: any = { phase, at: new Date().toISOString() };
+    // PREVIEW
+    const old = store.getSettings()?.settingsData ?? '{}';
+    const settings = JSON.parse(old);
+    for (const filter of full ? [false, true] : [false]) {
+        if (full) store.saveSettings(JSON.stringify({ ...settings, memory: { ...settings.memory, checkInPlansOnly: filter } }));
+        const service = new CronService(1);
+        const requests: string[] = [];
+        service['ws'] = { readyState: 1, send: (frame: string) => requests.push(JSON.parse(frame).type), close: () => {} } as any;
+        service.setObserver({ mainThreadId: () => db.main, beforeRun: () => null, onRunStart: () => {}, onRunEnd: () => {} });
+        const job = service.addJob({
+            name: 'Check in',
+            scheduleType: 'cron',
+            schedule: '30 9 * * *',
+            enabled: false,
+            executionMode: 'main',
+            payload: { personalCheckIn: true, threadId: db.main, systemEvent: CHECK_IN_PROMPT },
+        });
+        try {
+            await service.runJobNow(job.id);
+            const count = requests.filter(x => x === 'generate_response').length;
+            const skip = filter && phase !== 'open';
+            expect(count).toBe(skip ? 0 : 1);
+            const receipt = service.getJobRuns(job.id)[0];
+            if (skip) {
+                expect(receipt.completedAt).toBeTruthy();
+                expect(receipt.error).toBe('[Skipped] No open check-in plan');
+            }
+            result[filter ? 'plansOnly' : 'default'] = { requests: count, skipped: skip, ...(skip ? { receipt: receipt.error } : {}) };
+        } finally {
+            service.stop();
+            await Promise.all([service['jobsWriteChain'], service['runsWriteChain']]);
+            if (full) store.saveSettings(old);
+        }
+    }
+    calls.push(result);
+    fs.writeFileSync(process.env.RESULT!.replace(/\.json$/, '-dispatch.json'), JSON.stringify(calls, null, 2) + '\n');
+}
