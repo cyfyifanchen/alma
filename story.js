@@ -140,8 +140,10 @@ function openMovie() {
     if (dialog.dataset.shape !== shape) {
         player.pause();
         dialog.dataset.shape = shape;
-        if (short) player.removeAttribute('poster');
-        else player.poster = root + (tall ? 'portrait-' : 'poster-') + code + '.png?ep03';
+        // A visit from a shared link has no prior click. The files are silent.
+        // Supply a real first frame even when autoplay is disabled by the OS.
+        player.muted = true;
+        player.poster = short ? root + '../art/reel-' + code + '.jpg' : root + (tall ? 'portrait-' : 'poster-') + code + '.png?ep03';
         player.src = root + name + '-' + code + '.mp4?ep03';
         download.href = player.src;
         download.download = 'Alma-EverOS-EP03-' + code + '-' + shape + '.mp4';
