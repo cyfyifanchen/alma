@@ -37,6 +37,14 @@ func (o *Ops) mainPrepare(ctx context.Context, b *jsonx.Object) (*jsonx.Object, 
 	if !ok {
 		return nil, deferWhy("input Go does not read as Node: 4") // job.payload.x throws in Node
 	}
+	// The default personal check-in uses the same redacted snapshot,
+	// follow-up review and optional EverOS bridge as the Node scheduler.
+	// Defer before reading the thread or writing a second snapshot.
+	if payload.Val("personalCheckIn") == true && payload.Val("threadId") == threadID &&
+		payload.Val("systemEvent") == personal.CheckInPrompt && !jsonx.Truthy(payload.Val("deliverTo")) &&
+		!jsonx.Truthy(payload.Val("viaAgent")) && !jsonx.Truthy(payload.Val("agentTurn")) {
+		return nil, deferWhy("personal check-in review")
+	}
 	th, err := threadshttp.ReadThreadRepaired(ctx, db, threadID)
 	if err != nil {
 		return nil, deferWhy("reading the thread: a repair or a read only Node makes")

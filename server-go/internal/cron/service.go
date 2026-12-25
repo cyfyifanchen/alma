@@ -210,7 +210,10 @@ func (s *Service) node(long bool, op string, kv ...any) (*jsonx.Object, error) {
 	} else {
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
-		if v, err = s.Node(ctx, b, long); err != nil {
+		// Indexing for a personal check-in may take up to 20 s. Bypass the
+		// bridge client's 10 s timeout while retaining this op's 30 s deadline.
+		review := op == "main-prepare" && get(get(b.Val("job"), "payload"), "personalCheckIn") == true
+		if v, err = s.Node(ctx, b, long || review); err != nil {
 			return nil, err
 		}
 	}

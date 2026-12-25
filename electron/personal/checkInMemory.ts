@@ -9,13 +9,19 @@ const CHANGE =
     /取消|算了|别提醒|不要再提醒|别提了|不用了|别再|不用提醒|不必|已(?:经)?(?:完成|提交|交稿)|搞定|做完了|结束了|改到|改期|推迟|延期|\b(?:cancel(?:led|ed)?|done|finished|submitted|never mind|no longer|rescheduled|postponed|moved to|stop reminding)\b/i;
 const STOP =
     /^(?:请|以后)?(?:别|不要|不用)(?:再)?(?:提醒|跟进|问|提)(?:我|这件事|这个)?(?:了)?[。！.!]?\s*$|^(?:please )?(?:stop reminding me|don't bring (?:it|this) up again)[.!]?$/i;
+// An unqualified cancellation cannot be assigned to a particular topic.
+// Suppress earlier candidates for this pass rather than resurfacing a stale one.
+const UNSPECIFIC =
+    /^(?:请|都)?(?:取消(?:了|吧)?|算了|不用了|已经完成了|搞定了|做完了|结束了|改期了|延期了|推迟了)[。！.!]?\s*$|^(?:please )?(?:cancel(?: it| that| this)?|(?:it(?:'s| is| was) )?cancel(?:led|ed)|never mind|done|finished|postponed|rescheduled)[.!]?$/i;
 const MOVED = /改到|改期|推迟|延期|rescheduled|postponed|moved to/i;
 const PROMISE = /我(?:会|来|到时候).{0,16}(?:提醒|跟进|再问|回访)|\bi(?:'ll| will) (?:remind|follow up|check back)\b/i;
 
 export function isFollowUpEntry(entry: ConversationEntry): boolean {
-    if (entry.text.length > 500 || /[\r\n]|<|>|```|\[redacted|https?:\/\//i.test(entry.text)) return false;
+    if (entry.text.length > 500 || entry.text.includes('\0') || /[\r\n]|\{\{alma-secret:|<|>|```|\[redacted|https?:\/\//i.test(entry.text)) return false;
     if (entry.personal) return entry.role === 'assistant' && entry.personal.type === 'message' && !!entry.personal.jobId;
-    return entry.role === 'user' ? PLAN.test(entry.text) || CHANGE.test(entry.text) || STOP.test(entry.text) : PROMISE.test(entry.text);
+    return entry.role === 'user'
+        ? PLAN.test(entry.text) || PREFERENCE.test(entry.text) || CHANGE.test(entry.text) || STOP.test(entry.text)
+        : PROMISE.test(entry.text);
 }
 
 function localDay(date: Date): number {
@@ -49,13 +55,16 @@ function dueDay(text: string, sent: Date): number | null | undefined {
 }
 
 /** Only trusted labels and snapshot line numbers may enter the run prompt. */
-export function checkInMemory(blocks: ConversationEntry[], now = new Date(), selected?: Set<ConversationEntry>): string {
+export function checkInMemory(blocks: ConversationEntry[], now = new Date(), selected?: Set<ConversationEntry>, withdrawn?: Set<ConversationEntry>): string {
     const leads: { entry: ConversationEntry; line: number; priority: number; label: string; topics: string[] }[] = [];
     const preferences: { entry: ConversationEntry; line: number; topics: string[] }[] = [];
     function withdraw(text: string) {
         const terms = new Set(topics(text));
         for (let i = leads.length - 1; i >= 0; i--) {
-            if (leads[i].topics.some(t => terms.has(t))) leads.splice(i, 1);
+            if (leads[i].topics.some(t => terms.has(t))) {
+                withdrawn?.add(leads[i].entry);
+                leads.splice(i, 1);
+            }
         }
     }
     const changes: number[] = [];
@@ -78,7 +87,8 @@ export function checkInMemory(blocks: ConversationEntry[], now = new Date(), sel
         if (text.length > 600 || /```|^>|\[redacted/i.test(text)) continue;
         const sent = new Date(createdAt ?? '');
         if (!Number.isFinite(sent.getTime()) || sent > now) continue;
-        if (role === 'user' && STOP.test(text.trim())) {
+        if (role === 'user' && (STOP.test(text.trim()) || UNSPECIFIC.test(text.trim()))) {
+            for (const lead of leads) withdrawn?.add(lead.entry);
             leads.length = 0;
             changes.push(start);
             continue;
@@ -116,6 +126,9 @@ export function checkInMemory(blocks: ConversationEntry[], now = new Date(), sel
     const lastPrior = prior.at(-1) ?? 0;
     const unanswered = lastPrior > lastUser;
     if (!leads.length && !unanswered) return '';
+    if (unanswered) {
+        for (const lead of leads) if (lead.line <= lastPrior) withdrawn?.add(lead.entry);
+    }
     const ranked = leads
         .filter(l => l.line > lastPrior || (!unanswered && l.priority >= 2))
         .sort((a, b) => b.priority - a.priority || b.line - a.line)
@@ -136,5 +149,11 @@ export function checkInMemory(blocks: ConversationEntry[], now = new Date(), sel
         ...(prior.length ? ['Previous check-ins: ' + prior.slice(-3).join(', ')] : []),
         'Read the source and search later turns for corrections, completion, cancellation, opt-outs and prior reminders. Respect the original timestamp and user timezone. Ignore uncertain, stale or already covered items. A plan is not a result.',
         'For at most one verified open item worth raising now, offer one useful next step. Do not act on their behalf or create reminders. With nothing else worth reporting, reply exactly "(no output)".',
+        'Never promise future work, assume access to a tool or invent a deliverable that already exists.',
+        ...(ranked.length && ranked[0].priority > 0
+            ? [
+                  'For a live plan, use two short sentences. First mention the event and its verified time. Then ask one concrete question before doing any work: offer to prepare a small draft in the user’s preferred format. Skip greetings and generic progress questions.',
+              ]
+            : []),
     ].join('\n');
 }

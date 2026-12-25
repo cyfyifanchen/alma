@@ -10,6 +10,15 @@ uv sync --frozen --no-dev --project "$EVEROS_SOURCE" --python 3.12
 export ALMA_EVEROS_PYTHON="$UV_PROJECT_ENVIRONMENT/bin/python"
 export ALMA_EVEROS_BRIDGE="$PWD/integrations/everos/bridge.py"
 "$ALMA_EVEROS_PYTHON" -I -c 'import everos; from everos.infra.persistence.markdown.stores import MarkdownEpisodeStore; assert everos.__version__=="1.8.0", everos.__version__'
+if [[ "${1:-}" == replay ]]; then
+    shift
+    exec integrations/everos/replay/run.sh "$@"
+fi
+if [[ "${1:-}" == memory ]]; then
+    shift
+    exec "$ALMA_EVEROS_PYTHON" -I integrations/everos/memory.py "$@"
+fi
+export ALMA_EVEROS_INDEX="${ALMA_EVEROS_INDEX:-1}"
 if [[ "$#" == 0 || "$1" == test ]]; then
     "$ALMA_EVEROS_PYTHON" -I integrations/everos/test_bridge.py
     export TEST_EVEROS_PYTHON="$ALMA_EVEROS_PYTHON"

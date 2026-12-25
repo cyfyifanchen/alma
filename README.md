@@ -1,5 +1,10 @@
 # Alma
 
+> **Alma × EverOS** is an independent experiment built on [yetone’s Alma](https://github.com/yetone/alma).
+> I connected the existing personal check-in to editable, workspace-scoped memory.
+> [Run the four-way comparison, inspect the storage and try the fork](integrations/everos/README.md).
+> Cross-chat EverOS storage is opt-in. The download links below are for upstream Alma.
+
 Alma is an AI agent harness and the GUI client for [herdr](https://herdr.dev)
 on macOS, Windows, Linux, iPhone and Android. It shows every Claude Code, Codex
 and pi agent as a chat, tells you which one needs you, and lets you answer from

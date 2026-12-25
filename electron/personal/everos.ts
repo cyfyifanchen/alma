@@ -1,29 +1,49 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { isAbsolute, join } from 'node:path';
+import { redactSecrets } from '../tools/secretRedaction';
 import { databaseService } from '../database-sqlite';
 import { conversationEntries, type ConversationEntry } from '../conversationFile';
 import { checkInMemory, isFollowUpEntry } from './checkInMemory';
 
-type Episode = { id: string; thread: string; timestamp: number; text: string };
+type Episode = { id: string; thread: string; timestamp: number; text: string; original?: string; edited?: boolean };
+type Citation = { doc: string; title: string; topic: string; ref: string; text: string };
+type Response = { history: Episode[]; excluded: string[]; knowledge?: Citation[] };
+export type Recall = { entries: ConversationEntry[]; excluded: Set<string>; citations: string[] };
 const safeId = /^[a-zA-Z0-9_-]{1,160}$/;
 
-function exchange(python: string, script: string, input: object): Promise<Episode[]> {
+/** Only a complete pre-index record may survive a failed child process. */
+export function decodeEverOSResponse(stdout: string, failed: boolean): Response {
+    const lines = stdout.split('\n');
+    const first = JSON.parse(lines[0]);
+    if (!Array.isArray(first?.history) || !Array.isArray(first?.excluded)) throw new Error('Invalid memory response');
+    if (first.stage !== 'markdown') {
+        if (failed || lines.slice(1).some(line => line.trim())) throw new Error('Incomplete memory response');
+        return first;
+    }
+    if (!failed && lines.length > 1 && lines[1]) {
+        const last = JSON.parse(lines[1]);
+        if (last?.indexed === true && Array.isArray(last.history) && Array.isArray(last.excluded)) return last;
+    }
+    if (lines.length < 2) throw new Error('Incomplete memory checkpoint');
+    console.warn('[CronService] EverOS index unavailable, using verified Markdown only');
+    return { history: first.history, excluded: first.excluded };
+}
+
+function exchange(python: string, script: string, input: object): Promise<Response> {
     return new Promise((resolve, reject) => {
         const child = execFile(
             python,
             ['-I', script],
             {
-                timeout: 6500,
-                maxBuffer: 512 * 1024,
+                timeout: process.env.ALMA_EVEROS_INDEX === '1' ? 20000 : 6500,
+                maxBuffer: 1024 * 1024,
                 windowsHide: true,
                 env: { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, HOME: process.env.HOME, APP_ROOT: '', VITE_PUBLIC: '' },
             },
             (error, out) => {
-                if (error) return reject(error);
                 try {
-                    const { history } = JSON.parse(out.toString());
-                    resolve(Array.isArray(history) ? history.slice(-60) : []);
+                    resolve(decodeEverOSResponse(out.toString(), !!error));
                 } catch (err) {
                     reject(err);
                 }
@@ -34,13 +54,17 @@ function exchange(python: string, script: string, input: object): Promise<Episod
     });
 }
 
-export async function recallEverOS(threadId: string, dataDir: string): Promise<ConversationEntry[]> {
+export async function recallEverOS(threadId: string, dataDir: string): Promise<Recall> {
+    const empty: Recall = { entries: [], excluded: new Set(), citations: [] };
     const { ALMA_EVEROS_PYTHON: python, ALMA_EVEROS_BRIDGE: script, ALMA_EVEROS_OWNER: owner } = process.env;
-    if (!python || !script || !owner || !isAbsolute(python) || !isAbsolute(script) || !safeId.test(owner) || !safeId.test(threadId)) return [];
-    const settings = JSON.parse(databaseService.getSettings()?.settingsData || '{}').memory;
-    if (settings?.enabled === false || settings?.autoRetrieve === false || settings?.autoSummarize === false) return [];
+    if (!python || !script || !owner || !isAbsolute(python) || !isAbsolute(script) || !safeId.test(owner) || !safeId.test(threadId)) return empty;
+    function memoryAllowed() {
+        const settings = JSON.parse(databaseService.getSettings()?.settingsData || '{}').memory;
+        return settings?.enabled !== false && settings?.autoRetrieve !== false && settings?.autoSummarize !== false;
+    }
+    if (!memoryAllowed()) return empty;
     const main = databaseService.getThreadById(threadId);
-    if (!main?.workspaceId || main.isIncognito || main.metadata?.botId) return [];
+    if (!main?.workspaceId || main.isIncognito || main.metadata?.botId) return empty;
     const partition = createHash('sha256')
         .update(JSON.stringify([owner, main.workspaceId]))
         .digest('hex');
@@ -54,16 +78,31 @@ export async function recallEverOS(threadId: string, dataDir: string): Promise<C
         const [entry] = conversationEntries([message]);
         if (entry && isFollowUpEntry(entry)) rows.push({ id: message.id, thread: threadId, timestamp, text: entry.text });
     }
-    const result = await exchange(python, script, { partition, root: join(dataDir, 'everos-personal'), since, rows });
+    const result = await exchange(python, script, {
+        partition,
+        root: join(dataDir, 'everos-personal'),
+        since,
+        rows,
+        currentIds: messages.map(m => m.id).filter(id => safeId.test(id)),
+        indexed: process.env.ALMA_EVEROS_INDEX === '1',
+        stream: true,
+    });
+    const excluded = new Set(result.excluded.filter(id => safeId.test(id)));
     const live = databaseService.getThreadById(threadId);
-    if (!live || live.isIncognito || live.workspaceId !== main.workspaceId || live.metadata?.botId) return [];
-    const current = databaseService.getActivePathMessages(threadId);
+    if (!memoryAllowed() || !live || live.isIncognito || live.workspaceId !== main.workspaceId || live.metadata?.botId) return empty;
+    const current = databaseService.getActivePathMessages(threadId).filter(m => !excluded.has(m.id));
     const recent = new Set(current.slice(-400).map(m => m.id));
     const branches = new Map<string, Set<string>>();
     const history: ConversationEntry[] = [];
-    // Markdown is not an authority. Require a surviving source on the active branch,
-    // in this workspace, still byte-identical after redaction.
-    for (const row of result) {
+    // Manual notes are explicit user data. Mirrored notes, including corrections,
+    // require a live active-branch source matching its original fingerprint.
+    for (const row of result.history.slice(-60)) {
+        if (typeof row.text !== 'string' || row.text.length > 500 || redactSecrets(row.text) !== row.text) continue;
+        if (row.thread === 'manual' && /^note_[a-f0-9]{32}$/.test(row.id) && row.timestamp <= now) {
+            const note: ConversationEntry = { role: 'user', text: row.text, createdAt: new Date(row.timestamp).toISOString() };
+            if (isFollowUpEntry(note)) history.push(note);
+            continue;
+        }
         if (!safeId.test(row.id) || !safeId.test(row.thread) || recent.has(row.id) || !(row.timestamp >= since && row.timestamp <= now)) continue;
         if (!branches.has(row.thread)) {
             const source = databaseService.getThreadById(row.thread);
@@ -75,10 +114,40 @@ export async function recallEverOS(threadId: string, dataDir: string): Promise<C
         const original = databaseService.getMessageById(row.id);
         if (!original || original.threadId !== row.thread || Date.parse(original.createdAt) !== row.timestamp) continue;
         const [entry] = conversationEntries([original]);
-        if (entry && entry.text === row.text && isFollowUpEntry(entry)) history.push(entry);
+        if (!entry || createHash('sha256').update(entry.text).digest('hex') !== row.original) continue;
+        if (entry.text !== row.text && !row.edited) continue;
+        const corrected = { ...entry, text: row.text };
+        if (isFollowUpEntry(corrected)) history.push(corrected);
     }
     const selected = new Set<ConversationEntry>();
-    const combined = [...history, ...conversationEntries(current)].sort((a, b) => Date.parse(a.createdAt ?? '') - Date.parse(b.createdAt ?? ''));
-    checkInMemory(combined, new Date(now), selected);
-    return history.filter(entry => selected.has(entry));
+    // A cancellation or earlier nudge can live in another conversation. Keep a
+    // stale plan out of the snapshot when the user reopens its original thread.
+    const withdrawn = new Set<ConversationEntry>();
+    const originals = new Map<ConversationEntry, string>();
+    for (const msg of current.slice(-400)) {
+        const [entry] = conversationEntries([msg]);
+        if (entry) originals.set(entry, msg.id);
+    }
+    const combined = [...history, ...originals.keys()].sort((a, b) => Date.parse(a.createdAt ?? '') - Date.parse(b.createdAt ?? ''));
+    checkInMemory(combined, new Date(now), selected, withdrawn);
+    for (const row of withdrawn) {
+        const id = originals.get(row);
+        if (id) excluded.add(id);
+    }
+    const entries = history.filter(entry => selected.has(entry));
+    const citations: string[] = [];
+    const query = [...selected].map(e => e.text.toLowerCase()).join(' ');
+    const words = new Set(query.match(/[a-z]{4,}/g));
+    const common = new Set(['this', 'that', 'with', 'will', 'when', 'today', 'tomorrow', 'from', 'have', 'should', 'reviewed']);
+    if (query && Array.isArray(result.knowledge)) {
+        for (const hit of result.knowledge) {
+            if (!safeId.test(hit.ref)) continue;
+            const label = hit.title + ' / ' + hit.topic;
+            const keywords = label.toLowerCase().match(/[a-z]{4,}|[\p{Script=Han}]{2,}/gu) ?? [];
+            if (!keywords.some(k => !common.has(k) && (/^[a-z]/.test(k) ? words.has(k) : query.includes(k)))) continue;
+            citations.push(redactSecrets(JSON.stringify({ ref: hit.ref, source: label.slice(0, 160), excerpt: hit.text.slice(0, 420) })));
+            if (citations.length === 2) break;
+        }
+    }
+    return { entries, excluded, citations };
 }

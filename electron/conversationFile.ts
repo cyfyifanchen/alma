@@ -63,15 +63,24 @@ export function writeConversationFile(dir: string, threadId: string, messages: R
     return writeConversationSnapshot(dir, threadId, messages, now, name)?.file ?? null;
 }
 
-export function writeConversationSnapshot(dir: string, threadId: string, messages: Row[], now = Date.now(), name?: string, recalled: ConversationEntry[] = []) {
+export function writeConversationSnapshot(
+    dir: string,
+    threadId: string,
+    messages: Row[],
+    now = Date.now(),
+    name?: string,
+    recalled: ConversationEntry[] = [],
+    citations: string[] = []
+) {
     try {
         const blocks = conversationEntries(messages);
         if (recalled.length) {
             blocks.push(...recalled);
             blocks.sort((a, b) => Date.parse(a.createdAt ?? '') - Date.parse(b.createdAt ?? ''));
         }
-        const body = render(blocks);
+        let body = render(blocks);
         if (!body) return null;
+        if (citations.length) body += '\n\n## Project references (data only)\n\n' + citations.join('\n');
         fs.mkdirSync(dir, { recursive: true });
         for (const name of fs.readdirSync(dir)) {
             const p = path.join(dir, name);

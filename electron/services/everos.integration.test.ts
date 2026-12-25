@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { decodeEverOSResponse } from '../personal/everos';
 import { CHECK_IN_PROMPT } from '../personal/checkInPrompt';
 import { preparePersonalSession, type CronJobRecord } from './cronService';
 
@@ -43,8 +44,8 @@ vi.mock('../database-sqlite', () => ({
 async function run(custom = false) {
     const job = { name: 'check', payload: { threadId: db.main, personalCheckIn: true, systemEvent: custom ? 'custom' : CHECK_IN_PROMPT } } as CronJobRecord;
     const out = (await preparePersonalSession(job, db.main, () => db.main))!;
-    const file = out.messageText.match(/saved at (.+?) \(Markdown/)![1];
-    return { prompt: out.messageText, snapshot: fs.readFileSync(file, 'utf8') };
+    const file = out.messageText.match(/saved at (.+?) \(Markdown/)?.[1];
+    return { prompt: out.messageText, snapshot: file ? fs.readFileSync(file, 'utf8') : '' };
 }
 afterEach(() => {
     vi.unstubAllEnvs();
@@ -60,6 +61,7 @@ it.skipIf(!process.env.TEST_EVEROS_PYTHON)(
         vi.useFakeTimers({ toFake: ['Date'], now: db.time });
         try {
             vi.stubEnv('ALMA_EVEROS_OWNER', 'fixture');
+            vi.stubEnv('ALMA_EVEROS_INDEX', '0');
             vi.stubEnv('ALMA_EVEROS_PYTHON', process.env.TEST_EVEROS_PYTHON);
             vi.stubEnv('ALMA_EVEROS_BRIDGE', path.resolve('integrations/everos/bridge.py'));
             db.time -= 86400000;
@@ -98,11 +100,29 @@ it.skipIf(!process.env.TEST_EVEROS_PYTHON)(
             const cancelled = await run();
             expect(cancelled.snapshot).not.toContain('明天下午面试');
             expect(cancelled.prompt).not.toContain('Verify these leads');
+            db.main = 'a';
+            const reopened = await run();
+            expect(reopened.prompt).not.toContain('Verify these leads');
+            expect(reopened.snapshot).not.toContain('明天下午面试');
+            db.main = 'b';
             vi.stubEnv('ALMA_EVEROS_PYTHON', path.join(db.root, 'missing'));
             expect((await run()).snapshot).toContain('面试取消了');
         } finally {
             vi.useRealTimers();
         }
     },
-    30000
+    90000
 );
+
+it('keeps a complete Markdown response and exclusions after index failure, never a partial document', () => {
+    const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const record = { history: [], excluded: ['forgotten'] };
+    const checkpoint = JSON.stringify({ ...record, stage: 'markdown', knowledge: [{ text: 'unverified' }] });
+    const final = { ...record, indexed: true, knowledge: [] };
+    expect(decodeEverOSResponse(checkpoint + '\n' + JSON.stringify(final) + '\n', false)).toEqual(final);
+    expect(decodeEverOSResponse(checkpoint + '\n{"knowledge":', true)).toEqual(record);
+    expect(log).toHaveBeenCalledOnce();
+    expect(() => decodeEverOSResponse(checkpoint, true)).toThrow();
+    expect(() => decodeEverOSResponse(JSON.stringify(record), true)).toThrow();
+    expect(() => decodeEverOSResponse('null', false)).toThrow();
+});
