@@ -21,7 +21,7 @@ header strong{font-size:18px;margin-right:auto;letter-spacing:-.032em}
 @media(max-width:435px){header{font-size:12px;gap:10px}header strong{font-size:16px}}
 </style>""")
 page = page.replace('<body>', '''<body>
-<header><strong>Alma × EverOS</strong>
+<header><strong>Re:Alma</strong>
 <a id="switch" href="?lang=zh">中文</a>
 <a id="results" href="https://cyfyifanchen.github.io/alma/" target="_blank" rel="noopener">Comparison ↗</a></header>
 ''').replace('href="../"', 'href="https://cyfyifanchen.github.io/alma/"')

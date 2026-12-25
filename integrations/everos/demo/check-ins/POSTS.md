@@ -1,35 +1,62 @@
-# Alma × EverOS
+# Re:Alma
 
 ## 中文
 
-[三格对比](compare-zh.jpg) · [15 秒竖版](Alma-EverOS-EP03-zh-9x16.mp4) · [30 秒完整演示](Alma-EverOS-EP03-zh-4x5.mp4) · [封面](cover-zh.jpg)
+[9:16 发布片](ReAlma-Film-zh-9x16.mp4) · [4:5 实录](ReAlma-Demo-zh-4x5.mp4) · [三格对比](compare-zh.jpg) · [封面](cover-zh.jpg) · [竖屏海报](wall-zh.jpg)
 
 ```text
-我给叶童的 Alma 接上了 EverOS。
+我给叶童的 Alma 接上了 EverOS，叫它 Re:Alma。
 
-换了个对话，我只说了声“早”。她还记得复盘改到了 11 点，连哪几笔订单算付费都找回来了。
+换个对话，只说一声“早”，她还记得我把复盘改到了 11 点。
 
-我更喜欢后半段。我取消了复盘，又换了个对话。她没再提。
+那如果我又改了主意呢？
 
-这组模拟对话里，打开「只跟进待办」，三次检查只请求了一次模型。
+10:05，我取消了复盘。下午和傍晚，她都没再提。这次模拟里，开启「只跟进待办」后，后两次检查连模型都没调。
 
 https://cyfyifanchen.github.io/alma/zh/
 ```
 
-## English
-
-[Three scenes](compare-en.jpg) · [15s story](Alma-EverOS-EP03-en-9x16.mp4) · [30s demo](Alma-EverOS-EP03-en-4x5.mp4) · [Cover](cover-en.jpg)
+### 配操作实录
 
 ```text
-I added EverOS to yetone’s Alma.
+同一句“早”，给同一个模型，两种结果。
 
-New chat. I said “Morning.” She remembered I’d moved the review to 11 AM.
+原版 Alma 这次只带上了新对话。接上 EverOS，Re:Alma 还找到了复盘的新时间、我习惯的三列报表，以及手册里“只算已结算订单”的规定。
 
-Then I cancelled it. With Plans only on, the next two checks in this replay skipped the model entirely.
+这是十天模拟对话的一次回放。中英文原始回复、调度记录和复现方法都放在了 GitHub 上。
+
+https://github.com/cyfyifanchen/alma
+```
+
+## English
+
+[Film](ReAlma-Film-en-16x9.mp4) · [Vertical cut](ReAlma-Film-en-9x16.mp4) · [Recording](ReAlma-Demo-en-4x5.mp4) · [Three scenes](compare-en.jpg) · [Cover](cover-en.jpg)
+
+```text
+I added EverOS to yetone’s Alma. I call this fork Re:Alma.
+
+New chat. I said “Morning.” She remembered I’d moved our review to 11.
+
+Then I cancelled. With Plans only on, the next two checks in this replay skipped the model.
 
 https://cyfyifanchen.github.io/alma/
 ```
 
-## Source
+### With the recording
 
-[Independent fork](https://github.com/cyfyifanchen/alma) · [yetone’s Alma](https://github.com/yetone/alma) · [EverOS](https://github.com/EverMind-AI/EverOS) · [Test inputs and limitations](https://github.com/cyfyifanchen/alma/blob/alma-everos-ep03/integrations/everos/demo/check-ins/README.md#two-measurements)
+```text
+What did Alma see when I said “Morning”?
+
+Original check-in → just the greeting.
+Re:Alma → the new time, my three columns and the rule for counting payments.
+
+One replay, same local model. See the synthetic inputs and both replies.
+
+https://github.com/cyfyifanchen/alma
+```
+
+## Evidence
+
+[Independent fork](https://github.com/cyfyifanchen/alma) · [Original Alma](https://github.com/yetone/alma) · [EverOS](https://github.com/EverMind-AI/EverOS) · [Test inputs and limitations](https://github.com/cyfyifanchen/alma/blob/alma-everos-ep04/integrations/everos/demo/check-ins/README.md#two-measurements)
+
+Three generation requests became one in this fixture with **Plans only** enabled. Standard EverOS and the baseline each requested three. The scheduler recorded requests locally. It did not deliver notifications or measure spending.

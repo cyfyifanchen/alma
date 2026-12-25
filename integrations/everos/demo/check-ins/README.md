@@ -1,20 +1,23 @@
-[![Alma × EverOS · Morning. A new conversation, a rescheduled review and a cancellation.](hero-en.jpg)](https://cyfyifanchen.github.io/alma/)
+[![Re:Alma · She remembers when you change your mind.](hero-en.jpg)](https://cyfyifanchen.github.io/alma/)
 
-[Interactive replay](https://cyfyifanchen.github.io/alma/) · [中文演示](https://cyfyifanchen.github.io/alma/zh/) · [Downloads](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep03) · [Bilingual captions](POSTS.md) · [Source setup](../../README.md)
+[Play the film](https://cyfyifanchen.github.io/alma/#reel) · [Try the example](https://cyfyifanchen.github.io/alma/#try) · [中文发布页](https://cyfyifanchen.github.io/alma/zh/) · [Media kit](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep04) · [Social copy](POSTS.md) · [Source setup](../../README.md)
 
 ## One day in three scenes
 
-At 09:30 Alma finds a rescheduled meeting in an old chat. At 10:05 the user cancels. Follow the same fictional review into the [afternoon](https://cyfyifanchen.github.io/alma/?at=1330) and [evening](https://cyfyifanchen.github.io/alma/?at=1730). The optional **Plans only** check happens before a generation request.
+At 09:30 Alma finds a rescheduled review in a previous chat. At 10:05 the user cancels. Follow the same fictional review into the [afternoon](https://cyfyifanchen.github.io/alma/?at=1330#try) and [evening](https://cyfyifanchen.github.io/alma/?at=1730#try). The optional **Plans only** check happens before a generation request.
 
-| | English | 中文 |
+| Format | English | 中文 |
 | --- | --- | --- |
-| **15 seconds** · 1080 × 1920 | [Phone story](Alma-EverOS-EP03-en-9x16.mp4) · [Try it](https://cyfyifanchen.github.io/alma/?view=short) | [手机竖版](Alma-EverOS-EP03-zh-9x16.mp4) · [点击体验](https://cyfyifanchen.github.io/alma/zh/?view=short) |
-| **30 seconds** · 1080 × 1350 | [Portrait demo](Alma-EverOS-EP03-en-4x5.mp4) | [竖版演示](Alma-EverOS-EP03-zh-4x5.mp4) |
-| **30 seconds** · 1920 × 1080 | [Watch](https://cyfyifanchen.github.io/alma/#film) · [Landscape MP4](Alma-EverOS-EP03-en-16x9.mp4) | [播放](https://cyfyifanchen.github.io/alma/zh/#film) · [横版演示](Alma-EverOS-EP03-zh-16x9.mp4) |
-| Artwork | [Three scenes](compare-en.jpg) · [Cover](cover-en.jpg) · [Link preview](social-en.jpg) | [三格对比](compare-zh.jpg) · [竖版封面](cover-zh.jpg) · [分享卡片](social-zh.jpg) |
+| Film · 24s · 1080 × 1920 | [Vertical](ReAlma-Film-en-9x16.mp4) | [竖版发布片](ReAlma-Film-zh-9x16.mp4) |
+| Film · 24s · 1920 × 1080 | [Landscape](ReAlma-Film-en-16x9.mp4) | [横版发布片](ReAlma-Film-zh-16x9.mp4) |
+| Recording · 30s · 1080 × 1350 | [Portrait](ReAlma-Demo-en-4x5.mp4) | [竖版实录](ReAlma-Demo-zh-4x5.mp4) |
+| Recording · 30s · 1920 × 1080 | [Watch](https://cyfyifanchen.github.io/alma/#film) · [Download](ReAlma-Demo-en-16x9.mp4) | [播放](https://cyfyifanchen.github.io/alma/zh/#film) · [横版实录](ReAlma-Demo-zh-16x9.mp4) |
+| Artwork | [Three scenes](compare-en.jpg) · [Cover](cover-en.jpg) · [Story](wall-en.jpg) · [Link preview](social-en.jpg) | [三格对比](compare-zh.jpg) · [封面](cover-zh.jpg) · [竖屏海报](wall-zh.jpg) · [分享卡片](social-zh.jpg) |
 | Native Settings | [Preview](en-preview.png) · [09:30](en-open.png) · [13:30](en-cancel.png) · [17:30](en-restart.png) | [预览](zh-preview.png) · [早晨](zh-open.png) · [午后](zh-cancel.png) · [傍晚](zh-restart.png) |
 
-The 15-second clip records the illustrated timeline. The two longer formats record the running Go WebAssembly view, two model outputs and the scheduler comparison. The [capture script](../../showcase/capture.mjs) adds a pointer or tap ring and holds frames for reading. The illustrations are original to this fork. [Alma’s native MyGo tests](../../../../desktop-native/internal/app/settings_checkins_test.go) render the desktop PNGs, with a local test server supplying the recorded **My chat** preview. No private profile or live provider session is shown. No messages were delivered.
+The **film** is an interpretation of the synthetic scenario, with an original score, a fictional portrait and a [ray-traced glass sequence](../../showcase/film/). The **recording** uses the running Go WebAssembly view, saved model outputs and scheduler counts. The [capture script](../../showcase/capture.mjs) adds a pointer or tap ring and holds frames for reading.
+
+[Alma’s native MyGo tests](../../../../desktop-native/internal/app/settings_checkins_test.go) render the desktop PNGs. A local test server supplies the recorded **My chat** preview. No private profile or live provider session is shown. No messages were delivered.
 
 ## What the fixture does
 
@@ -55,4 +58,4 @@ The Chinese original readout mentions a requirements document that never appeare
 3. Optionally [run both languages with the local model](../../README.md#optional-local-model-readout). Exact words can change across runtimes.
 4. [Rebuild the standalone view and regenerate recordings](../../showcase/README.md).
 
-[Original EP01 memory comparison](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep01) · [Attribution and license](../../../../LICENSE)
+[EP03 archive](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep03) · [Original EP01 memory comparison](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep01) · [Attribution and license](../../../../LICENSE)

@@ -1,28 +1,31 @@
-[![Alma × EverOS · 我只说了声早。换了个对话，她还记得改期。复盘取消后，她没再提。](integrations/everos/demo/check-ins/hero-zh.jpg)](https://cyfyifanchen.github.io/alma/zh/)
+[![Re:Alma · 你改了主意，她也记得。](integrations/everos/demo/check-ins/hero-zh.jpg)](https://cyfyifanchen.github.io/alma/zh/)
 
 <p align="center">
-  <a href="https://cyfyifanchen.github.io/alma/zh/">走完这一天</a> &nbsp; · &nbsp;
-  <a href="https://cyfyifanchen.github.io/alma/zh/#film">看 30 秒录屏</a> &nbsp; · &nbsp;
+  <a href="https://cyfyifanchen.github.io/alma/zh/#reel"><b>24 秒发布片</b></a> &nbsp; · &nbsp;
+  <a href="https://cyfyifanchen.github.io/alma/zh/#try">亲手试一遍</a> &nbsp; · &nbsp;
+  <a href="https://cyfyifanchen.github.io/alma/zh/#film">30 秒操作实录</a> &nbsp; · &nbsp;
   <a href="#本地运行">本地运行</a> &nbsp; · &nbsp;
-  <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep03">素材包</a> &nbsp; · &nbsp;
+  <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep04">素材包</a> &nbsp; · &nbsp;
   <a href="README.md">English</a>
 </p>
 
-我给[叶童的 Alma](https://github.com/yetone/alma) 接上了 [EverOS](https://github.com/EverMind-AI/EverOS)。我想看看，换了个对话，Alma 还记不记得上周改过的约定。还有一件更难的事，**当我取消约定，她能不能就此打住？**
+我给[叶童的 Alma](https://github.com/yetone/alma) 接上了 [EverOS](https://github.com/EverMind-AI/EverOS)，把这个独立版本叫作 **Re:Alma**。
 
-[**09:30**](https://cyfyifanchen.github.io/alma/zh/)　我在新对话里只说了声“早”。Alma 记得增长复盘改到了 11 点，连报表该分哪三列、哪些订单算付费都找了回来。
+我想知道，换了个对话，她还记不记得上周改过的约定？更重要的是，如果我取消了，她还会来问吗？
 
-[**13:30**](https://cyfyifanchen.github.io/alma/zh/?at=1330)　我在 10:05 取消了复盘。打开「只跟进待办」后，午后的定时检查直接跳过了模型。
+[**09:30**](https://cyfyifanchen.github.io/alma/zh/#try)　新对话里，我只说了声“早”。她找到了改到 11 点的复盘、我习惯的三列报表，以及《指标手册》里哪种订单算付费的那一行。
 
-[**17:30**](https://cyfyifanchen.github.io/alma/zh/?at=1730)　又换了一个对话。取消依然有效，这次也没请求模型。
+[**13:30**](https://cyfyifanchen.github.io/alma/zh/?at=1330#try)　我在 10:05 取消了复盘。开启「只跟进待办」后，下午这次检查在请求模型之前就停了下来。
 
-这是一个独立源码预览版。以上是用十天模拟对话跑出的回放，未向任何人发送消息。
+[**17:30**](https://cyfyifanchen.github.io/alma/zh/?at=1730#try)　又换了一个对话。我说“我回来了。”她没有把已经取消的复盘再提一遍。
+
+这是独立源码预览版。演示使用十天模拟对话，未发送真实消息。
 
 ## 同一句“早”，两份上下文
 
 [原版 Alma](https://github.com/cyfyifanchen/alma/tree/395ab873e0a037cddbe57c071395e7cd45655111) 已经有记忆、搜索和主动问候。这次对比的是默认个人问候在 09:30 交给模型的内容。原版只带上新对话里的“早。”，接入 EverOS 后还带上了改期、报表偏好和《指标手册》中的一条规则。
 
-**Alma × EverOS · 本地 Qwen3-4B 的原始回复**
+**Re:Alma · 本地 Qwen3-4B 的原始回复**
 
 > 增长复盘今天上午11点，记得把“付费”列只包含已结算订单，按你之前说的三列结构来。要我先搭个草稿吗？
 
@@ -54,7 +57,7 @@
 
 </details>
 
-## 新增的桌面界面
+## 问候之前，先看看她记住了什么
 
 打开 **设置 → 主动问候 → 我的对话 → 立即预览**，就能看到下次问候可能用到的待办、偏好和手册片段，以及它们各自的来源。预览会同步已启用的本地记忆，一分钟后自动清除。预览期间不会请求模型或发送消息。
 
@@ -71,17 +74,19 @@
 - **[主动跟进](electron/personal/checkInMemory.ts)**　结合原始消息时间排列优先级，识别改期、完成、取消、拒绝提醒和上次未回复等情况。
 
 <details>
-<summary>查看录屏、三格对比与下载链接</summary>
+<summary>发布片、操作实录与素材包</summary>
 
 [![切换三个时刻的无声录屏节选](integrations/everos/demo/check-ins/demo-zh.gif)](https://cyfyifanchen.github.io/alma/zh/#film)
 
-[15 秒竖版](integrations/everos/demo/check-ins/Alma-EverOS-EP03-zh-9x16.mp4) · [三格对比图](integrations/everos/demo/check-ins/compare-zh.jpg) · [横版录屏](integrations/everos/demo/check-ins/Alma-EverOS-EP03-zh-16x9.mp4) · [竖版录屏](integrations/everos/demo/check-ins/Alma-EverOS-EP03-zh-4x5.mp4) · [离线示例和素材包](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep03)
+[竖版发布片](integrations/everos/demo/check-ins/ReAlma-Film-zh-9x16.mp4) · [横版发布片](integrations/everos/demo/check-ins/ReAlma-Film-zh-16x9.mp4) · [三格对比](integrations/everos/demo/check-ins/compare-zh.jpg) · [竖版实录](integrations/everos/demo/check-ins/ReAlma-Demo-zh-4x5.mp4) · [横版实录](integrations/everos/demo/check-ins/ReAlma-Demo-zh-16x9.mp4) · [离线示例和素材包](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep04)
+
+24 秒发布片用原创配乐和玻璃动画讲述改期与取消。30 秒无声实录展示网页里的 Go 组件、模型原文和生成请求数。[制作与复现](integrations/everos/showcase/)
 
 </details>
 
 ## 本地运行
 
-想先看效果，可以直接[打开示例](https://cyfyifanchen.github.io/alma/zh/)。网页和桌面设置页共用[同一份 Go 组件](desktop-native/internal/checkins/view.go)，只读取公开的测试记录。
+想先看效果，可以直接[打开示例](https://cyfyifanchen.github.io/alma/zh/#try)。网页和桌面设置页共用[同一份 Go 组件](desktop-native/internal/checkins/view.go)，只读取公开的测试记录。
 
 这是独立的源码预览版，原版安装包不含这些改动。以下命令面向 macOS 或 Linux，需要 Git、Node.js 22+、pnpm 10、Bash、uv。运行桌面程序还需安装 [Go 和原生编译依赖](desktop-native/PACKAGING.md)。
 

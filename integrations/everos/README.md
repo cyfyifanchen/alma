@@ -1,8 +1,8 @@
-# Alma × EverOS · Setup and verification
+# Re:Alma · Setup and verification
 
 [Interactive sample](https://cyfyifanchen.github.io/alma/) · [中文版](../../README.zh-CN.md) · [Recordings and evidence](demo/check-ins/) · [First experiment](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep01)
 
-This independent fork connects [yetone’s Alma](https://github.com/yetone/alma) to [EverOS 1.8.0](https://github.com/EverMind-AI/EverOS/tree/d2b74780a443c6d7304ca9aa1bfdf36fdc6d7c9b). The comparison is pinned to [Alma at 395ab87](https://github.com/cyfyifanchen/alma/tree/395ab873e0a037cddbe57c071395e7cd45655111). The upstream license and credit remain in [LICENSE](../../LICENSE).
+**Re:Alma** is an independent fork that connects [yetone’s Alma](https://github.com/yetone/alma) to [EverOS 1.8.0](https://github.com/EverMind-AI/EverOS/tree/d2b74780a443c6d7304ca9aa1bfdf36fdc6d7c9b). The comparison is pinned to [Alma at 395ab87](https://github.com/cyfyifanchen/alma/tree/395ab873e0a037cddbe57c071395e7cd45655111). The upstream license and credit remain in [LICENSE](../../LICENSE).
 
 ## Choose a starting point
 

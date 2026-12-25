@@ -29,7 +29,7 @@ func main() {
 			doc.Call("dispatchEvent", js.Global().Get("Event").New("checkinchange"))
 		}
 		win := mygo.NewWindow(mygo.WindowOptions{
-			Title: "Alma × EverOS", BackgroundColor: "light-dark(#ffffff, #202521)",
+			Title: "Re:Alma · Alma × EverOS", BackgroundColor: "light-dark(#ffffff, #202521)",
 			Content: ui.View(checkins.Demo(lang, dark, &moment, notify)),
 		})
 		// The surrounding article can advance the same view by keyboard.

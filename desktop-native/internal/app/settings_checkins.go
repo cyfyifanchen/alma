@@ -104,7 +104,7 @@ func (a *App) settingsCheckIns(c *ui.Context, p *theme.Palette) {
 			return
 		}
 		if st.preview == nil {
-			checkins.Banner(c.Key("start"), -1, "", "Alma × EverOS", checkins.Text("intro"), checkins.Text("hint"), p.Foreground)
+			checkins.Banner(c.Key("start"), -1, "", "Re:Alma", checkins.Text("intro"), checkins.Text("hint"), p.Foreground)
 		} else {
 			checkins.Live(c, p, st.preview, on)
 		}

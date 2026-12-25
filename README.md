@@ -1,22 +1,25 @@
-[![Alma × EverOS · “Morning.” New chat. She remembered 11 AM. I cancelled. She let it go.](integrations/everos/demo/check-ins/hero-en.jpg)](https://cyfyifanchen.github.io/alma/)
+[![Re:Alma · She remembers when you change your mind.](integrations/everos/demo/check-ins/hero-en.jpg)](https://cyfyifanchen.github.io/alma/)
 
 <p align="center">
-  <a href="https://cyfyifanchen.github.io/alma/">Try the demo</a> &nbsp; · &nbsp;
-  <a href="https://cyfyifanchen.github.io/alma/#film">Watch 30 seconds</a> &nbsp; · &nbsp;
+  <a href="https://cyfyifanchen.github.io/alma/#reel"><b>24s film</b></a> &nbsp; · &nbsp;
+  <a href="https://cyfyifanchen.github.io/alma/#try">Try the replay</a> &nbsp; · &nbsp;
+  <a href="https://cyfyifanchen.github.io/alma/#film">30s screen recording</a> &nbsp; · &nbsp;
   <a href="#try-it">Run locally</a> &nbsp; · &nbsp;
-  <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep03">Media kit</a> &nbsp; · &nbsp;
+  <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep04">Media kit</a> &nbsp; · &nbsp;
   <a href="README.zh-CN.md">简体中文</a>
 </p>
 
-I added [EverOS](https://github.com/EverMind-AI/EverOS) to [yetone’s Alma](https://github.com/yetone/alma) to see if she’d remember a change of plans across chats. I was just as curious about what would happen **after I cancelled**.
+I added [EverOS](https://github.com/EverMind-AI/EverOS) to [yetone’s Alma](https://github.com/yetone/alma) and called this independent edition **Re:Alma**.
 
-[**09:30**](https://cyfyifanchen.github.io/alma/)　I said “Morning.” in a new chat. Alma found the new time for the growth review, my preferred columns and the payment rule in our handbook.
+Would she remember a meeting I’d moved last week, even in a new chat? And would she leave it alone if I called it off?
 
-[**13:30**](https://cyfyifanchen.github.io/alma/?at=1330)　I’d called off the review at 10:05. With **Plans only** on, the afternoon check skipped the model.
+[**09:30**](https://cyfyifanchen.github.io/alma/#try)　I said “Morning.” in a new chat. She found the updated time, my usual three report columns and the line in our handbook that says which payments count.
 
-[**17:30**](https://cyfyifanchen.github.io/alma/?at=1730)　Another new chat. The cancellation still held. No model request.
+[**13:30**](https://cyfyifanchen.github.io/alma/?at=1330#try)　I’d cancelled the review at 10:05. With **Plans only** on, the afternoon check stopped before it reached the model.
 
-This independent source preview uses ten days of synthetic chats for the replay. No messages were sent.
+[**17:30**](https://cyfyifanchen.github.io/alma/?at=1730#try)　Another new chat. “Back at my desk.” The cancelled review stayed cancelled.
+
+This is an independent source preview. The replay uses ten days of synthetic chats. No messages were sent.
 
 ## Before and after
 
@@ -50,7 +53,7 @@ The user cancelled at 10:05. The [scheduler replay](integrations/everos/replay/d
 
 </details>
 
-## What changed in the app
+## See what she remembered
 
 Open **Settings → Check-ins → My chat → Preview now** to see the plan, preference and handbook passage that could shape the next check-in. The preview shows its search scope and clears after a minute. It can sync enabled local memory without asking the model or sending a message.
 
@@ -58,7 +61,7 @@ Open **Settings → Check-ins → My chat → Preview now** to see the plan, pre
 
 Choose **Sample day** to explore without an account or a model. [Morning](integrations/everos/demo/check-ins/en-open.png) · [After cancellation](integrations/everos/demo/check-ins/en-cancel.png) · [Another chat](integrations/everos/demo/check-ins/en-restart.png)
 
-## How memory works
+## What EverOS adds
 
 - **[Editable Markdown](integrations/everos/README.md#edit-memory-and-documents)** lets you add, list, search, correct and delete notes. Edit the `Content` section directly and keep the original chat intact.
 - **[Local storage](integrations/everos/bridge.py)** keeps text in Markdown, tracks sources, versions and deletions in SQLite, and uses LanceDB for local lexical retrieval.
@@ -67,17 +70,19 @@ Choose **Sample day** to explore without an account or a model. [Morning](integr
 - **[Proactive follow-up](electron/personal/checkInMemory.ts)** ranks plans by time and handles recognized rescheduling, cancellations, completions, opt-outs and unanswered nudges.
 
 <details>
-<summary>Watch the replay and download the artwork</summary>
+<summary>Film, screen recordings and artwork</summary>
 
 [![Selections from the recording of the three checks](integrations/everos/demo/check-ins/demo-en.gif)](https://cyfyifanchen.github.io/alma/#film)
 
-[15s phone story](integrations/everos/demo/check-ins/Alma-EverOS-EP03-en-9x16.mp4) · [Three-panel comparison](integrations/everos/demo/check-ins/compare-en.jpg) · [Landscape MP4](integrations/everos/demo/check-ins/Alma-EverOS-EP03-en-16x9.mp4) · [Portrait MP4](integrations/everos/demo/check-ins/Alma-EverOS-EP03-en-4x5.mp4) · [Offline demo and media kit](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep03)
+[Vertical film](integrations/everos/demo/check-ins/ReAlma-Film-en-9x16.mp4) · [Wide film](integrations/everos/demo/check-ins/ReAlma-Film-en-16x9.mp4) · [Three scenes](integrations/everos/demo/check-ins/compare-en.jpg) · [Portrait demo](integrations/everos/demo/check-ins/ReAlma-Demo-en-4x5.mp4) · [Wide demo](integrations/everos/demo/check-ins/ReAlma-Demo-en-16x9.mp4) · [Offline sample and media kit](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep04)
+
+The 24-second film pairs an original score with a rendered glass sculpture. The 30-second silent recording shows the running Go view, the actual model responses and scheduler counts. [Production notes](integrations/everos/showcase/)
 
 </details>
 
 ## Try it
 
-**No installation** · [Open the sample](https://cyfyifanchen.github.io/alma/) and select 13:30, then 17:30. The browser runs the [same Go view](desktop-native/internal/checkins/view.go) as desktop Settings and reads only the public test records.
+**No installation** · [Open the sample](https://cyfyifanchen.github.io/alma/#try) and select 13:30, then 17:30. The browser runs the [same Go view](desktop-native/internal/checkins/view.go) as desktop Settings and reads only the public test records.
 
 **From source** · The [setup guide](integrations/everos/README.md) covers dependencies, an isolated profile, memory commands and the comparison. Once the dependencies and pinned EverOS checkout are ready, run these commands from the repository root.
 

@@ -31,62 +31,58 @@ try {
         assert.deepEqual(times, ['09:30', '13:30', '17:30']);
         const oldCount = before.reduce((n, r) => n + r.default.requests, 0);
         const newCount = after.reduce((n, r) => n + r.plansOnly.requests, 0);
-        const panels = intro.panels.map(([title, words], i) => [times[i], title, words.replace('{before}', oldCount).replace('{after}', newCount)]);
-        for (const [format, width, height, scale, variant] of [
-            ['social', 640, 320, 2, 'cover'],
-            ['cover', 540, 675, 2, 'cover portrait'],
-            ['compare', 540, 675, 2, 'strip'],
-            ['hero', 900, 420, 2, 'cover'],
+
+        assert.equal(oldCount, 3);
+        assert.equal(newCount, 1);
+        for (const [format, width, height, variant] of [
+            ['social', 640, 320, 'wide'],
+            ['cover', 540, 675, 'portrait feed'],
+            ['compare', 540, 675, 'strip'],
+            ['hero', 900, 432, 'wide'],
+            ['wall', 540, 960, 'portrait'],
         ]) {
-            const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
-            await page.route('**/card.html', route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: read('./card.html') }));
-            await page.goto(new URL('card.html', base).href);
-            const geometry = await page.evaluate(
-                async ({ variant, lang, intro, panels }) => {
-                    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-                    const make = id => document.getElementById(id).content.cloneNode(true);
-                    const main = document.querySelector('main');
-                    main.className = variant;
-                    if (variant === 'strip') {
-                        for (const [i, [stamp, title, body]] of panels.entries()) {
-                            const block = make('panel');
-                            if (i === 0) block.querySelector('header').prepend(make('identity'));
-                            block.querySelector('time').textContent = stamp;
-                            block.querySelector('h2').textContent = title;
-                            block.querySelector('.detail').textContent = body;
-                            block.querySelector('img.art').src = 'art/' + ['morning', 'noon', 'dusk'][i] + '.webp';
-                            if (i === 2) {
-                                const line = document.createElement('p');
-                                line.className = 'note';
-                                line.textContent = intro.note;
-                                block.querySelector('section').append(line);
-                            }
-                            main.append(block);
-                        }
-                    } else {
-                        main.append(make('identity'), make('cover'));
-                        main.querySelector('h1').textContent = intro.title;
-                        main.querySelector('.copy').textContent = intro.copy;
-                        main.querySelector('.art').src = variant.includes('portrait') ? 'art/portrait.webp' : 'art/morning.webp';
+            const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
+            await page.goto(base.href);
+            await page.setContent(read('./card.html'));
+            await page.evaluate(async ({lang, intro, times, variant, oldCount, newCount}) => {
+                document.documentElement.lang = lang;
+                document.body.className = variant;
+                const art = ['afterimage', 'revision', 'silence'];
+                document.querySelector('.art').src = 'art/' + (variant === 'portrait' ? 'portrait' : art[0]) + '.webp';
+                document.querySelector('.tag').textContent = intro.tag;
+                document.querySelector('.foot').textContent = intro.edition;
+                const node = (tag, parent, text, style) => {
+                    const el = document.createElement(tag);
+                    if (text) el.textContent = text;
+                    if (style) el.className = style;
+                    parent.append(el);
+                    return el;
+                };
+                if (variant === 'strip') {
+                    const wrap = document.querySelector('.series');
+                    for (const [i, [title, line]] of intro.panels.entries()) {
+                        const block = node('div', wrap, '', 'shot');
+                        node('img', block, '', 'art').src = 'art/' + art[i] + '.webp';
+                        const content = node('section', block);
+                        const header = node('header', content);
+                        if (i === 0) node('img', header).src = 'wordmark.svg';
+                        node('time', header, times[i]);
+                        node('h2', content, title);
+                        node('p', content, line);
+                        if (i === 2) node('span', content, (lang === 'zh' ? '只跟进待办 · 模拟请求' : 'Plans only · Requests') + '　' + oldCount + ' → ' + newCount);
                     }
-                    await Promise.all(Array.from(document.images, img => img.decode()));
-                    await document.fonts.ready;
-                    const bounds = [...document.querySelectorAll('h1,h2,.detail,.note,.copy')].map(el => {
-                        const b = el.getBoundingClientRect();
-                        const box = (el.closest('section') || main).getBoundingClientRect();
-                        return { right: b.right / box.width, top: b.top - box.top, gap: box.bottom - b.bottom };
-                    });
-                    return bounds;
-                },
-                { variant, lang, intro, panels }
-            );
-            for (const rect of geometry) {
-                assert(
-                    rect.top >= 0 && rect.gap > 0 && rect.right <= (variant.includes('portrait') ? 0.98 : 0.61),
-                    format + ' ' + lang + ' captions overlap the artwork: ' + JSON.stringify(rect)
-                );
-            }
-            await page.screenshot({ path: path.join(output, format + '-' + lang + '.jpg'), type: 'jpeg', quality: 96 });
+                }
+                await Promise.all([...document.images].map(img => img.decode()));
+                await document.fonts.ready;
+                const tested = variant === 'strip' ? '.shot section' : '.copy,.lockup';
+                for (const el of document.querySelectorAll(tested)) {
+                    const b = el.getBoundingClientRect();
+                    const h = el.offsetParent.getBoundingClientRect();
+                    if (b.top < h.top || b.bottom > h.bottom || el.scrollWidth + b.left > innerWidth * (variant.startsWith('portrait') ? .99 : .44))
+                        throw Error('Outside print area ' + lang + ' ' + variant + ' ' + el.textContent);
+                }
+            }, {lang, intro, times, variant, oldCount, newCount});
+            await page.screenshot({path: path.join(output, format + '-' + lang + '.jpg'), type: 'jpeg', quality: 95});
             await page.close();
         }
     }
