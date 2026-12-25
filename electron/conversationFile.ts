@@ -31,7 +31,7 @@ function safeTextOf(parts: unknown): string {
 
 export type ConversationEntry = { role: 'user' | 'assistant'; text: string; createdAt?: string | null; personal?: NonNullable<Row['metadata']>['personal'] };
 
-function entries(messages: Row[], max: number): ConversationEntry[] {
+export function conversationEntries(messages: Row[], max = MAX_MESSAGES): ConversationEntry[] {
     const blocks: ConversationEntry[] = [];
     for (const m of messages) {
         const role = m.message?.role;
@@ -50,7 +50,7 @@ function render(blocks: ConversationEntry[]): string {
 
 /** The user and assistant text of a conversation, oldest first, unclipped, credentials masked. */
 export function conversationTranscript(messages: Row[], max = MAX_MESSAGES): string {
-    return render(entries(messages, max));
+    return render(conversationEntries(messages, max));
 }
 
 /**
@@ -63,9 +63,13 @@ export function writeConversationFile(dir: string, threadId: string, messages: R
     return writeConversationSnapshot(dir, threadId, messages, now, name)?.file ?? null;
 }
 
-export function writeConversationSnapshot(dir: string, threadId: string, messages: Row[], now = Date.now(), name?: string) {
+export function writeConversationSnapshot(dir: string, threadId: string, messages: Row[], now = Date.now(), name?: string, recalled: ConversationEntry[] = []) {
     try {
-        const blocks = entries(messages, MAX_MESSAGES);
+        const blocks = conversationEntries(messages);
+        if (recalled.length) {
+            blocks.push(...recalled);
+            blocks.sort((a, b) => Date.parse(a.createdAt ?? '') - Date.parse(b.createdAt ?? ''));
+        }
         const body = render(blocks);
         if (!body) return null;
         fs.mkdirSync(dir, { recursive: true });

@@ -797,7 +797,7 @@ import {
     defaultCronWorkspaceId,
     getLocalTimezone,
     normalizeCronReasoningEffort,
-    prepareMainSession,
+    preparePersonalSession,
     recentConversation,
     type CronJobRecord,
     type CronRunObserver,
@@ -45019,7 +45019,7 @@ ${result.logs}
                 return { id: thread.id };
             }
             case 'main-prepare': {
-                const prepared = prepareMainSession(b.job as CronJobRecord, String(b.threadId));
+                const prepared = await preparePersonalSession(b.job as CronJobRecord, String(b.threadId), () => getPersonalAgent()?.mainThreadId());
                 if (!prepared) return { found: false };
                 return {
                     found: true,

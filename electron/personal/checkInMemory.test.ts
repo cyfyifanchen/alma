@@ -49,6 +49,12 @@ describe('personal follow-up review', () => {
         expect(review(say('明天面试，我有点紧张', 23), say('面试结束了'))).toBe('');
         expect(review(say('nervous about my interview tomorrow', 23))).toContain('optional outcome check');
     });
+    it('uses a past preference only in the presence of a matching live plan', () => {
+        const preference = say('面试前我喜欢一次只练一道题', 10);
+        expect(review(preference)).toBe('');
+        expect(review(preference, say('明天交稿'))).not.toContain('Related preference');
+        expect(review(preference, say('明天面试'))).toContain('Related preference at line 5');
+    });
     it('respects a standalone opt-out but allows new requests afterwards', () => {
         expect(review(say('明天面试'), say('别再提醒我了'))).toBe('');
         expect(review(say('明天面试'), say('别再提醒我了'), say('明天提醒我交稿'))).toContain('13 (today)');
