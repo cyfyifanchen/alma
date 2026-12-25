@@ -43,9 +43,12 @@ for language in en zh; do
   done
 done
 node integrations/everos/showcase/cards.mjs http://127.0.0.1:8000/ "$RECORDINGS"
+for language in en zh; do
+  ffmpeg -i "$RECORDINGS/Alma-EverOS-EP03-$language-9x16.mp4" -frames:v 1 -q:v 2 "$RECORDINGS/reel-$language.jpg"
+done
 ```
 
-- **9:16** is a 15-second recording of `?view=short`, a phone layout of the three illustrated scenes. The final count comes from the recorded scheduler events.
+- **9:16** is a 15-second recording of `?view=short`, a phone layout of the three illustrated scenes. The final count comes from the recorded scheduler events. The [reel posters](art/) are the first frames, for browsers that block playback on a fresh visit.
 - **16:9 and 4:5** are separate 30-second recordings of `?view=focus`. They show the running WebAssembly view, the original model outputs, a cancellation and the generation counts. Every interaction uses the browser. Static moments hold a frame for reading. The cursor and tap ring are added for visibility. There is no audio. The GIF selects eight moments from the landscape recording.
 - **Stills** include 1800 × 840 README artwork, a 1280 × 640 sharing image, and a 1080 × 1350 cover and three-panel comparison in each language. [cards.mjs](cards.mjs) uses [the bilingual captions](print.json) and [original counts](../../../desktop-native/internal/checkins/samples/). These are editorial illustrations. The application screenshots come from the native tests above.
 

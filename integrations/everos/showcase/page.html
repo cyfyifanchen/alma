@@ -23,7 +23,7 @@
 <link rel="icon" href="@@root@@mark.svg?ep03" type="image/svg+xml">
 <link rel="preload" href="@@root@@type/@@font@@.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="@@root@@style.css?ep03">
-<script src="@@root@@story.js?ep03" defer></script>
+<script src="@@root@@story.js?ep03b" defer></script>
 <noscript><style>.controls,.ask{display:none}</style></noscript>
 </head>
 <body>
@@ -128,7 +128,7 @@
 <dialog id="film" aria-labelledby="film-title">
  <div class="movie">
   <header><h2 id="film-title">@@filmTitle@@</h2><button type="button" id="close" aria-label="@@close@@" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></header>
-  <video controls playsinline preload="none" data-root="@@root@@media/" data-code="@@code@@" aria-describedby="movie-description" aria-labelledby="film-title"></video>
+  <video controls muted playsinline preload="metadata" data-root="@@root@@media/" data-code="@@code@@" aria-describedby="movie-description" aria-labelledby="film-title"></video>
   <div class="editions" role="group" aria-label="@@filmTitle@@">
    <button type="button" data-film="film" aria-pressed="true">@@demoWatch@@ <time datetime="PT30S">00:30</time></button>
    <button type="button" data-film="reel" aria-pressed="false">@@shortWatch@@ <time datetime="PT15S">00:15</time></button>

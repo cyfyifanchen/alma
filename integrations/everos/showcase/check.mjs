@@ -17,6 +17,7 @@ async function check(language, width, height, focus) {
     const url = new URL(language === 'zh' ? 'zh/' : './', base);
     if (focus) url.searchParams.set('view', 'focus');
     url.searchParams.set('at', '1730');
+    url.hash = touch ? 'reel' : 'film';
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('response', r => {
@@ -33,6 +34,17 @@ async function check(language, width, height, focus) {
         );
     try {
         await page.goto(url.href, { waitUntil: 'domcontentloaded' });
+        // Opening a link in a fresh tab must work before the first click.
+        await page.waitForFunction(
+            duration => {
+                const video = document.querySelector('video');
+                return document.querySelector('dialog').open && video.muted && video.duration === duration && video.currentTime > 0;
+            },
+            touch ? 15 : 30
+        );
+        assert.ok(await page.locator('video').evaluate(v => Boolean(v.poster)));
+        await page.locator('#close').click();
+        await page.waitForFunction(() => !location.hash);
         await page.evaluate(async () => {
             document.getElementById('sample').loading = 'eager';
             await document.fonts.ready;
