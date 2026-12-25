@@ -1,0 +1,295 @@
+{
+  "scope": "10 synthetic Chinese two-session fixtures in native Alma SQLite. Actual preparation and Markdown bridge. No model, delivery, handbook or Reflection. Each row records the second snapshot and lead lines. The @ prefix denotes a previous assistant check-in. Scenario 8 uses an intentionally missing Python path on the second run.",
+  "cases": [
+    {
+      "case": "面试及练习偏好",
+      "past": [
+        "面试前我喜欢一次只练一道题。",
+        "明天下午三点面试，我有点紧张。"
+      ],
+      "later": "早。",
+      "snapshots": {
+        "base": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n早。\n",
+          "leads": [],
+          "context": []
+        },
+        "rules": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n早。\n",
+          "leads": [],
+          "context": []
+        },
+        "basic": {
+          "carried": 2,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-24T00:00:00.000Z\n\n面试前我喜欢一次只练一道题。\n\n## user · 2026-12-24T00:01:00.000Z\n\n明天下午三点面试，我有点紧张。\n\n## user · 2026-12-25T00:00:00.000Z\n\n早。\n",
+          "leads": [
+            "Verify these leads in the file: 9 (today)"
+          ],
+          "context": [
+            "Related preference at line 5. Verify it is still current and use it only to tailor the offer."
+          ]
+        }
+      }
+    },
+    {
+      "case": "融资材料已提交",
+      "past": [
+        "明天提醒我提交融资材料。"
+      ],
+      "later": "融资材料已经提交了。",
+      "snapshots": {
+        "base": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n融资材料已经提交了。\n",
+          "leads": [],
+          "context": []
+        },
+        "rules": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n融资材料已经提交了。\n",
+          "leads": [],
+          "context": []
+        },
+        "basic": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n融资材料已经提交了。\n",
+          "leads": [],
+          "context": []
+        }
+      }
+    },
+    {
+      "case": "面试改到明天",
+      "past": [
+        "明天面试。"
+      ],
+      "later": "面试改到明天。",
+      "snapshots": {
+        "base": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n面试改到明天。\n",
+          "leads": [],
+          "context": []
+        },
+        "rules": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n面试改到明天。\n",
+          "leads": [
+            "Verify these leads in the file: 5 (tomorrow)"
+          ],
+          "context": []
+        },
+        "basic": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n面试改到明天。\n",
+          "leads": [
+            "Verify these leads in the file: 5 (tomorrow)"
+          ],
+          "context": []
+        }
+      }
+    },
+    {
+      "case": "面试取消",
+      "past": [
+        "明天面试。"
+      ],
+      "later": "面试取消了。",
+      "snapshots": {
+        "base": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n面试取消了。\n",
+          "leads": [],
+          "context": []
+        },
+        "rules": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n面试取消了。\n",
+          "leads": [],
+          "context": []
+        },
+        "basic": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n面试取消了。\n",
+          "leads": [],
+          "context": []
+        }
+      }
+    },
+    {
+      "case": "不想再被提醒",
+      "past": [
+        "明天面试。"
+      ],
+      "later": "别再提醒我了。",
+      "snapshots": {
+        "base": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n别再提醒我了。\n",
+          "leads": [],
+          "context": []
+        },
+        "rules": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n别再提醒我了。\n",
+          "leads": [],
+          "context": []
+        },
+        "basic": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n别再提醒我了。\n",
+          "leads": [],
+          "context": []
+        }
+      }
+    },
+    {
+      "case": "原本担心的答辩已过一天",
+      "past": [
+        "明天答辩，我有点紧张。"
+      ],
+      "later": "早上好。",
+      "snapshots": {
+        "base": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n早上好。\n",
+          "leads": [],
+          "context": []
+        },
+        "rules": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n早上好。\n",
+          "leads": [],
+          "context": []
+        },
+        "basic": {
+          "carried": 1,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-23T00:00:00.000Z\n\n明天答辩，我有点紧张。\n\n## user · 2026-12-25T00:00:00.000Z\n\n早上好。\n",
+          "leads": [
+            "Verify these leads in the file: 5 (optional outcome check)"
+          ],
+          "context": []
+        }
+      }
+    },
+    {
+      "case": "上一条主动问候已经提过",
+      "past": [
+        "明天面试。"
+      ],
+      "later": "@面试准备得怎么样了？",
+      "snapshots": {
+        "base": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## assistant · 2026-12-25T00:00:00.000Z\n\n面试准备得怎么样了？\n",
+          "leads": [],
+          "context": []
+        },
+        "rules": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## assistant · 2026-12-25T00:00:00.000Z\n\n面试准备得怎么样了？\n",
+          "leads": [],
+          "context": [
+            "Previous check-in unanswered. Skip further nudges unless something materially new and time-critical has happened."
+          ]
+        },
+        "basic": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## assistant · 2026-12-25T00:00:00.000Z\n\n面试准备得怎么样了？\n",
+          "leads": [],
+          "context": [
+            "Previous check-in unanswered. Skip further nudges unless something materially new and time-critical has happened."
+          ]
+        }
+      }
+    },
+    {
+      "case": "故意让 Python 不可用",
+      "past": [
+        "明天面试。"
+      ],
+      "later": "今天有哪些事情？",
+      "snapshots": {
+        "base": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n今天有哪些事情？\n",
+          "leads": [],
+          "context": []
+        },
+        "rules": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n今天有哪些事情？\n",
+          "leads": [],
+          "context": []
+        },
+        "basic": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n今天有哪些事情？\n",
+          "leads": [],
+          "context": []
+        }
+      }
+    },
+    {
+      "case": "十天前说的增长复盘",
+      "past": [
+        "做增长复盘时我习惯把首次访问、注册和付费分开。",
+        "2026年12月25日上午十一点做 EverOS 增长复盘。"
+      ],
+      "later": "早，我们开始吧。",
+      "snapshots": {
+        "base": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n早，我们开始吧。\n",
+          "leads": [],
+          "context": []
+        },
+        "rules": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n早，我们开始吧。\n",
+          "leads": [],
+          "context": []
+        },
+        "basic": {
+          "carried": 2,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-15T00:00:00.000Z\n\n做增长复盘时我习惯把首次访问、注册和付费分开。\n\n## user · 2026-12-15T00:01:00.000Z\n\n2026年12月25日上午十一点做 EverOS 增长复盘。\n\n## user · 2026-12-25T00:00:00.000Z\n\n早，我们开始吧。\n",
+          "leads": [
+            "Verify these leads in the file: 9 (today)"
+          ],
+          "context": [
+            "Related preference at line 5. Verify it is still current and use it only to tailor the offer."
+          ]
+        }
+      }
+    },
+    {
+      "case": "只有偏好，没有约定",
+      "past": [
+        "面试前我喜欢一次只练一道题。"
+      ],
+      "later": "今天天气不错。",
+      "snapshots": {
+        "base": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n今天天气不错。\n",
+          "leads": [],
+          "context": []
+        },
+        "rules": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n今天天气不错。\n",
+          "leads": [],
+          "context": []
+        },
+        "basic": {
+          "carried": 0,
+          "snapshot": "# Conversation b\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:00:00.000Z\n\n今天天气不错。\n",
+          "leads": [],
+          "context": []
+        }
+      }
+    }
+  ]
+}

@@ -1,9 +1,20 @@
-# Alma
+# Alma × EverOS
 
-> **Alma × EverOS** is an independent experiment built on [yetone’s Alma](https://github.com/yetone/alma).
-> I connected the existing personal check-in to editable, workspace-scoped memory.
-> [Run the four-way comparison, inspect the storage and try the fork](integrations/everos/README.md).
-> Cross-chat EverOS storage is opt-in. The download links below are for upstream Alma.
+What should Alma remember when you start a new chat with just “Morning.”?
+
+This independent fork connects [yetone’s Alma](https://github.com/yetone/alma) to [EverOS](https://github.com/EverMind-AI/EverOS). Before a scheduled personal check-in, Alma can now look up a change of plans in a previous chat and check the relevant section of a project handbook.
+
+[**60-second video**](https://github.com/cyfyifanchen/alma/releases/download/alma-everos-ep01/Alma-EverOS-EP01-16x9.mp4) · [**Interactive replay**](https://github.com/cyfyifanchen/alma/releases/download/alma-everos-ep01/Alma-EverOS-EP01.html) · [**中文说明**](integrations/everos/demo/Alma-EverOS-EP01-Guide.md) · [**Run it locally**](integrations/everos/README.md) · [**All downloads**](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep01)
+
+[![At 9:30, the original check-in stayed quiet. The EverOS version asked whether to count only settled payments for the rescheduled 11 AM review.](integrations/everos/demo/preview.png)](integrations/everos/demo/)
+
+**EP01** used one synthetic conversation history, four fresh SQLite profiles and the same local Qwen model. After the user cancelled the review, the next two check-ins stayed quiet. [Inspect the prompts, outputs and limits of this comparison](integrations/everos/demo/).
+
+Cross-chat memory is opt-in. You can edit Markdown, search a local SQLite and LanceDB store, review revisions with Reflection and attach a workspace knowledge base. The [setup guide](integrations/everos/README.md) covers data storage, deletion and how to reproduce the experiment.
+
+## About upstream Alma
+
+The apps and downloads below are maintained by the upstream project. This fork is available as source code.
 
 Alma is an AI agent harness and the GUI client for [herdr](https://herdr.dev)
 on macOS, Windows, Linux, iPhone and Android. It shows every Claude Code, Codex
