@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Sample day · Alma × EverOS</title>
+<style>
+html,body{margin:0;height:100%;font-family:system-ui,sans-serif;color:#163e35;background:#fafaf8}
+body{display:grid;place-items:center}
+main{max-width:360px;text-align:center;padding:24px}
+b{font-weight:650;letter-spacing:-.05em;font-size:23px}
+p{line-height:1.6;font-size:14px}
+a{color:inherit}
+html.embedded.fitted .mygo-window>canvas{touch-action:pan-y pinch-zoom;overscroll-behavior:auto}
+</style>
+</head>
+<body>
+<main id="progress"><b>Alma × EverOS</b><p id="status" role="status">Loading the native sample…</p><a href="../" target="_top">Read the comparison</a></main>
+<script src="wasm_exec.js"></script>
+<script>
+(async()=>{
+ if(window.parent!==window && /^https?:$/.test(location.protocol)){
+   document.documentElement.classList.add('embedded');
+   window.addEventListener('wheel',e=>{
+     if (e.ctrlKey || !document.documentElement.classList.contains('fitted')) return;
+     e.stopImmediatePropagation();
+   }, {capture:true,passive:true});
+   document.addEventListener('checkinchange',()=>{
+     const {moment,height}=document.documentElement.dataset;
+     window.parent.postMessage({sample:'alma-everos',moment:Number(moment),height:Number(height)},location.origin);
+   });
+ }
+ const zh=new URLSearchParams(location.search).get('lang')==='zh';
+ // MyGo initializes the document language from the browser. The language
+ // chosen in this example takes precedence for screen readers.
+ document.addEventListener('checkinchange',()=>{
+   document.documentElement.lang=zh?'zh-CN':'en';
+   document.title=zh?'主动问候示例 · Alma × EverOS':'Sample day · Alma × EverOS';
+ });
+ const progress=document.getElementById('progress');
+ const note=document.getElementById('status');
+ if(zh){
+   document.documentElement.lang='zh-CN';
+   note.textContent='正在加载原生示例…';
+   progress.querySelector('a').textContent='查看对照结果';
+   progress.querySelector('a').href='../?lang=zh';
+ }
+ try{
+   const go=new Go();
+   const response=await fetch('demo.wasm.gz');
+   if(!response.ok)throw new Error('No build');
+   const bytes=new Uint8Array(await response.arrayBuffer());
+   const binary=bytes[0]===31&&bytes[1]===139 ?
+     await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : bytes;
+   const result=await WebAssembly.instantiate(binary,go.importObject);
+   const running=go.run(result.instance);
+   if(document.querySelector('canvas'))progress.hidden=true;
+   await running;
+   throw new Error('Sample closed');
+ }catch(e){
+   progress.hidden=false;
+   note.textContent=zh?'无法加载原生示例，请查看下方的对照结果。':'The native sample couldn’t start. You can still read the comparison.';
+   console.warn('Check-in sample',e);
+ }
+})();
+</script>
+</body>
+</html>

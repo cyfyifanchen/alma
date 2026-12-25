@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="@@lang@@">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f7f8f2">
+<title>@@title@@</title>
+<meta name="description" content="@@description@@">
+<meta property="og:title" content="@@title@@">
+<meta property="og:description" content="@@description@@">
+<meta property="og:type" content="website">
+<meta property="og:url" content="@@canonical@@">
+<meta property="og:image" content="https://cyfyifanchen.github.io/alma/media/social-@@code@@.png">
+<meta property="og:image:alt" content="@@posterAlt@@">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="@@canonical@@">
+<link rel="alternate" hreflang="en" href="https://cyfyifanchen.github.io/alma/">
+<link rel="alternate" hreflang="zh-CN" href="https://cyfyifanchen.github.io/alma/zh/">
+<link rel="icon" href="@@root@@mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="@@root@@style.css">
+<script src="@@root@@story.js" defer></script>
+<noscript><style>.next,.stage{display:none}.story{display:block;min-height:auto}</style></noscript>
+</head>
+<body>
+<a class="skip" href="#compare">@@skip@@</a>
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="@@here@@"><img src="@@root@@mark.svg" width="37" height="30" alt="">Alma <span>×</span> EverOS</a>
+    <nav aria-label="@@navigation@@">
+      <a class="detail" href="#compare">@@comparison@@</a>
+      <a class="detail" href="#method">@@how@@</a>
+      <a lang="@@otherCode@@" hreflang="@@otherCode@@" href="@@other@@">@@otherLang@@</a>
+      <a class="repo" href="@@repo@@">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div>
+</header>
+<main>
+ <section class="wrap story" id="story">
+  <div class="copy">
+   <div class="sequence" aria-hidden="true"><i></i><i></i><i></i><span id="sequence-count">01 / 03</span></div>
+   <div id="chapters" aria-live="polite" aria-atomic="true">
+    @@chapters@@
+   </div>
+   <div class="actions">
+    <button class="next" id="next" type="button" disabled><span>@@next@@</span><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+    <a href="#film" class="watch"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9.5"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke-linejoin="round"/></svg>@@watch@@</a>
+   </div>
+   <p class="scope">@@scope@@</p>
+  </div>
+  <div class="stage">
+   <div class="rail"><strong>@@rail@@</strong><a href="@@root@@try/?lang=@@code@@" target="_blank" rel="noopener" title="@@expand@@"><span>@@expand@@</span> ↗</a></div>
+   <div class="window">
+    <iframe allow="fullscreen" id="sample" src="@@root@@try/?lang=@@code@@" title="@@sampleTitle@@" loading="eager" referrerpolicy="no-referrer"></iframe>
+   </div>
+  </div>
+ </section>
+ <section id="compare" class="contrast">
+  <div class="wrap">
+   <div class="intro"><div><p class="kicker">@@resultKicker@@</p><h2>@@result@@</h2></div><p>@@modelIntro@@</p></div>
+   <div class="comparison">
+    <article><h3>@@before@@</h3><p>@@beforeData@@</p><blockquote>@@baselineQuote@@</blockquote></article>
+    <article><h3>@@after@@</h3><p>@@afterData@@</p><blockquote>@@answer@@</blockquote></article>
+   </div>
+   <p class="fine">@@modelNote@@ <a href="@@raw@@/readout-@@code@@.json">@@readoutLink@@ ↗</a></p>
+  </div>
+ </section>
+ <section id="method" class="wrap method">
+  <div class="intro"><div><p class="kicker">@@countLabel@@</p><h2>@@countTitle@@</h2></div><p>@@countIntro@@</p></div>
+  <div class="table-wrap"><table>
+   <caption>@@tableCaption@@</caption>
+   <thead><tr><th scope="col">@@mode@@</th><th scope="col">09:30</th><th scope="col">13:30</th><th scope="col">17:30</th><th scope="col">@@total@@</th></tr></thead>
+   <tbody>@@rows@@</tbody>
+  </table></div>
+  <p class="fine">@@countNote@@ <a href="@@repo@@/tree/main/desktop-native/internal/checkins/samples">@@counters@@ ↗</a></p>
+  <a class="source-link" href="@@repo@@"><img alt="" src="@@root@@mark.svg" width="27" height="22">github.com/cyfyifanchen/alma ↗</a>
+ </section>
+ <section id="film" class="wrap movie">
+  <div class="intro"><div><p class="kicker">@@filmLabel@@</p><h2>@@filmTitle@@</h2></div><p>@@filmDescription@@</p></div>
+  <video controls playsinline muted preload="none" aria-label="@@filmTitle@@" poster="@@root@@media/poster-@@code@@.png" src="@@root@@media/replay-@@code@@.mp4"></video>
+  <div class="downloads"><a href="@@root@@media/replay-@@code@@.mp4" download>@@download@@ ↓</a><a href="@@repo@@/releases/tag/alma-everos-ep02">@@mediaKit@@ ↗</a></div>
+ </section>
+ <section class="wrap build">
+  <div class="visual"><a href="@@root@@media/desktop-@@code@@.png"><img src="@@root@@media/desktop-@@code@@.png" width="2000" height="1500" alt="@@screenAlt@@" loading="lazy"></a></div>
+  <div class="prose"><p class="kicker">@@buildLabel@@</p><h2>@@buildTitle@@</h2>
+   <p>@@buildText@@</p><p>@@architecture@@</p>
+   <a class="primary" href="@@repo@@/blob/main/@@readme@@">@@setup@@ ↗</a>
+   <p class="fine">@@buildNote@@</p>
+  </div>
+ </section>
+</main>
+<footer>
+ <div class="wrap"><p>@@credit1@@ <a href="https://github.com/yetone/alma">yetone / Alma</a> @@credit2@@ <a href="https://github.com/EverMind-AI/EverOS">EverMind / EverOS</a>@@period@@</p>
+ <p><a href="@@repo@@/tree/main/integrations/everos/showcase">@@source@@</a> · <a href="@@root@@licenses.txt">@@licenses@@</a> · <a href="#story">@@back@@ ↑</a></p></div>
+</footer>
+</body>
+</html>

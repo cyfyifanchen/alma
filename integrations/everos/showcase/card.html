@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alma × EverOS</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#103e34;color:#f6f9ef;line-height:1.2;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,"PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
+main{width:100vw;height:100vh;padding:60px 0 55px 66px;display:flex;flex-direction:column;align-items:flex-start}
+.logo{font-size:33px;font-weight:620;letter-spacing:-.055em;display:flex;gap:10px;align-items:center}
+.logo b{font-weight:390;color:#c6efaf}
+.logo svg{width:47px;height:44px;margin-right:4px}
+h1,p{margin:0}
+h1{font-size:77px;line-height:1.02;letter-spacing:-.063em;font-weight:610;margin:auto 0}
+h1 span{display:block;color:#c5efad}
+:lang(zh-CN) h1{font-size:67px;letter-spacing:-.06em;line-height:1.24}
+p{font-size:23px;color:#dfebe5;line-height:1.42;letter-spacing:-.019em}
+.meta{padding-top:19px;border-top:1px solid #ffffff42;width:510px}
+.meta small{font-size:17px;color:#b6d2c7;display:block;margin-top:9px}
+aside{position:fixed;width:644px;height:624px;right:31px;top:50%;transform:translateY(-50%) scale(.885);border-radius:24px;overflow:hidden;background:#f4f4f6;box-shadow:0 20px 50px #00261e55}
+iframe{display:block;width:100%;height:100%;border:0}
+</style>
+</head>
+<body>
+<main>
+ <div class="logo"><svg viewBox="0 0 42 35" fill="none" stroke-width="4.1"><circle cx="14.5" cy="17.5" r="12" stroke="#fff"/><circle cx="27.5" cy="17.5" r="12" stroke="#abe797"/><path d="M14.5 5.5a12 12 0 0 1 12 12" stroke="#fff"/></svg>Alma <b>×</b> EverOS</div>
+ <h1><span>“Morning.”</span>It remembered<br>the rest.</h1>
+ <div class="meta"><p>Three checks. One generation request.</p><small>Plans only · Recorded example · cyfyifanchen/alma</small></div>
+</main>
+<aside><iframe title="Recorded sample"></iframe></aside>
+<script>
+const lang = new URLSearchParams(location.search).get('lang') === 'zh' ? 'zh' : 'en'
+if(lang === 'zh'){
+ document.documentElement.lang='zh-CN'
+ document.querySelector('h1').innerHTML='<span>只说了声“早”。</span>它还记得改期。'
+ document.querySelector('.meta p').textContent='三次检查，一次生成请求。'
+ document.querySelector('.meta small').textContent='只跟进待办 · 测试样例 · cyfyifanchen/alma'
+}
+const frame=document.querySelector('iframe')
+window.addEventListener('message',e=>{
+ if(e.origin!==location.origin || e.source!==frame.contentWindow || e.data.sample!=='alma-everos') return
+ document.querySelector('aside').style.height=(e.data.height+2)+'px'
+ document.documentElement.dataset.ready='true'
+})
+frame.src='./try/?lang='+lang
+</script>
+</body>
+</html>
