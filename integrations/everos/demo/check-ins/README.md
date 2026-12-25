@@ -4,7 +4,9 @@
 
 The same fictional growth review runs through three main conversations. At 09:30, what evidence can Alma find in a new chat? After the user cancels at 10:05, does the next scheduled check need a model?
 
-[English and Chinese captions](POSTS.md)
+[English and Chinese captions](POSTS.md) · [English comparison](compare-en.png) · [中文一图对比](compare-zh.png)
+
+Each 1080 × 1350 comparison pairs the two original 09:30 outputs with the scheduler counts below. The QR code opens the sample in the same language. These graphics use the recorded JSON files, with the two measurements labeled separately.
 
 ## Screen recordings
 

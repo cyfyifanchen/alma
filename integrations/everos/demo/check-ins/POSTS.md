@@ -2,7 +2,7 @@
 
 ## 中文
 
-搭配[中文竖版录屏](Alma-EverOS-EP02-zh-4x5.mp4)或[中文封面](social-zh.png)。
+[一图对比](compare-zh.png) · [竖版录屏](Alma-EverOS-EP02-zh-4x5.mp4) · [分享封面](social-zh.png)
 
 ```text
 我给叶童的 Alma 接上了 EverOS。
@@ -18,7 +18,7 @@ https://cyfyifanchen.github.io/alma/zh/
 
 ## English
 
-[Portrait recording](Alma-EverOS-EP02-en-4x5.mp4) · [Link card](social-en.png)
+[Before and after](compare-en.png) · [Portrait recording](Alma-EverOS-EP02-en-4x5.mp4) · [Link card](social-en.png)
 
 ```text
 An agent can stay quiet and still call a model.
@@ -32,4 +32,4 @@ https://cyfyifanchen.github.io/alma/
 
 ## Source
 
-[Independent fork](https://github.com/cyfyifanchen/alma) · [yetone’s Alma](https://github.com/yetone/alma) · [EverOS](https://github.com/EverMind-AI/EverOS) · [Test inputs and limitations](README.md#two-measurements)
+[Independent fork](https://github.com/cyfyifanchen/alma) · [yetone’s Alma](https://github.com/yetone/alma) · [EverOS](https://github.com/EverMind-AI/EverOS) · [Test inputs and limitations](https://github.com/cyfyifanchen/alma/blob/alma-everos-ep02/integrations/everos/demo/check-ins/README.md#two-measurements)

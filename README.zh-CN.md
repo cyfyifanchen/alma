@@ -28,7 +28,7 @@
 
 第一段里的“需求文档”没有记录支持。[英文测试](README.md#before-and-after)中，原版输出了静默标记。这个差别很重要，单次回答会随语言和模型变化。这里对比的是默认定时问候准备的上下文，模型没有使用工具、日历或额外搜索。
 
-[查看中文四组输入和原始输出](integrations/everos/demo/check-ins/readout-zh.json) · [查看英文记录](integrations/everos/demo/check-ins/readout-en.json)
+[保存一图对比](integrations/everos/demo/check-ins/compare-zh.png) · [查看中文四组输入和原始输出](integrations/everos/demo/check-ins/readout-zh.json) · [查看英文记录](integrations/everos/demo/check-ins/readout-en.json)
 
 ## 取消之后还要问模型吗？
 

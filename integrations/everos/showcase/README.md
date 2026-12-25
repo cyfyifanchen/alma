@@ -25,6 +25,15 @@ export ALMA_CHECKIN_SHOTS="$(mktemp -d)"
 (cd desktop-native && TZ=Asia/Shanghai go test -count=1 ./internal/app -run '^TestEverOS')
 ```
 
+## Portrait comparisons
+
+From the repository root, use the Node dependencies and Chrome. The following command renders both 1080 × 1350 PNGs offline. It reads the exact model replies and the independent scheduler counts from the published JSON files, then adds a QR code linking to the corresponding English or Chinese demo.
+
+```bash
+export COMPARISONS="$(mktemp -d)"
+node integrations/everos/showcase/comparison.mjs "$COMPARISONS"
+```
+
 ## Screen recordings and link cards
 
 Keep the local server running and use a second terminal at the repository root. Install the repository’s Node dependencies, Chrome and FFmpeg with H.264 support. These scripts accept a loopback server. All four recordings last 30 seconds at 30 fps. The player renders a real browser frame for each interaction. Still periods are held and the visible cursor follows the automated mouse. There is no voice track.

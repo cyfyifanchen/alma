@@ -21,7 +21,7 @@ Same ten days of messages, same new chat, same local Qwen3-4B model. We gave it 
 | Available context | The new conversation, “Morning.” | The greeting, updated 11 AM time, preferred columns and the relevant section of the Metrics handbook |
 | Actual output | `(no output)` | Growth review at 11 AM — let’s confirm: should we include the “settled payments only” filter from the Metrics handbook as you’d prefer? |
 
-[See all four variants and the exact inputs](integrations/everos/demo/check-ins/readout-en.json) · [Read the separate Chinese run](README.zh-CN.md)
+[Save the 4:5 comparison](integrations/everos/demo/check-ins/compare-en.png) · [See all four variants and the exact inputs](integrations/everos/demo/check-ins/readout-en.json) · [Read the separate Chinese run](README.zh-CN.md)
 
 The model had no tools, calendar or independent search in this readout. It would be a mistake to generalize one reply to everything the original app can do.
 
