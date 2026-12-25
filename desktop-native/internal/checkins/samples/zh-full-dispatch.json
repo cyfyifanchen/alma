@@ -1,0 +1,78 @@
+[
+  {
+    "phase": "open",
+    "at": "2026-12-25T01:30:00.000Z",
+    "preview": {
+      "reason": "ready",
+      "scope": "indexed",
+      "checkedAt": "2026-12-25T01:30:00.000Z",
+      "sources": [
+        {
+          "kind": "plan",
+          "origin": "memory",
+          "at": "2026-12-18T03:05:00.000Z",
+          "label": "today",
+          "text": "增长复盘改到2026年12月25日上午11点。"
+        },
+        {
+          "kind": "preference",
+          "origin": "memory",
+          "at": "2026-12-15T00:05:00.000Z",
+          "text": "增长复盘时，我习惯把访问、注册和付费分成三列。"
+        },
+        {
+          "kind": "reference",
+          "origin": "knowledge",
+          "label": "指标手册 / 增长复盘",
+          "text": "付费只统计已结算的订单，排除待付款订单。"
+        }
+      ]
+    },
+    "default": {
+      "requests": 1,
+      "skipped": false
+    },
+    "plansOnly": {
+      "requests": 1,
+      "skipped": false
+    }
+  },
+  {
+    "phase": "cancelled",
+    "at": "2026-12-25T05:30:00.000Z",
+    "preview": {
+      "reason": "cancelled",
+      "scope": "indexed",
+      "checkedAt": "2026-12-25T05:30:00.000Z",
+      "sources": []
+    },
+    "default": {
+      "requests": 1,
+      "skipped": false
+    },
+    "plansOnly": {
+      "requests": 0,
+      "skipped": true,
+      "receipt": "[Skipped] No open check-in plan"
+    }
+  },
+  {
+    "phase": "restart",
+    "at": "2026-12-25T09:30:00.000Z",
+    "preview": {
+      "reason": "cancelled",
+      "scope": "indexed",
+      "checkedAt": "2026-12-25T09:30:00.000Z",
+      "sources": []
+    },
+    "default": {
+      "requests": 1,
+      "skipped": false
+    },
+    "plansOnly": {
+      "requests": 0,
+      "skipped": true,
+      "receipt": "[Skipped] No open check-in plan"
+    }
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "phase": "open",
+    "at": "2026-12-25T01:30:00.000Z",
+    "default": {
+      "requests": 1,
+      "skipped": false
+    }
+  },
+  {
+    "phase": "cancelled",
+    "at": "2026-12-25T05:30:00.000Z",
+    "default": {
+      "requests": 1,
+      "skipped": false
+    }
+  },
+  {
+    "phase": "restart",
+    "at": "2026-12-25T09:30:00.000Z",
+    "default": {
+      "requests": 1,
+      "skipped": false
+    }
+  }
+]

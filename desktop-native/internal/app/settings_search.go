@@ -34,7 +34,7 @@ type settingsNavGroup struct {
 // under More, closed until opened, so the list reads short at a glance
 // (X: @Alex540545947 — "好多功能不知道是啥…是不是做做减法").
 var settingsNavGroups = []settingsNavGroup{
-	{"", "", []string{"general", "chat", "ui", "themeConfig", "keybindings", "whisper"}, false},
+	{"", "", []string{"general", "chat", "checkins", "ui", "themeConfig", "keybindings", "whisper"}, false},
 	{"", "", []string{"providers", "agents", "workspace", "skills", "mcp", "channels", "mobileRelay"}, false},
 	{"", "", []string{"about"}, false},
 	{"settings.navGroups.ai", "AI", []string{"prompts", "memory", "plugins", "hooks", "cron", "imageGen", "websearch", "rtkSavings"}, true},
