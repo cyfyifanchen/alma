@@ -14,6 +14,33 @@ import (
 	"github.com/yetone/alma/desktop-native/internal/i18n"
 )
 
+// A text node can still be present in the accessibility tree when covered
+// by a later paint. Check the white lettering against its actual backdrop.
+func checkInTitleVisible(t *testing.T, sh *settingsHarness, key string, scale float32) {
+	t.Helper()
+	title := checkins.Text(key)
+	rect, ok := sh.tt.Find(title)
+	if !ok {
+		t.Fatalf("missing check-in title %q", title)
+	}
+	img := sh.tt.Image()
+	var light, dark int
+	for y := int(rect.Y * scale); y < int((rect.Y+rect.H)*scale); y++ {
+		for x := int(rect.X * scale); x < int((rect.X+rect.W)*scale); x++ {
+			r, g, b, _ := img.At(x, y).RGBA()
+			if r > 0xd000 && g > 0xd000 && b > 0xd000 {
+				light++
+			}
+			if r < 0x7000 && g < 0x9900 {
+				dark++
+			}
+		}
+	}
+	if light < 30 || dark < light {
+		t.Errorf("obscured title %q: %d light and %d dark pixels", title, light, dark)
+	}
+}
+
 func TestEverOSCheckInControls(t *testing.T) {
 	var calls atomic.Int32
 	sh := newSettingsHarnessWith(t, "checkins", 820, func(w http.ResponseWriter, r *http.Request) bool {
@@ -49,16 +76,19 @@ func TestEverOSCheckInControls(t *testing.T) {
 	if !sh.tt.HasText("Why now?") {
 		t.Fatalf("sample missing sources: %q", sh.tt.Texts())
 	}
+	checkInTitleVisible(t, sh, "sampleReady", 1)
 	sh.click(t, "13:30")
 	sh.frames(5)
 	if !sh.tt.HasText("The review was cancelled.") || sh.tt.HasText("Why now?") {
 		t.Fatal("cancelled sample leaked a source")
 	}
+	checkInTitleVisible(t, sh, "sampleCancel", 1)
 	sh.click(t, "17:30")
 	sh.frames(5)
 	if !sh.tt.HasText("Still quiet in a new chat.") || calls.Load() != 0 || sh.putCount() != 0 {
 		t.Fatal("sample changed the live profile")
 	}
+	checkInTitleVisible(t, sh, "sampleLater", 1)
 	sh.click(t, "My chat")
 	sh.frames(6)
 	sh.clickSwitch(t, "Plans only")
@@ -76,6 +106,7 @@ func TestEverOSCheckInControls(t *testing.T) {
 	if calls.Load() != 1 || !sh.tt.HasText("Why now?") || !sh.tt.HasText("EverOS · Indexed memory") {
 		t.Fatalf("preview not displayed: %q", sh.tt.Texts())
 	}
+	checkInTitleVisible(t, sh, "ready", 1)
 	sh.click(t, "Hide preview")
 	sh.frames(4)
 	if sh.tt.HasText("Why now?") {
@@ -140,6 +171,7 @@ func TestEverOSSampleShots(t *testing.T) {
 						t.Fatal("preview did not load")
 					}
 					saveCheckInFrame(t, sh, filepath.Join(dir, lang+"-light-preview.png"))
+					checkInTitleVisible(t, sh, "ready", 2)
 				}
 				sh.click(t, checkins.Text("example"))
 				sh.frames(8)
@@ -148,6 +180,7 @@ func TestEverOSSampleShots(t *testing.T) {
 						sh.click(t, []string{"09:30", "13:30", "17:30"}[i])
 					}
 					saveCheckInFrame(t, sh, filepath.Join(dir, lang+"-"+scheme+"-"+key+".png"))
+					checkInTitleVisible(t, sh, []string{"sampleReady", "sampleCancel", "sampleLater"}[i], 2)
 				}
 			})
 		}

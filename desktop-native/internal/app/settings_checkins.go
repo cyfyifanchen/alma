@@ -104,11 +104,7 @@ func (a *App) settingsCheckIns(c *ui.Context, p *theme.Palette) {
 			return
 		}
 		if st.preview == nil {
-			ui.Column(c.Key("start")).Gap(10).Padding(22).Radius(15).Background(p.Muted.Alpha(.48)).Children(func() {
-				ui.Text(c, "Alma × EverOS").FontSize(12).FontWeight(600).TextColor(checkins.Green(p))
-				ui.Text(c, checkins.Text("intro")).FontSize(22).FontWeight(610).TextColor(p.Foreground)
-				ui.Text(c, checkins.Text("hint")).FontSize(13).LineHeight(1.45).TextColor(p.MutedForeground)
-			})
+			checkins.Banner(c.Key("start"), -1, "", "Alma × EverOS", checkins.Text("intro"), checkins.Text("hint"), p.Foreground)
 		} else {
 			checkins.Live(c, p, st.preview, on)
 		}

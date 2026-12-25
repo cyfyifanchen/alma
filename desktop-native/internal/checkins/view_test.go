@@ -1,6 +1,10 @@
 package checkins
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+)
 
 func TestEverOSSampleMatchesBothReceipts(t *testing.T) {
 	if len(sampleChecks) != 3 || len(baselineChecks) != 3 {
@@ -20,6 +24,20 @@ func TestEverOSSampleMatchesBothReceipts(t *testing.T) {
 			}
 			if i != 0 && (s.Filtered.Requests != 0 || s.Preview.Reason != "cancelled" || len(s.Preview.Sources) != 0) {
 				t.Fatal("unexpected prompt after cancellation")
+			}
+		}
+	}
+}
+
+func TestSampleSceneFollowsRecordedMoment(t *testing.T) {
+	for i, sc := range scenes {
+		if sceneIndex(i, "") != i || sc.image() == nil {
+			t.Fatalf("missing image for scene %d", i)
+		}
+		for _, box := range []ui.Rect{{X: 10, Y: 3, W: 485, H: 146}, {W: 190, H: 122}} {
+			draw := sc.crop(box)
+			if draw.X > box.X || draw.Y > box.Y || draw.X+draw.W < box.X+box.W-.01 || draw.Y+draw.H < box.Y+box.H-.01 {
+				t.Errorf("scene %d leaves a gap for %+v", i, box)
 			}
 		}
 	}

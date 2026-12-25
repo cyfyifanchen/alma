@@ -100,11 +100,11 @@ func ExamplePreview() checkin.Preview {
 	return day[0].Preview
 }
 
-func Green(p *theme.Palette) ui.Color {
+func Accent(p *theme.Palette) ui.Color {
 	if p.Dark {
-		return ui.Hex("#abe2be")
+		return ui.Hex("#99C9FF")
 	}
-	return ui.Hex("#13674F")
+	return ui.Hex("#134F9C")
 }
 
 func checkInTimeline(c *ui.Context, p *theme.Palette, moment *int) {
@@ -118,10 +118,10 @@ func checkInTimeline(c *ui.Context, p *theme.Palette, moment *int) {
 			ink, sub := p.Foreground, p.MutedForeground
 			border := p.Border.Alpha(.65)
 			if active {
-				ink = Green(p)
+				ink = Accent(p)
 				sub = ink
 				border = ink
-				button.Background(ink.Alpha(.08))
+				button.Background(ink.Alpha(.07))
 			} else if button.Hovered() {
 				button.Background(p.Muted)
 			}
@@ -131,7 +131,7 @@ func checkInTimeline(c *ui.Context, p *theme.Palette, moment *int) {
 			button.Border(1, border)
 			button.Children(func() {
 				ui.Column(c).Gap(3).AlignItems(ui.Start).Children(func() {
-					ui.Text(c, stamp).FontSize(15).FontWeight(640).TextColor(ink)
+					ui.Text(c, stamp).FontSize(16).FontWeight(610).TextColor(ink)
 					ui.Text(c, label).FontSize(12).TextColor(sub)
 				})
 			})
@@ -169,11 +169,6 @@ func checkInSummary(c *ui.Context, p *theme.Palette, preview *checkin.Preview, m
 		title = []string{"sampleReady", "sampleCancel", "sampleLater"}[moment]
 		desc = []string{"sampleAsk", "sampleStop", "sampleBack"}[moment]
 	}
-	ink, lime := ui.Hex("#103E34"), ui.Hex("#C4EFAC")
-	if !ready {
-		ink = ui.Hex("#243E41")
-		lime = ui.Hex("#BDE2DC")
-	}
 	brand := "Alma × EverOS"
 	if !sample {
 		switch preview.Scope {
@@ -190,16 +185,7 @@ func checkInSummary(c *ui.Context, p *theme.Palette, preview *checkin.Preview, m
 			brand = Text("scopeUnknown")
 		}
 	}
-	ui.Column(c.Key("decision")).Gap(9).Padding(19, 22).Radius(14).Background(ink).Children(func() {
-		ui.Row(c).Gap(9).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(8, 8).Radius(4).Background(lime)
-			ui.Text(c, brand).FontSize(13).FontWeight(600).TextColor(lime)
-			ui.Box(c).Grow(1)
-			ui.Text(c, checkInTime(preview.CheckedAt, sample, "15:04")).FontSize(13).FontWeight(520).TextColor(lime)
-		})
-		ui.Text(c, Text(title)).FontSize(23).LineHeight(1.2).FontWeight(630).LetterSpacing(-.55).TextColor(ui.Hex("#FFFFFF"))
-		ui.Text(c, Text(desc)).FontSize(13.5).LineHeight(1.42).TextColor(ui.Hex("#E2EDEA"))
-	})
+	Banner(c, moment, preview.CheckedAt, brand, Text(title), Text(desc), p.Foreground)
 	if ready {
 		ui.Column(c.Key("why")).Gap(4).Children(func() {
 			ui.Text(c, Text("why")).FontSize(16).FontWeight(620).TextColor(p.Foreground)
@@ -209,7 +195,7 @@ func checkInSummary(c *ui.Context, p *theme.Palette, preview *checkin.Preview, m
 		})
 	} else if sample {
 		ui.Column(c.Key("stopped")).Gap(8).Padding(16, 18).Border(1, p.Border).Radius(12).Children(func() {
-			ui.Text(c, Text("guard")).FontSize(15).FontWeight(600).TextColor(Green(p))
+			ui.Text(c, Text("guard")).FontSize(15).FontWeight(600).TextColor(Accent(p))
 			ui.Text(c, Text("noSources")).FontSize(13).LineHeight(1.4).TextColor(p.MutedForeground)
 		})
 	} else if title != "blocked" {
@@ -239,20 +225,20 @@ func checkInSourceRow(c *ui.Context, p *theme.Palette, source checkin.Source, sa
 			origin += "  ·  " + stamp
 		}
 	}
-	green := Green(p)
+	accent := Accent(p)
 	ui.Row(c).AlignItems(ui.Start).Gap(13).Padding(7, 0).Children(func() {
-		ui.Box(c).Size(32, 32).Radius(10).Background(green.Alpha(.095)).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+		ui.Box(c).Size(32, 32).Radius(16).Background(accent.Alpha(.08)).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
 			symbol := snClock
 			if source.Kind == "reference" {
 				symbol = siDataFileText
 			} else if source.Kind == "preference" {
 				symbol = snBrain
 			}
-			ui.Icon(c, symbol).Size(17, 17).TextColor(green)
+			ui.Icon(c, symbol).Size(17, 17).TextColor(accent)
 		})
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(4).Children(func() {
 			ui.Row(c).Gap(9).Wrap().AlignItems(ui.Center).Children(func() {
-				ui.Text(c, Text(kind)).FontSize(12).FontWeight(610).TextColor(green)
+				ui.Text(c, Text(kind)).FontSize(12).FontWeight(610).TextColor(accent)
 				ui.Text(c, origin).FontSize(12).TextColor(p.MutedForeground)
 			})
 			ui.Text(c, source.Text).FontSize(14).LineHeight(1.4).TextColor(p.Foreground).Selectable()
@@ -264,21 +250,21 @@ func checkInSourceRow(c *ui.Context, p *theme.Palette, source checkin.Source, sa
 // visible chat bubbles. These numbers are limited to the recorded example.
 func checkInComparison(c *ui.Context, p *theme.Palette, moment int) {
 	captures, baseline := recordedDay()
-	green := Green(p)
-	ui.Column(c.Key("count-grid")).Gap(2).Radius(12).Border(1, p.Border.Alpha(.82)).Padding(9).Children(func() {
+	accent := Accent(p)
+	ui.Column(c.Key("count-grid")).Gap(1).Padding(2, 0).Children(func() {
 		for row, name := range []string{"count", "base", "standardMemory", "plans"} {
 			color := p.Foreground
 			size := float32(13)
 			weight := 490
-			line := ui.Row(c.Key(name)).AlignItems(ui.Center).MinHeight(27).Padding(4, 8).Radius(7)
+			line := ui.Row(c.Key(name)).AlignItems(ui.Center).MinHeight(27).Padding(5, 9).Radius(6)
 			switch row {
 			case 0:
 				color = p.MutedForeground
 				size = 12
 			case 3:
-				color = green
+				color = accent
 				weight = 630
-				line.Background(green.Alpha(.09))
+				line.Background(accent.Alpha(.09))
 			}
 			line.Children(func() {
 				ui.Text(c, Text(name)).Grow(2.2).Basis(0).MinWidth(0).TextColor(color).FontSize(size).FontWeight(weight)
@@ -290,7 +276,7 @@ func checkInComparison(c *ui.Context, p *theme.Palette, moment int) {
 					col := color
 					bold := weight
 					if i == moment {
-						col = green
+						col = accent
 						bold = 650
 					}
 					if row == 0 {
