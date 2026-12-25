@@ -33,6 +33,12 @@ html.embedded.fitted .mygo-window>canvas{touch-action:pan-y pinch-zoom;overscrol
    });
  }
  const zh=new URLSearchParams(location.search).get('lang')==='zh';
+ // MyGo initializes the document language from the browser. The language
+ // chosen in this example takes precedence for screen readers.
+ document.addEventListener('checkinchange',()=>{
+   document.documentElement.lang=zh?'zh-CN':'en';
+   document.title=zh?'主动问候示例 · Alma × EverOS':'Sample day · Alma × EverOS';
+ });
  const progress=document.getElementById('progress');
  const note=document.getElementById('status');
  if(zh){
