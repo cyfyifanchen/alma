@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f7f8f2">
+<title>Alma × EverOS｜我只说了一个“早”，它还记得改过的时间</title>
+<meta name="description" content="换个对话，看看 Alma 还记不记得复盘改到了几点。再取消复盘，看看接下来两次主动问候会发生什么。">
+<meta property="og:title" content="Alma × EverOS｜我只说了一个“早”，它还记得改过的时间">
+<meta property="og:description" content="换个对话，看看 Alma 还记不记得复盘改到了几点。再取消复盘，看看接下来两次主动问候会发生什么。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cyfyifanchen.github.io/alma/zh/">
+<meta property="og:image" content="https://cyfyifanchen.github.io/alma/media/social-zh.png">
+<meta property="og:image:alt" content="Alma 找回改期、报表偏好和指标手册。在三次定时检查中，只跟进待办模式发出了一次生成请求。">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://cyfyifanchen.github.io/alma/zh/">
+<link rel="alternate" hreflang="en" href="https://cyfyifanchen.github.io/alma/">
+<link rel="alternate" hreflang="zh-CN" href="https://cyfyifanchen.github.io/alma/zh/">
+<link rel="icon" href="../mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+<script src="../story.js" defer></script>
+<noscript><style>.next,.stage{display:none}.story{display:block;min-height:auto}</style></noscript>
+</head>
+<body>
+<a class="skip" href="#compare">跳到文字对照</a>
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="./"><img src="../mark.svg" width="37" height="30" alt="">Alma <span>×</span> EverOS</a>
+    <nav aria-label="主导航">
+      <a class="detail" href="#compare">前后对比</a>
+      <a class="detail" href="#method">测试方法</a>
+      <a lang="en" hreflang="en" href="../">English</a>
+      <a class="repo" href="https://github.com/cyfyifanchen/alma">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div>
+</header>
+<main>
+ <section class="wrap story" id="story">
+  <div class="copy">
+   <div class="sequence" aria-hidden="true"><i></i><i></i><i></i><span id="sequence-count">01 / 03</span></div>
+   <div id="chapters" aria-live="polite" aria-atomic="true">
+    <div class="chapter" data-next="下一幕 · 13:30"><h1><span>只说了声“早”。</span>它还记得改期。</h1><p>换了个对话，我只打了一个字。上午 9 点半，Alma 找回了改过的复盘时间、我习惯的三列报表，还有手册里统计付费的规则。</p></div>
+<div class="chapter" data-next="下一幕 · 17:30" hidden><h1><span>复盘取消了。</span>这次没问模型。</h1><p>我在 10:05 取消了复盘。到 13:30，原版照常发出生成请求。打开「只跟进待办」后，Alma 先确认这件事已经取消，直接跳过。</p></div>
+<div class="chapter" data-next="从 09:30 重看" hidden><h1><span>又换了个对话。</span>它没再提。</h1><p>17:30，我回来继续工作。上次的取消依然有效。当天三次检查，原版发出三次生成请求，打开「只跟进待办」后只发出一次。</p></div>
+   </div>
+   <div class="actions">
+    <button class="next" id="next" type="button" disabled><span>下一幕 · 13:30</span><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+    <a href="#film" class="watch"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9.5"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke-linejoin="round"/></svg>看屏幕录像</a>
+   </div>
+   <p class="scope">模拟数据实测 · 十天，三段对话 · 未向用户发送消息</p>
+  </div>
+  <div class="stage">
+   <div class="rail"><strong>Alma  /  主动问候  /  体验示例</strong><a href="../try/?lang=zh" target="_blank" rel="noopener" title="单独打开"><span>单独打开</span> ↗</a></div>
+   <div class="window">
+    <iframe allow="fullscreen" id="sample" src="../try/?lang=zh" title="Alma 设置里的示例，点击 09:30、13:30 或 17:30 切换" loading="eager" referrerpolicy="no-referrer"></iframe>
+   </div>
+  </div>
+ </section>
+ <section id="compare" class="contrast">
+  <div class="wrap">
+   <div class="intro"><div><p class="kicker">01   /   记忆对照</p><h2>新对话里只有一个“早”。</h2></div><p>把相同的十天模拟对话分别放进四份隔离的 Alma 数据库，让同一个本地模型 Qwen3-4B 读取 09:30 的问候上下文。下面是其中两次的原始输出。</p></div>
+   <div class="comparison">
+    <article><h3>原版 Alma · 395ab87</h3><p>这次只读到新对话里的“早。”</p><blockquote>早！今天有件事要确认一下——你之前说想和我同步下项目进度，我看到你昨天发了“需要整理一下需求文档”，还没来得及跟进。要不要现在开个短会，咱们把重点列出来？</blockquote></article>
+    <article><h3>Alma × EverOS</h3><p>多读到了改期消息、三列偏好和《指标手册》里的付费规则。</p><blockquote>增长复盘今天上午11点，记得把“付费”列只包含已结算订单，按你之前说的三列结构来。要我先搭个草稿吗？</blockquote></article>
+   </div>
+   <p class="fine">原版输出里提到的需求文档在测试记录里没有依据。这是一次离线输出，模型不能调用工具、日历或其他搜索。换模型或换一段对话，回答可能不同。 <a href="https://github.com/cyfyifanchen/alma/blob/main/integrations/everos/demo/check-ins/readout-zh.json">查看四组完整输出 ↗</a></p>
+  </div>
+ </section>
+ <section id="method" class="wrap method">
+  <div class="intro"><div><p class="kicker">02   /   主动性对照</p><h2>三次检查，一次请求。</h2></div><p>没有消息弹出来，模型也可能已经被调用了。打开「只跟进待办」后，调度器会先检查是否还有待跟进的计划。这次取消之后的两次检查都在调用模型前停了下来。</p></div>
+  <div class="table-wrap"><table>
+   <caption>每次定时检查发出的生成请求数，按上海时间记录</caption>
+   <thead><tr><th scope="col">模式</th><th scope="col">09:30</th><th scope="col">13:30</th><th scope="col">17:30</th><th scope="col">合计</th></tr></thead>
+   <tbody><tr><th scope="row">原版 Alma</th><td>1</td><td>1</td><td>1</td><td>3</td></tr>
+<tr><th scope="row">EverOS · 常规</th><td>1</td><td>1</td><td>1</td><td>3</td></tr>
+<tr><th scope="row">EverOS · 只跟进待办</th><td>1</td><td>0</td><td>0</td><td>1</td></tr></tbody>
+  </table></div>
+  <p class="fine">这组测试单独运行了 Alma 的调度器，用本地测试连接统计 generate_response 事件，未连接模型服务商。数字仅适用于这组样例，不能据此推算日常费用或通知量。 <a href="https://github.com/cyfyifanchen/alma/tree/main/desktop-native/internal/checkins/samples">查看计数记录 ↗</a></p>
+  <a class="source-link" href="https://github.com/cyfyifanchen/alma"><img alt="" src="../mark.svg" width="27" height="22">github.com/cyfyifanchen/alma ↗</a>
+ </section>
+ <section id="film" class="wrap movie">
+  <div class="intro"><div><p class="kicker">03   /   实际录屏</p><h2>从改期到取消，完整走一遍。</h2></div><p>录制的是上方可操作的示例。网页和 Alma 桌面设置页共用同一个 Go 组件，读取的是预先跑出的样例记录，不会访问你的账号。</p></div>
+  <video controls playsinline muted preload="none" aria-label="从改期到取消，完整走一遍。" poster="../media/poster-zh.png" src="../media/replay-zh.mp4"></video>
+  <div class="downloads"><a href="../media/replay-zh.mp4" download>下载 MP4 ↓</a><a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep02">竖版录屏和截图 ↗</a></div>
+ </section>
+ <section class="wrap build">
+  <div class="visual"><a href="../media/desktop-zh.png"><img src="../media/desktop-zh.png" width="2000" height="1500" alt="Alma 桌面设置页显示复盘时间、三列偏好、指标手册和三组请求数对照" loading="lazy"></a></div>
+  <div class="prose"><p class="kicker">04   /   桌面端</p><h2>主动开口之前，先看依据。</h2>
+   <p>打开「设置 → 主动问候 → 我的对话」，点「立即预览」就能查看哪些计划、偏好和手册片段可能影响下一次默认问候。预览会同步已启用的本地记忆，不调用模型，也不发消息。</p><p>可以直接改 Markdown，SQLite 记录来源和删除状态，LanceDB 帮忙查手册。选中同一件事的几个版本交给 Reflection，旧版本归档，最新版本继续生效。</p>
+   <a class="primary" href="https://github.com/cyfyifanchen/alma/blob/main/README.zh-CN.md">查看中文上手说明 ↗</a>
+   <p class="fine">独立开发的源码预览版，需配置 EverOS。「只跟进待办」默认关闭。桌面截图使用模拟数据。</p>
+  </div>
+ </section>
+</main>
+<footer>
+ <div class="wrap"><p>基于 <a href="https://github.com/yetone/alma">yetone / Alma</a> 独立开发，接入 <a href="https://github.com/EverMind-AI/EverOS">EverMind / EverOS</a>。</p>
+ <p><a href="https://github.com/cyfyifanchen/alma/tree/main/integrations/everos/showcase">页面源码</a> · <a href="../licenses.txt">开源协议</a> · <a href="#story">返回示例 ↑</a></p></div>
+</footer>
+</body>
+</html>

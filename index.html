@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f7f8f2">
+<title>Alma × EverOS — One check-in, two quiet skips</title>
+<meta name="description" content="A new chat, a rescheduled review and a cancellation. Step through a recorded day to see which memories Alma selected and when it skipped a model request.">
+<meta property="og:title" content="Alma × EverOS — One check-in, two quiet skips">
+<meta property="og:description" content="A new chat, a rescheduled review and a cancellation. Step through a recorded day to see which memories Alma selected and when it skipped a model request.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cyfyifanchen.github.io/alma/">
+<meta property="og:image" content="https://cyfyifanchen.github.io/alma/media/social-en.png">
+<meta property="og:image:alt" content="Alma with EverOS selected a plan, a preference and a handbook excerpt. Plans only made one request across three scheduled checks.">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://cyfyifanchen.github.io/alma/">
+<link rel="alternate" hreflang="en" href="https://cyfyifanchen.github.io/alma/">
+<link rel="alternate" hreflang="zh-CN" href="https://cyfyifanchen.github.io/alma/zh/">
+<link rel="icon" href="./mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+<script src="./story.js" defer></script>
+<noscript><style>.next,.stage{display:none}.story{display:block;min-height:auto}</style></noscript>
+</head>
+<body>
+<a class="skip" href="#compare">Skip to the text comparison</a>
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="./"><img src="./mark.svg" width="37" height="30" alt="">Alma <span>×</span> EverOS</a>
+    <nav aria-label="Main">
+      <a class="detail" href="#compare">Before &amp; after</a>
+      <a class="detail" href="#method">Method</a>
+      <a lang="zh-CN" hreflang="zh-CN" href="zh/">中文</a>
+      <a class="repo" href="https://github.com/cyfyifanchen/alma">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div>
+</header>
+<main>
+ <section class="wrap story" id="story">
+  <div class="copy">
+   <div class="sequence" aria-hidden="true"><i></i><i></i><i></i><span id="sequence-count">01 / 03</span></div>
+   <div id="chapters" aria-live="polite" aria-atomic="true">
+    <div class="chapter" data-next="Next · 13:30"><h1><span>“Morning.”</span> It remembered the rest.</h1><p>That’s all I said in a new chat. At 09:30, Alma found the revised review time, my three-column format and the rule for counting payments.</p></div>
+<div class="chapter" data-next="Next · 17:30" hidden><h1><span>I cancelled.</span> It skipped the model call.</h1><p>At 10:05 I called off the review. At 13:30 the original check-in requested a reply. With Plans only on, Alma stopped before asking the model.</p></div>
+<div class="chapter" data-next="Replay · 09:30" hidden><h1><span>A new chat.</span> Still cancelled.</h1><p>At 17:30 I was back at my desk. The earlier cancellation still applied. Across three checks, Plans only sent one generation request. The original sent three.</p></div>
+   </div>
+   <div class="actions">
+    <button class="next" id="next" type="button" disabled><span>Next · 13:30</span><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+    <a href="#film" class="watch"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9.5"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke-linejoin="round"/></svg>Watch the replay</a>
+   </div>
+   <p class="scope">Recorded example · Three chats over ten days · No messages sent</p>
+  </div>
+  <div class="stage">
+   <div class="rail"><strong>Alma  /  Check-ins  /  Sample day</strong><a href="./try/?lang=en" target="_blank" rel="noopener" title="Open sample"><span>Open sample</span> ↗</a></div>
+   <div class="window">
+    <iframe allow="fullscreen" id="sample" src="./try/?lang=en" title="Interactive sample from Alma Settings. Pick 09:30, 13:30 or 17:30." loading="eager" referrerpolicy="no-referrer"></iframe>
+   </div>
+  </div>
+ </section>
+ <section id="compare" class="contrast">
+  <div class="wrap">
+   <div class="intro"><div><p class="kicker">01   /   What the model saw</p><h2>One word in a new chat.</h2></div><p>We put the same ten days of fictional history into four isolated Alma profiles. At 09:30 the same local Qwen3-4B model read each check-in snapshot. Here are two of those outputs.</p></div>
+   <div class="comparison">
+    <article><h3>Original Alma · 395ab87</h3><p>Current thread only. The user said “Morning.”</p><blockquote>(no output)</blockquote></article>
+    <article><h3>Alma × EverOS</h3><p>The new time, reporting preference and Metrics handbook were also available.</p><blockquote>Growth review at 11 AM — let’s confirm: should we include the “settled payments only” filter from the Metrics handbook as you’d prefer?</blockquote></article>
+   </div>
+   <p class="fine">The original model returned its quiet marker. This compares the scheduled snapshots in one offline run. The model had no tools, calendar or independent search. Exact wording can vary. <a href="https://github.com/cyfyifanchen/alma/blob/main/integrations/everos/demo/check-ins/readout-en.json">All four runs ↗</a></p>
+  </div>
+ </section>
+ <section id="method" class="wrap method">
+  <div class="intro"><div><p class="kicker">02   /   When the model was asked</p><h2>Three checks. One request.</h2></div><p>A quiet reply can still require a model call. The optional Plans only switch checks for an open plan first. In this example it skipped both checks after the cancellation.</p></div>
+  <div class="table-wrap"><table>
+   <caption>Generation requests per scheduled check, Shanghai time</caption>
+   <thead><tr><th scope="col">Configuration</th><th scope="col">09:30</th><th scope="col">13:30</th><th scope="col">17:30</th><th scope="col">Total</th></tr></thead>
+   <tbody><tr><th scope="row">Original Alma</th><td>1</td><td>1</td><td>1</td><td>3</td></tr>
+<tr><th scope="row">EverOS · Standard</th><td>1</td><td>1</td><td>1</td><td>3</td></tr>
+<tr><th scope="row">EverOS · Plans only</th><td>1</td><td>0</td><td>0</td><td>1</td></tr></tbody>
+  </table></div>
+  <p class="fine">A separate replay counted generate_response events from Alma’s scheduler with a test socket. It never contacted a provider. These counts describe this scenario only. They say nothing about typical costs or notification volume. <a href="https://github.com/cyfyifanchen/alma/tree/main/desktop-native/internal/checkins/samples">Inspect the counts ↗</a></p>
+  <a class="source-link" href="https://github.com/cyfyifanchen/alma"><img alt="" src="./mark.svg" width="27" height="22">github.com/cyfyifanchen/alma ↗</a>
+ </section>
+ <section id="film" class="wrap movie">
+  <div class="intro"><div><p class="kicker">03   /   Recording</p><h2>Follow the change of plan.</h2></div><p>A screen recording of the interactive sample above. It runs the same Go view as Alma’s desktop settings, with recorded data and no account access.</p></div>
+  <video controls playsinline muted preload="none" aria-label="Follow the change of plan." poster="./media/poster-en.png" src="./media/replay-en.mp4"></video>
+  <div class="downloads"><a href="./media/replay-en.mp4" download>Save MP4 ↓</a><a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep02">Portrait video and screenshots ↗</a></div>
+ </section>
+ <section class="wrap build">
+  <div class="visual"><a href="./media/desktop-en.png"><img src="./media/desktop-en.png" width="2000" height="1500" alt="Alma Settings showing the Plans only switch and a preview with three saved sources." loading="lazy"></a></div>
+  <div class="prose"><p class="kicker">04   /   Desktop</p><h2>Check the evidence yourself.</h2>
+   <p>Open Settings → Check-ins → My chat. Preview shows which plan, preference and handbook excerpt could shape the next default check-in. It syncs enabled memory locally. It never asks the model or sends a message.</p><p>Edit the Markdown notes. SQLite tracks revisions and deletions. LanceDB helps match handbook sections. Select earlier versions with Reflection to keep the newest one active.</p>
+   <a class="primary" href="https://github.com/cyfyifanchen/alma/blob/main/integrations/everos/README.md">Build the fork ↗</a>
+   <p class="fine">Independent source preview. EverOS requires setup. Plans only is off by default. The desktop screenshot uses synthetic data.</p>
+  </div>
+ </section>
+</main>
+<footer>
+ <div class="wrap"><p>An independent fork of <a href="https://github.com/yetone/alma">yetone / Alma</a> with <a href="https://github.com/EverMind-AI/EverOS">EverMind / EverOS</a>.</p>
+ <p><a href="https://github.com/cyfyifanchen/alma/tree/main/integrations/everos/showcase">Source</a> · <a href="./licenses.txt">Licenses</a> · <a href="#story">Back to sample ↑</a></p></div>
+</footer>
+</body>
+</html>
