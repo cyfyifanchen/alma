@@ -1,3 +1,5 @@
+<p align="right"><strong>简体中文</strong> &nbsp;·&nbsp; <a href="README.en.md">English</a></p>
+
 [![Re:Alma · 我只说了声早。](integrations/everos/demo/check-ins/hero-zh.jpg)](https://cyfyifanchen.github.io/alma/zh/)
 
 <p align="center">
@@ -5,13 +7,12 @@
   <a href="https://cyfyifanchen.github.io/alma/zh/#try">亲手试一遍</a> &nbsp; · &nbsp;
   <a href="https://cyfyifanchen.github.io/alma/zh/#film">30 秒操作实录</a> &nbsp; · &nbsp;
   <a href="#本地运行">本地运行</a> &nbsp; · &nbsp;
-  <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep05">素材包</a> &nbsp; · &nbsp;
-  <a href="README.md">English</a>
+  <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep05">素材包</a>
 </p>
 
-我给[叶童的 Alma](https://github.com/yetone/alma) 接上了 [EverOS](https://github.com/EverMind-AI/EverOS)，把这个独立版本叫作 **Re:Alma**。
+基于 [@yetone 的 Alma](https://github.com/yetone/alma)，我接入了 [EverOS](https://github.com/EverMind-AI/EverOS)，做了这个独立版本 **Re:Alma**。
 
-我想知道，换了个对话，她还记不记得上周改过的约定？更重要的是，如果我取消了，她还会来问吗？
+复盘改到 11 点，我只想说一次。后来取消了，我也只想说一次。
 
 [**09:30**](https://cyfyifanchen.github.io/alma/zh/#try)　新对话里，我只说了声“早”。她找到了改到 11 点的复盘、我习惯的三列报表，以及《指标手册》里哪种订单算付费的那一行。
 
