@@ -1,8 +1,8 @@
-[![Re:Alma · She remembers when you change your mind.](hero-en.jpg)](https://cyfyifanchen.github.io/alma/)
+[![Re:Alma · “Morning.” A day by the sea.](hero-en.jpg)](https://cyfyifanchen.github.io/alma/)
 
-[Play the film](https://cyfyifanchen.github.io/alma/#reel) · [Try the example](https://cyfyifanchen.github.io/alma/#try) · [中文发布页](https://cyfyifanchen.github.io/alma/zh/) · [Media kit](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep04) · [Social copy](POSTS.md) · [Source setup](../../README.md)
+[Play the film](https://cyfyifanchen.github.io/alma/#reel) · [Try the example](https://cyfyifanchen.github.io/alma/#try) · [中文发布页](https://cyfyifanchen.github.io/alma/zh/) · [Media kit](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep05) · [Social copy](POSTS.md) · [Source setup](../../README.md)
 
-## One day in three scenes
+## A day by the sea
 
 At 09:30 Alma finds a rescheduled review in a previous chat. At 10:05 the user cancels. Follow the same fictional review into the [afternoon](https://cyfyifanchen.github.io/alma/?at=1330#try) and [evening](https://cyfyifanchen.github.io/alma/?at=1730#try). The optional **Plans only** check happens before a generation request.
 
@@ -10,12 +10,14 @@ At 09:30 Alma finds a rescheduled review in a previous chat. At 10:05 the user c
 | --- | --- | --- |
 | Film · 24s · 1080 × 1920 | [Vertical](ReAlma-Film-en-9x16.mp4) | [竖版发布片](ReAlma-Film-zh-9x16.mp4) |
 | Film · 24s · 1920 × 1080 | [Landscape](ReAlma-Film-en-16x9.mp4) | [横版发布片](ReAlma-Film-zh-16x9.mp4) |
+| Story · 15s · 1080 × 1920 | [Silent story](ReAlma-Story-en-9x16.mp4) | [无声竖版故事](ReAlma-Story-zh-9x16.mp4) |
+| Transcript for the 24s film | [English](ReAlma-Film-en.srt) | [中文](ReAlma-Film-zh.srt) |
 | Recording · 30s · 1080 × 1350 | [Portrait](ReAlma-Demo-en-4x5.mp4) | [竖版实录](ReAlma-Demo-zh-4x5.mp4) |
 | Recording · 30s · 1920 × 1080 | [Watch](https://cyfyifanchen.github.io/alma/#film) · [Download](ReAlma-Demo-en-16x9.mp4) | [播放](https://cyfyifanchen.github.io/alma/zh/#film) · [横版实录](ReAlma-Demo-zh-16x9.mp4) |
 | Artwork | [Three scenes](compare-en.jpg) · [Cover](cover-en.jpg) · [Story](wall-en.jpg) · [Link preview](social-en.jpg) | [三格对比](compare-zh.jpg) · [封面](cover-zh.jpg) · [竖屏海报](wall-zh.jpg) · [分享卡片](social-zh.jpg) |
 | Native Settings | [Preview](en-preview.png) · [09:30](en-open.png) · [13:30](en-cancel.png) · [17:30](en-restart.png) | [预览](zh-preview.png) · [早晨](zh-open.png) · [午后](zh-cancel.png) · [傍晚](zh-restart.png) |
 
-The **film** is an interpretation of the synthetic scenario, with an original score, a fictional portrait and a [ray-traced glass sequence](../../showcase/film/). The **recording** uses the running Go WebAssembly view, saved model outputs and scheduler counts. The [capture script](../../showcase/capture.mjs) adds a pointer or tap ring and holds frames for reading.
+The **film** is an interpretation of the synthetic scenario, with an original piano and string score, an illustrated seaside town and a [train crossing the bay](../../showcase/film/). The shorter **story** preserves the original illustrated three-stop timeline. The [eight-second train loop](../../showcase/art/rail.mp4) is silent. The **recording** uses the running Go WebAssembly view, saved model outputs and scheduler counts. The [capture script](../../showcase/capture.mjs) adds a pointer or tap ring and holds frames for reading.
 
 [Alma’s native MyGo tests](../../../../desktop-native/internal/app/settings_checkins_test.go) render the desktop PNGs. A local test server supplies the recorded **My chat** preview. No private profile or live provider session is shown. No messages were delivered.
 

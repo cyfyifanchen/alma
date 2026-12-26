@@ -1,4 +1,4 @@
-"""Regenerate the local display font from a Noto Sans SC variable font.
+"""Regenerate the local display font from a Noto Serif SC variable font.
 
 Run with Python and fonttools[woff]. Only the publishing workflow needs this.
 """

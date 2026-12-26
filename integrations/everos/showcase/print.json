@@ -1,30 +1,40 @@
 {
   "zh": {
-    "tag": "你改了主意，她也记得。",
-    "edition": "跨对话记忆与主动跟进",
-    "intro": "我给叶童的 Alma 接上了 EverOS。",
-    "source": "十天模拟对话　/　开启「只跟进待办」",
-    "comparison": "生成请求",
-    "baseline": "原版 Alma",
-    "filtered": "只跟进待办",
+    "title": "我只说了声早。",
+    "copy": "换了个对话，她还记得改期。\n复盘取消后，她没再提。",
     "panels": [
-      ["只说了声早。", "新对话里，她还记得复盘改到了十一点。"],
-      ["后来，我取消了。", "午后检查时，Alma 跳过了模型调用。"],
-      ["她没再提。", "傍晚又换了对话，取消依然生效。"]
-    ]
+      [
+        "我只说了声早。",
+        "原版只读到新对话。接上 EverOS，\n她记得复盘改到了十一点。"
+      ],
+      [
+        "复盘取消了。",
+        "我开了「只跟进待办」。\n这一次，她没问模型。"
+      ],
+      [
+        "她没再提。",
+        "又换了个对话，取消依然有效。\n三次检查，原版请求 {before} 次，她只请求 {after} 次。"
+      ]
+    ],
+    "note": "模拟对话回放   ·   cyfyifanchen.github.io/alma/zh/"
   },
   "en": {
-    "tag": "She remembers when you change your mind.",
-    "edition": "Cross-chat memory and proactive check-ins",
-    "intro": "An independent edition of yetone’s Alma.",
-    "source": "Ten days of simulated chats  /  Plans only on",
-    "comparison": "Generation requests",
-    "baseline": "Original Alma",
-    "filtered": "Plans only",
+    "title": "“Morning.”",
+    "copy": "New chat. She remembered 11 AM.\nI cancelled. She let it go.",
     "panels": [
-      ["“Morning.”", "New chat. She remembered I’d moved the review to 11 AM."],
-      ["I cancelled it.", "The next check skipped the model entirely."],
-      ["She let it go.", "Another new chat. The cancellation still held."]
-    ]
+      [
+        "Just “Morning.”",
+        "The original saw one word.\nAlma with EverOS remembered 11 AM."
+      ],
+      [
+        "I cancelled.",
+        "With Plans only on, Alma skipped\nthe next model request."
+      ],
+      [
+        "A new chat. Still quiet.",
+        "Across three checks, the original made\n{before} requests. Plans only made {after}."
+      ]
+    ],
+    "note": "Sample replay   ·   cyfyifanchen.github.io/alma/"
   }
 }

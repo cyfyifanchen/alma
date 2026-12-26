@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <title>Sample day · Re:Alma</title>
 <style>
-html,body{margin:0;height:100%;font-family:system-ui,sans-serif;color:#181716;background:#f6f3ed}
+html,body{margin:0;height:100%;font-family:system-ui,sans-serif;color:#181716;background:#eff5fc}
 body{display:grid;place-items:center}
 main{max-width:360px;text-align:center;padding:24px}
 b{font-weight:650;letter-spacing:-.032em;font-size:23px}
@@ -49,7 +49,7 @@ html.embedded.fitted .mygo-window>canvas{touch-action:pan-y pinch-zoom;overscrol
  }
  try{
    const go=new Go();
-   const response=await fetch('demo.wasm.gz?ep04');
+   const response=await fetch('demo.wasm.gz?ep05');
    if(!response.ok)throw new Error('No build');
    const bytes=new Uint8Array(await response.arrayBuffer());
    const binary=bytes[0]===31&&bytes[1]===139 ?

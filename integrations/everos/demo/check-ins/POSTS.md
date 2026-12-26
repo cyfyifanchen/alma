@@ -2,16 +2,16 @@
 
 ## 中文
 
-[9:16 发布片](ReAlma-Film-zh-9x16.mp4) · [4:5 实录](ReAlma-Demo-zh-4x5.mp4) · [三格对比](compare-zh.jpg) · [封面](cover-zh.jpg) · [竖屏海报](wall-zh.jpg)
+[15 秒故事](ReAlma-Story-zh-9x16.mp4) · [9:16 发布片](ReAlma-Film-zh-9x16.mp4) · [4:5 实录](ReAlma-Demo-zh-4x5.mp4) · [三格对比](compare-zh.jpg) · [封面](cover-zh.jpg) · [竖屏海报](wall-zh.jpg)
 
 ```text
-我给叶童的 Alma 接上了 EverOS，叫它 Re:Alma。
+我只说了声「早」。
 
-换个对话，只说一声“早”，她还记得我把复盘改到了 11 点。
+换了个对话，Alma 还记得我上周把复盘改到了十一点。
 
-那如果我又改了主意呢？
+我更喜欢的是后半段。十点零五分，我取消了复盘。傍晚再打开一个新对话，她没再提。
 
-10:05，我取消了复盘。下午和傍晚，她都没再提。这次模拟里，开启「只跟进待办」后，后两次检查连模型都没调。
+我给叶童的 Alma 接上了 EverOS，叫它 Re:Alma。片子里是十天模拟对话的一次回放，开了「只跟进待办」。
 
 https://cyfyifanchen.github.io/alma/zh/
 ```
@@ -30,7 +30,7 @@ https://github.com/cyfyifanchen/alma
 
 ## English
 
-[Film](ReAlma-Film-en-16x9.mp4) · [Vertical cut](ReAlma-Film-en-9x16.mp4) · [Recording](ReAlma-Demo-en-4x5.mp4) · [Three scenes](compare-en.jpg) · [Cover](cover-en.jpg)
+[15s story](ReAlma-Story-en-9x16.mp4) · [Film](ReAlma-Film-en-16x9.mp4) · [Vertical cut](ReAlma-Film-en-9x16.mp4) · [Recording](ReAlma-Demo-en-4x5.mp4) · [Three scenes](compare-en.jpg) · [Cover](cover-en.jpg)
 
 ```text
 I added EverOS to yetone’s Alma. I call this fork Re:Alma.
@@ -57,6 +57,6 @@ https://github.com/cyfyifanchen/alma
 
 ## Evidence
 
-[Independent fork](https://github.com/cyfyifanchen/alma) · [Original Alma](https://github.com/yetone/alma) · [EverOS](https://github.com/EverMind-AI/EverOS) · [Test inputs and limitations](https://github.com/cyfyifanchen/alma/blob/alma-everos-ep04/integrations/everos/demo/check-ins/README.md#two-measurements)
+[Independent fork](https://github.com/cyfyifanchen/alma) · [Original Alma](https://github.com/yetone/alma) · [EverOS](https://github.com/EverMind-AI/EverOS) · [Test inputs and limitations](https://github.com/cyfyifanchen/alma/blob/alma-everos-ep05/integrations/everos/demo/check-ins/README.md#two-measurements)
 
 Three generation requests became one in this fixture with **Plans only** enabled. Standard EverOS and the baseline each requested three. The scheduler recorded requests locally. It did not deliver notifications or measure spending.

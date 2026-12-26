@@ -9,17 +9,18 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 
 const [address, output, language = 'en', aspect = '16x9'] = process.argv.slice(2);
-if (!address || !output || !['en', 'zh'].includes(language) || !['16x9', '4x5'].includes(aspect)) {
-    throw Error('Usage: node capture.mjs http://127.0.0.1:8000/ output-folder [en|zh] [16x9|4x5]');
+if (!address || !output || !['en', 'zh'].includes(language) || !['16x9', '4x5', '9x16'].includes(aspect)) {
+    throw Error('Usage: node capture.mjs http://127.0.0.1:8000/ output-folder [en|zh] [16x9|4x5|9x16]');
 }
 const base = new URL(address);
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname), 'Use a local build with public sample data');
+const short = aspect === '9x16';
 const portrait = aspect !== '16x9';
-const viewport = portrait ? { width: 600, height: 750 } : { width: 1280, height: 720 };
+const viewport = short ? { width: 540, height: 960 } : portrait ? { width: 600, height: 750 } : { width: 1280, height: 720 };
 const rate = 30;
 const frames = fs.mkdtempSync(path.join(os.tmpdir(), 'alma-recording-'));
 const file = i => path.join(frames, String(i).padStart(4, '0') + '.png');
-const stem = 'ReAlma-Demo-' + language + '-' + aspect;
+const stem = (short ? 'ReAlma-Story-' : 'ReAlma-Demo-') + language + '-' + aspect;
 fs.mkdirSync(output, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-swiftshader'] });
 // With some Chrome versions the process can exit before Playwright receives
@@ -42,28 +43,32 @@ async function closeBrowser() {
     }
 }
 try {
-    const page = await browser.newPage({ viewport, deviceScaleFactor: portrait ? 1.8 : 1.5 });
+    const page = await browser.newPage({ viewport, deviceScaleFactor: short ? 2 : portrait ? 1.8 : 1.5 });
     page.setDefaultTimeout(65000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     const target = new URL(language === 'zh' ? 'zh/' : './', base);
-    target.searchParams.set('view', 'focus');
+    target.searchParams.set('view', short ? 'short' : 'focus');
     await page.goto(target.href, { waitUntil: 'domcontentloaded', timeout: 65000 });
     await page.evaluate(async () => {
         await Promise.all([document.fonts.ready, ...[...document.querySelectorAll('.still img')].map(img => img.decode())]);
         document.documentElement.style.scrollBehavior = 'auto';
     });
     const ready = index =>
-        page.waitForFunction(
-            i => {
-                const sample = document.getElementById('sample').contentDocument?.documentElement;
-                return (
-                    sample?.classList.contains('fitted') && Number(sample.dataset.moment) === i && Number(document.getElementById('story').dataset.moment) === i
-                );
-            },
-            index,
-            { timeout: 82000 }
-        );
+        short
+            ? page.waitForFunction(i => Number(document.getElementById('story').dataset.moment) === i, index)
+            : page.waitForFunction(
+                  i => {
+                      const sample = document.getElementById('sample').contentDocument?.documentElement;
+                      return (
+                          sample?.classList.contains('fitted') &&
+                          Number(sample.dataset.moment) === i &&
+                          Number(document.getElementById('story').dataset.moment) === i
+                      );
+                  },
+                  index,
+                  { timeout: 82000 }
+              );
     await ready(0);
     await page.waitForTimeout(700);
 
@@ -165,41 +170,68 @@ try {
             await snap();
         }
     }
-    await hold(2.7, 'opening');
-    await scroll(await position('#try'), 25);
-    console.log('first check visible');
-    await hold(7.1, 'evidence');
-    await scroll(await position('#compare'), 23);
-    await hold(12.3, 'comparison');
+    if (short) {
+        // Record the portrait timeline directly. Only the touch ring is
+        // overlaid. Visible claims are the public page's own captions.
+        await hold(4.4);
+        for (const [moment, until] of [
+            [1, 9],
+            [2, 15],
+        ]) {
+            const target = await page.locator('.timeline button').nth(moment).boundingBox();
+            x = target.x + target.width * 0.45;
+            y = target.y + target.height * 0.5;
+            await page.evaluate(
+                ([x, y]) => {
+                    const pointer = document.querySelector('#pointer');
+                    pointer.querySelector('svg').style.display = 'none';
+                    pointer.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+                    pointer.style.display = 'block';
+                },
+                [x, y]
+            );
+            await click(true);
+            await ready(moment);
+            await hold(until);
+        }
+        assert.equal(n, 450);
+    } else {
+        await hold(2.7, 'opening');
+        await scroll(await position('#try'), 25);
+        console.log('first check visible');
+        await hold(7.1, 'evidence');
+        await scroll(await position('#compare'), 23);
+        await hold(12.3, 'comparison');
 
-    // An editorial cut back to the scene selector, then an actual click.
-    await scroll(0, 0);
-    await hold(12.7);
-    await point('.timeline button', 1);
-    await click(true);
-    await ready(1);
-    await hold(16.7, 'noon');
-    console.log('cancellation visible');
-    await scroll(await position('#try'), 23);
-    await hold(19.1, 'cancel');
-    const box = await page.locator('#sample').boundingBox();
-    await move(box.x + box.width * 0.81, box.y + 46);
-    await click();
-    await ready(2);
-    console.log('new chat visible');
-    await hold(22, 'restart');
-    await scroll(await position('#compare'), 0);
-    await hold(22.3);
-    await point('#method summary');
-    await click();
-    assert(await page.locator('#method').evaluate(el => el.open));
-    await scroll(await position('#compare'), 0);
-    assert(await page.locator('#method table').isVisible());
-    await hold(26.9, 'counts');
-    await scroll(0, 0);
-    await ready(2);
-    await hold(30, 'dusk');
-    assert.equal(n, 900);
+        // An editorial cut back to the scene selector, then an actual click.
+        await scroll(0, 0);
+        await hold(12.7);
+        await point('.timeline button', 1);
+        await click(true);
+        await ready(1);
+        await hold(16.7, 'noon');
+        console.log('cancellation visible');
+        await scroll(await position('#try'), 23);
+        await hold(19.1, 'cancel');
+        const box = await page.locator('#sample').boundingBox();
+        await move(box.x + box.width * 0.81, box.y + 46);
+        await click();
+        await ready(2);
+        console.log('new chat visible');
+        await hold(22, 'restart');
+        await scroll(await position('#compare'), 0);
+        await hold(22.3);
+        await point('#method summary');
+        await click();
+        assert(await page.locator('#method').evaluate(el => el.open));
+        await scroll(await position('#compare'), 0);
+        assert(await page.locator('#method table').isVisible());
+        await hold(26.9, 'counts');
+        await scroll(0, 0);
+        await ready(2);
+        await hold(30, 'dusk');
+        assert.equal(n, 900);
+    }
     assert.deepEqual(errors, []);
     console.log(stem, 'captured');
     // Stop the sample's WebAssembly event loop before the browser exits.

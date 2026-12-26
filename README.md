@@ -1,11 +1,11 @@
-[![Re:Alma · She remembers when you change your mind.](integrations/everos/demo/check-ins/hero-en.jpg)](https://cyfyifanchen.github.io/alma/)
+[![Re:Alma · “Morning.” A day by the sea.](integrations/everos/demo/check-ins/hero-en.jpg)](https://cyfyifanchen.github.io/alma/)
 
 <p align="center">
-  <a href="https://cyfyifanchen.github.io/alma/#reel"><b>24s film</b></a> &nbsp; · &nbsp;
+  <a href="https://cyfyifanchen.github.io/alma/#reel"><b>Watch the 24s film</b></a> &nbsp; · &nbsp;
   <a href="https://cyfyifanchen.github.io/alma/#try">Try the replay</a> &nbsp; · &nbsp;
   <a href="https://cyfyifanchen.github.io/alma/#film">30s screen recording</a> &nbsp; · &nbsp;
   <a href="#try-it">Run locally</a> &nbsp; · &nbsp;
-  <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep04">Media kit</a> &nbsp; · &nbsp;
+  <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep05">Media kit</a> &nbsp; · &nbsp;
   <a href="README.zh-CN.md">简体中文</a>
 </p>
 
@@ -70,13 +70,13 @@ Choose **Sample day** to explore without an account or a model. [Morning](integr
 - **[Proactive follow-up](electron/personal/checkInMemory.ts)** ranks plans by time and handles recognized rescheduling, cancellations, completions, opt-outs and unanswered nudges.
 
 <details>
-<summary>Film, screen recordings and artwork</summary>
+<summary>A day by the sea · Film, recordings and artwork</summary>
 
 [![Selections from the recording of the three checks](integrations/everos/demo/check-ins/demo-en.gif)](https://cyfyifanchen.github.io/alma/#film)
 
-[Vertical film](integrations/everos/demo/check-ins/ReAlma-Film-en-9x16.mp4) · [Wide film](integrations/everos/demo/check-ins/ReAlma-Film-en-16x9.mp4) · [Three scenes](integrations/everos/demo/check-ins/compare-en.jpg) · [Portrait demo](integrations/everos/demo/check-ins/ReAlma-Demo-en-4x5.mp4) · [Wide demo](integrations/everos/demo/check-ins/ReAlma-Demo-en-16x9.mp4) · [Offline sample and media kit](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep04)
+[Vertical film](integrations/everos/demo/check-ins/ReAlma-Film-en-9x16.mp4) · [Wide film](integrations/everos/demo/check-ins/ReAlma-Film-en-16x9.mp4) · [15s story](integrations/everos/demo/check-ins/ReAlma-Story-en-9x16.mp4) · [Three scenes](integrations/everos/demo/check-ins/compare-en.jpg) · [Portrait demo](integrations/everos/demo/check-ins/ReAlma-Demo-en-4x5.mp4) · [Wide demo](integrations/everos/demo/check-ins/ReAlma-Demo-en-16x9.mp4) · [Offline sample and media kit](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep05)
 
-The 24-second film pairs an original score with a rendered glass sculpture. The 30-second silent recording shows the running Go view, the actual model responses and scheduler counts. [Production notes](integrations/everos/showcase/)
+The original seaside illustrations return in **A day by the sea**, a 24-second film with an original score and a passing train. The silent 30-second recording shows the running Go view, saved model responses and scheduler counts. [Production notes](integrations/everos/showcase/)
 
 </details>
 

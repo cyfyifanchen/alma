@@ -89,12 +89,12 @@ async function check(language, width, height, focus) {
         assert.equal(new URL(await page.locator('.language').getAttribute('href')).searchParams.get('at'), '1730');
         await page.locator('#method summary').click();
         assert(await page.locator('#method').evaluate(d => d.open));
-        const glass = page.locator('#optics');
-        assert(!await glass.getAttribute('src'), 'Reduced motion should leave the glass still');
+        const train = page.locator('#rail');
+        assert(!await train.getAttribute('src'), 'Reduced motion should leave the train still');
         await page.locator('#motion').click();
-        await page.waitForFunction(() => document.querySelector('#optics').currentTime > 0.1);
+        await page.waitForFunction(() => document.querySelector('#rail').currentTime > 0.1);
         await page.locator('#motion').click();
-        assert(await glass.evaluate(v => v.paused));
+        assert(await train.evaluate(v => v.paused));
         await page.locator('#try .watch').click();
         for (const [name, seconds, w, h] of [
             ['film', 30, touch ? 1080 : 1920, touch ? 1350 : 1080],

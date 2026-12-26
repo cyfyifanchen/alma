@@ -4,7 +4,7 @@
 
 Select a time, press the left or right arrow keys on the timeline, or swipe across a scene on a phone. The scene and the embedded **Sample day** view stay in sync. A link with `?at=1330` or `?at=1730` opens directly at that check. Each film has its own **Copy link** action. Direct links open quietly, with a poster if autoplay is blocked.
 
-The browser runs the [Go component from desktop Settings](../../../desktop-native/internal/checkins/view.go) against public synthetic data. The example has no access to an Alma account, private chats, memory store or provider. [render.py](render.py) uses saved scheduler counts and model outputs to render the text comparison at build time. No analytics, remote fonts or third-party scripts are loaded. The artwork and comparison can be viewed without starting WebAssembly. The embedded runtime loads on approach or when requested. The glass loop respects reduced motion and data saver settings where supported.
+The browser runs the [Go component from desktop Settings](../../../desktop-native/internal/checkins/view.go) against public synthetic data. The example has no access to an Alma account, private chats, memory store or provider. [render.py](render.py) uses saved scheduler counts and model outputs to render the text comparison at build time. No analytics, remote fonts or third-party scripts are loaded. The artwork and comparison can be viewed without starting WebAssembly. The embedded runtime loads on approach or when requested. The train loop respects reduced motion and data saver settings where supported.
 
 ## Static build
 
@@ -43,7 +43,7 @@ Keep the server running. Use the Node dependencies, Chrome and FFmpeg with H.264
 ```bash
 export RECORDINGS="$(mktemp -d)"
 for language in en zh; do
-  for aspect in 4x5 16x9; do
+  for aspect in 4x5 16x9 9x16; do
     node integrations/everos/showcase/capture.mjs http://127.0.0.1:8000/ "$RECORDINGS" "$language" "$aspect"
   done
 done
@@ -51,15 +51,16 @@ node integrations/everos/showcase/cards.mjs http://127.0.0.1:8000/ "$RECORDINGS"
 ```
 
 - The silent, 30-second recordings show the working Go example, both model outputs, cancellation and request counts. The capture script adds a cursor or touch ring and holds frames for reading. The GIF selects moments from the landscape cut.
-- The [bilingual cards](print.json) use [the scheduler receipts](../../../desktop-native/internal/checkins/samples/). Each language has a README image (1800 × 864), link preview (1280 × 640), feed cover and three-scene panel (1080 × 1350) and story poster (1080 × 1920).
+- The [bilingual cards](print.json) use [the scheduler receipts](../../../desktop-native/internal/checkins/samples/). Each language has a README image (1800 × 840), link preview (1280 × 640), feed cover and three-scene panel (1080 × 1350). The launch film renderer exports separate story posters (1080 × 1920).
+- The silent 15-second cut uses the phone timeline at `?view=short`. The published cut preserves the [original illustrated recording](https://github.com/cyfyifanchen/alma/tree/688ca80f3264b37977b84a6226e6ff35a5905b08/integrations/everos/showcase).
 - The 24-second launch film has an [independent motion and audio build](film/). The [published assets](../demo/check-ins/) distinguish the film, recordings, native screenshots and test records.
 
-## Art and type
+## Artwork and fonts
 
-The fictional adult portrait, optical still and evening scene were created for this edition with OpenAI image generation. The red filter in the motion sequence is a separate, procedural 3D object. [Desktop artwork](../../../desktop-native/internal/checkins/scenes/) ships in the native app. The [web art](art/), [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope), [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) and [SIL Open Font License notices](type/) are local. The two points in the custom [wordmark](wordmark.svg) recur in the [symbol](mark.svg) and the film.
+The original seaside illustrations were generated for this independent fork with OpenAI image generation. The [desktop crops](../../../desktop-native/internal/checkins/scenes/) ship inside the app. [The web artwork](art/) and [font files and notices](type/) are served locally. The browser uses EB Garamond, Manrope and a subset of Noto Serif SC under the SIL Open Font License. Upstream sources are [EB Garamond](https://github.com/google/fonts/tree/main/ofl/ebgaramond), [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope) and [Noto Serif SC](https://github.com/google/fonts/tree/main/ofl/notoserifsc).
 
-After changing Chinese text, regenerate the display subset with `fonttools[woff]` and the Noto Sans SC variable TTF. The checked-in fonts work without this step.
+The checked-in fonts work without a build step. After changing Chinese display text, regenerate the subset with `fonttools[woff]` and the Noto Serif SC variable TTF.
 
 ```bash
-python3 integrations/everos/showcase/subset.py "$NOTO_SANS_SC_TTF"
+python3 integrations/everos/showcase/subset.py "$NOTO_SERIF_SC_TTF"
 ```

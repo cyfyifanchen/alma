@@ -1,11 +1,11 @@
-[![Re:Alma · 你改了主意，她也记得。](integrations/everos/demo/check-ins/hero-zh.jpg)](https://cyfyifanchen.github.io/alma/zh/)
+[![Re:Alma · 我只说了声早。](integrations/everos/demo/check-ins/hero-zh.jpg)](https://cyfyifanchen.github.io/alma/zh/)
 
 <p align="center">
-  <a href="https://cyfyifanchen.github.io/alma/zh/#reel"><b>24 秒发布片</b></a> &nbsp; · &nbsp;
+  <a href="https://cyfyifanchen.github.io/alma/zh/#reel"><b>看 24 秒发布片</b></a> &nbsp; · &nbsp;
   <a href="https://cyfyifanchen.github.io/alma/zh/#try">亲手试一遍</a> &nbsp; · &nbsp;
   <a href="https://cyfyifanchen.github.io/alma/zh/#film">30 秒操作实录</a> &nbsp; · &nbsp;
   <a href="#本地运行">本地运行</a> &nbsp; · &nbsp;
-  <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep04">素材包</a> &nbsp; · &nbsp;
+  <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep05">素材包</a> &nbsp; · &nbsp;
   <a href="README.md">English</a>
 </p>
 
@@ -74,13 +74,13 @@
 - **[主动跟进](electron/personal/checkInMemory.ts)**　结合原始消息时间排列优先级，识别改期、完成、取消、拒绝提醒和上次未回复等情况。
 
 <details>
-<summary>发布片、操作实录与素材包</summary>
+<summary>海边的一天 · 发布片、操作实录与素材包</summary>
 
 [![切换三个时刻的无声录屏节选](integrations/everos/demo/check-ins/demo-zh.gif)](https://cyfyifanchen.github.io/alma/zh/#film)
 
-[竖版发布片](integrations/everos/demo/check-ins/ReAlma-Film-zh-9x16.mp4) · [横版发布片](integrations/everos/demo/check-ins/ReAlma-Film-zh-16x9.mp4) · [三格对比](integrations/everos/demo/check-ins/compare-zh.jpg) · [竖版实录](integrations/everos/demo/check-ins/ReAlma-Demo-zh-4x5.mp4) · [横版实录](integrations/everos/demo/check-ins/ReAlma-Demo-zh-16x9.mp4) · [离线示例和素材包](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep04)
+[竖版发布片](integrations/everos/demo/check-ins/ReAlma-Film-zh-9x16.mp4) · [横版发布片](integrations/everos/demo/check-ins/ReAlma-Film-zh-16x9.mp4) · [15 秒竖版故事](integrations/everos/demo/check-ins/ReAlma-Story-zh-9x16.mp4) · [三格对比](integrations/everos/demo/check-ins/compare-zh.jpg) · [竖版实录](integrations/everos/demo/check-ins/ReAlma-Demo-zh-4x5.mp4) · [横版实录](integrations/everos/demo/check-ins/ReAlma-Demo-zh-16x9.mp4) · [离线示例和素材包](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep05)
 
-24 秒发布片用原创配乐和玻璃动画讲述改期与取消。30 秒无声实录展示网页里的 Go 组件、模型原文和生成请求数。[制作与复现](integrations/everos/showcase/)
+24 秒的《海边的一天》沿用海岸插画，配上原创钢琴与弦乐。列车过桥，天色渐暗，已经取消的复盘没有再出现。30 秒无声实录展示运行中的 Go 组件、模型原文和生成请求数。[制作与复现](integrations/everos/showcase/)
 
 </details>
 

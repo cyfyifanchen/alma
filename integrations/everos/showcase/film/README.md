@@ -1,36 +1,35 @@
-# Re:Alma · Film
+# A day by the sea
 
-[Watch in English](https://cyfyifanchen.github.io/alma/#reel) · [中文版](https://cyfyifanchen.github.io/alma/zh/#reel) · [Screen recording](https://cyfyifanchen.github.io/alma/#film) · [Test records](../../demo/check-ins/README.md#two-measurements)
+[English film](https://cyfyifanchen.github.io/alma/#reel) · [中文发布片](https://cyfyifanchen.github.io/alma/zh/#reel) · [Silent recording](https://cyfyifanchen.github.io/alma/#film) · [Files and transcripts](../../demo/check-ins/)
 
-The 24-second release film follows a fictional growth review. It uses a separate composition for each language and aspect ratio. [compose.mjs](compose.mjs) draws the vector letters, animated type and editorial cuts at 30 fps. [plates.metal](plates.metal) renders a red filter and ten glass plates with refraction and reflections. The portrait and evening scene remain still. The original instrumental score [Glass](Glass.flac) was made with OpenAI Sound for this film. The two strikes match the points in the wordmark. There is no narration.
+The 24-second film follows a fictional growth review across three chats. A red local train bridges the morning greeting and the cancellation. The [30-second screen recording](../capture.mjs) shows the actual Go sample, saved outputs and request counts.
 
-| Time | Picture |
+| Time | Scene |
 | --- | --- |
-| 0–2.4s | The portrait and the wordmark appear. |
-| 2.4–4.8s | The new chat contains one greeting. |
-| 4.8–11.4s | The review moves from Dec 24, 10 AM to Dec 25, 11 AM. The three report columns return with the handbook’s settled-payments rule. |
-| 11.4–14s | The user cancels the review at 10:05. |
-| 14–20.4s | The afternoon and evening checks skip generation. The scheduler comparison shows three requests for the original and one with Plans only enabled in this replay. |
-| 20.4–24s | Two points and the Re:Alma signature close the film. |
+| 0–4.37 s | A new chat begins with “Morning.” |
+| 4.37–10.10 s | The train crosses the bay. Alma recalls the revised time and the report layout. |
+| 10.10–14.90 s | The review is cancelled at 10:05. The 13:30 check skips generation. |
+| 14.90–20.13 s | The cancellation holds across a new conversation at 17:30. |
+| 20.13–24 s | The flower opens over the bay. |
+
+The request counts come from a [separate local scheduler replay](../../demo/check-ins/README.md#two-measurements). Original Alma and standard EverOS each requested three generations. With the optional **Plans only** switch enabled, Alma requested one. The test delivered no messages.
+
+## Artwork and motion
+
+- The [three scenes and phone portrait](../art/) plus [the empty bay](bay.webp) are original illustrations made with OpenAI image generation. The character is fictional.
+- [rail.mjs](rail.mjs) draws two electric cars, rotating wheels, overhead wires and bridge geometry in perspective. The still bay, moving light on the water and foreground handrail are separate layers. The eight-second loop also appears in the [memory section](https://cyfyifanchen.github.io/alma/#memory).
+- [compose.mjs](compose.mjs) sets separate wide and vertical compositions, adds animated petals, gulls and stars, and exports the captions. [Tide](Tide.flac) is the original piano and strings score created with OpenAI Sound. The film contains no narration.
+- The [flower](../mark.svg), [display fonts and their licenses](../type/) are local. The offline sample and desktop application do not depend on this renderer.
 
 ## Rebuild
 
-Use the repository’s Node dependencies, Python 3 with `fonttools[woff]`, Bash and FFmpeg with libx264 and AAC. The Metal version also requires macOS, a Metal GPU and Apple’s command line developer tools. The script writes to a separate empty directory. Run from the repository root.
+Use Node.js with `@napi-rs/canvas` (tested with 0.1.88), FFmpeg with H.264 and AAC, and Python 3 with `fonttools[woff]`. From the repository root, choose a fresh directory for each run.
 
 ```bash
-# Fast contact sheets from the lower-resolution optical study bundled with the site.
-bash integrations/everos/showcase/film/build.sh "$(mktemp -d)" portable --proof
-
-# Full 1620 × 1620 ray trace, 1080-square loop and four 1080p films.
 export FILM_OUT="$(mktemp -d)"
-bash integrations/everos/showcase/film/build.sh "$FILM_OUT" metal
+bash integrations/everos/showcase/film/build.sh "$FILM_OUT"
 ```
 
-Use `portable` without `--proof` for finished cuts on systems without Metal. That path decodes the 848-square study. To change only the type and cuts, keep the existing frames and static faces and run one composition again.
+Add `--proof` after the output path to inspect contact sheets and selected frames before encoding the film. The build is local and writes only under that directory. It also exports the 1080p loop, `rail.mp4` at 720p and `rail.jpg` at 1600 × 900. Copy the latter two to `showcase/art/` to update the website.
 
-```bash
-node integrations/everos/showcase/film/compose.mjs zh 9x16 \
-    "$FILM_OUT/plates" "$FILM_OUT/faces" "$FILM_OUT"
-```
-
-This build is separate from the [interactive view and its recordings](../README.md). Building the site or desktop app never invokes the film renderer.
+A full build exports English and Chinese MP4s at 1920 × 1080 and 1080 × 1920, with 720 frames per film at 30 fps. `wall-*.jpg` are portrait posters. The SRT files transcribe on-screen text for both shapes. When changing Chinese copy, refresh the [font subset](../README.md#artwork-and-fonts) before rendering.

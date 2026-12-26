@@ -102,9 +102,9 @@ func ExamplePreview() checkin.Preview {
 
 func Accent(p *theme.Palette) ui.Color {
 	if p.Dark {
-		return ui.Hex("#FF9784")
+		return ui.Hex("#99C9FF")
 	}
-	return ui.Hex("#A42914")
+	return ui.Hex("#134F9C")
 }
 
 func checkInTimeline(c *ui.Context, p *theme.Palette, moment *int) {
@@ -114,14 +114,14 @@ func checkInTimeline(c *ui.Context, p *theme.Palette, moment *int) {
 			stamp := checkInTime(day[i].At, true, "15:04")
 			label := Text(key)
 			active := *moment == i
-			button := ui.ButtonBase(c.Key(key)).Label(stamp+" "+label).Selected(active).Grow(1).Basis(0).MinWidth(0).Radius(7).Padding(10, 10)
+			button := ui.ButtonBase(c.Key(key)).Label(stamp+" "+label).Selected(active).Grow(1).Basis(0).MinWidth(0).Radius(11).Padding(10, 12)
 			ink, sub := p.Foreground, p.MutedForeground
 			border := p.Border.Alpha(.65)
 			if active {
 				ink = Accent(p)
 				sub = ink
 				border = ink
-				button.Background(ink.Alpha(.065))
+				button.Background(ink.Alpha(.07))
 			} else if button.Hovered() {
 				button.Background(p.Muted)
 			}
@@ -131,7 +131,7 @@ func checkInTimeline(c *ui.Context, p *theme.Palette, moment *int) {
 			button.Border(1, border)
 			button.Children(func() {
 				ui.Column(c).Gap(3).AlignItems(ui.Start).Children(func() {
-					ui.Text(c, stamp).FontSize(16).FontWeight(660).TextColor(ink)
+					ui.Text(c, stamp).FontSize(16).FontWeight(610).TextColor(ink)
 					ui.Text(c, label).FontSize(12).TextColor(sub)
 				})
 			})
@@ -169,7 +169,7 @@ func checkInSummary(c *ui.Context, p *theme.Palette, preview *checkin.Preview, m
 		title = []string{"sampleReady", "sampleCancel", "sampleLater"}[moment]
 		desc = []string{"sampleAsk", "sampleStop", "sampleBack"}[moment]
 	}
-	brand := "Re:Alma"
+	brand := "Alma × EverOS"
 	if !sample {
 		switch preview.Scope {
 		case "indexed":
@@ -194,7 +194,7 @@ func checkInSummary(c *ui.Context, p *theme.Palette, preview *checkin.Preview, m
 			}
 		})
 	} else if sample {
-		ui.Column(c.Key("stopped")).Gap(8).Padding(16, 18).Border(1, p.Border).Radius(8).Children(func() {
+		ui.Column(c.Key("stopped")).Gap(8).Padding(16, 18).Border(1, p.Border).Radius(12).Children(func() {
 			ui.Text(c, Text("guard")).FontSize(15).FontWeight(600).TextColor(Accent(p))
 			ui.Text(c, Text("noSources")).FontSize(13).LineHeight(1.4).TextColor(p.MutedForeground)
 		})

@@ -19,6 +19,11 @@ if (mode === 'short') {
     document.documentElement.classList.add('short');
     languageURL.searchParams.set('view', mode);
     language.href = languageURL.href;
+    for (const paragraph of document.querySelectorAll('.chapter p')) {
+        const end = paragraph.querySelector('span');
+        end.textContent = paragraph.dataset.end;
+        paragraph.replaceChildren(document.createTextNode(paragraph.dataset.line), end);
+    }
 }
 if (mode === 'focus') {
     document.documentElement.classList.add('focus');
@@ -56,13 +61,12 @@ function show(index) {
     }
     if (url.href !== location.href) history.replaceState(null, '', url);
     language.href = languageURL.href;
-    document.querySelector('meta[name="theme-color"]').content = index === 2 ? '#111110' : '#f6f2eb';
+    document.querySelector('meta[name="theme-color"]').content = ['#014b9e', '#00578c', '#162559'][index];
 }
 
 function select(n) {
     const index = (n + tabs.length) % tabs.length;
     if (index === current) return;
-    story.classList.add('moving');
     show(index);
     pending = index;
     if (started) frame.contentWindow.selectCheckIn(index);
@@ -191,8 +195,8 @@ function openMovie(gesture = false) {
         resetLink();
         dialog.dataset.shape = shape;
         dialog.dataset.movie = name;
-        player.poster = root + (launch ? name : (tall ? 'portrait' : 'poster')) + '-' + code + (launch ? '.jpg?e4' : '.png?e4');
-        player.src = root + name + '-' + code + '.mp4?e4';
+        player.poster = root + (launch ? name : (tall ? 'portrait' : 'poster')) + '-' + code + (launch ? '.jpg?ep05' : '.png?ep05');
+        player.src = root + name + '-' + code + '.mp4?ep05';
         download.href = player.src;
         download.download = 'ReAlma-' + (launch ? 'Film-' : 'Demo-') + code + '-' + shape + '.mp4';
         description.textContent = launch ? description.dataset.short : description.dataset.long;
@@ -249,50 +253,50 @@ if (mode === 'focus' || !('IntersectionObserver' in window)) {
     observer.observe(frame);
 }
 
-// The film and the glass study have independent playback. The latter
+// The film and the seaside train have independent playback. The latter
 // never downloads video for a static visit above the fold.
-const optic = document.querySelector('#optics');
+const train = document.querySelector('#rail');
 const motion = document.querySelector('#motion');
 const preference = matchMedia('(prefers-reduced-motion: reduce)');
 let inView = false;
 let wanted = !preference.matches && !navigator.connection?.saveData;
 function reflectPlayback() {
-    const playing = !optic.paused;
+    const playing = !train.paused;
     motion.setAttribute('aria-label', playing ? motion.dataset.off : motion.dataset.on);
     motion.classList.toggle('playing', playing);
 }
 function updateMotion() {
     if (!wanted || !inView || document.hidden || dialog.open) {
-        optic.pause();
+        train.pause();
         return;
     }
-    if (!optic.src) optic.src = optic.dataset.src;
-    optic.play().catch(reflectPlayback);
+    if (!train.src) train.src = train.dataset.src;
+    train.play().catch(reflectPlayback);
 }
 motion.addEventListener('click', () => {
-    wanted = optic.paused;
+    wanted = train.paused;
     inView = true;
     updateMotion();
 });
-optic.addEventListener('playing', () => {
-    optic.classList.add('ready');
+train.addEventListener('playing', () => {
+    train.classList.add('ready');
     reflectPlayback();
 });
-optic.addEventListener('pause', reflectPlayback);
-optic.addEventListener('error', () => {
-    optic.classList.remove('ready');
+train.addEventListener('pause', reflectPlayback);
+train.addEventListener('error', () => {
+    train.classList.remove('ready');
     motion.hidden = true;
 });
 preference.addEventListener('change', () => {
     wanted = !preference.matches && !navigator.connection?.saveData;
     updateMotion();
 });
-if ('IntersectionObserver' in window && optic.canPlayType('video/mp4')) {
+if ('IntersectionObserver' in window && train.canPlayType('video/mp4')) {
     motion.hidden = false;
     new IntersectionObserver(entries => {
         inView = entries[0].isIntersecting;
         updateMotion();
-    }, {threshold:0.1}).observe(optic);
+    }, {threshold:0.1}).observe(train);
     document.addEventListener('visibilitychange', updateMotion);
     new MutationObserver(updateMotion).observe(dialog, {attributes:true,attributeFilter:['open']});
 }
