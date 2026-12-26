@@ -4,128 +4,99 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#f6f2eb">
-<title>Re:Alma — 你改了主意，她也记得。</title>
-<meta name="description" content="给叶童的 Alma 接上 EverOS。换了对话，她还记得复盘改到了十一点。取消之后，她知道该停下。">
-<meta property="og:title" content="Re:Alma — 你改了主意，她也记得。">
-<meta property="og:description" content="给叶童的 Alma 接上 EverOS。换了对话，她还记得复盘改到了十一点。取消之后，她知道该停下。">
+<meta name="theme-color" content="#014b9e">
+<title>我只说了声早。｜Re:Alma · Alma × EverOS</title>
+<meta name="description" content="给叶童的 Alma 接上 EverOS。换个对话，她记得复盘改到了十一点。取消后，她没再提。">
+<meta property="og:title" content="我只说了声早。｜Re:Alma · Alma × EverOS">
+<meta property="og:description" content="给叶童的 Alma 接上 EverOS。换个对话，她记得复盘改到了十一点。取消后，她没再提。">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cyfyifanchen.github.io/alma/zh/">
-<meta property="og:image" content="https://cyfyifanchen.github.io/alma/media/rea-zh.jpg">
-<meta property="og:image:alt" content="Re:Alma 黑色字标，朱红圆盘前的黑白侧脸。你改了主意，她也记得。">
+<meta property="og:image" content="https://cyfyifanchen.github.io/alma/media/seaside-zh.jpg">
+<meta property="og:image:alt" content="海边，Alma 迎着晨风望向远处，蓝天上写着「我只说了声早。」">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://cyfyifanchen.github.io/alma/media/rea-zh.jpg">
+<meta name="twitter:image" content="https://cyfyifanchen.github.io/alma/media/seaside-zh.jpg">
 <link rel="canonical" href="https://cyfyifanchen.github.io/alma/zh/">
 <link rel="alternate" hreflang="en" href="https://cyfyifanchen.github.io/alma/">
 <link rel="alternate" hreflang="zh-CN" href="https://cyfyifanchen.github.io/alma/zh/">
-<link rel="icon" href="../mark.svg?e4" type="image/svg+xml">
-<link rel="preload" href="../type/noto-sc.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../style.css?e4">
-<script src="../story.js?e4" defer></script>
-<link rel="preload" href="../art/afterimage.webp" media="(min-width:761px)" as="image">
-<link rel="preload" href="../art/portrait.webp" media="(max-width:760px)" as="image">
-<noscript><style>.controls,.sound-switch,.editions,.paper,.watch{display:none}</style></noscript>
+<link rel="icon" href="../mark.svg?ep05" type="image/svg+xml">
+<link rel="preload" href="../type/noto-sc.woff2?ep05" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css?ep05">
+<script src="../story.js?ep05" defer></script>
+<noscript><style>.controls,.ask,.watch,#sample,#motion{display:none}.try figure{display:none}</style></noscript>
 </head>
 <body>
 <a class="skip" href="#compare">跳到文字对比</a>
-<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
- <defs>
-  <symbol id="arrow" viewBox="0 0 24 24"><path d="M2.5 12h18M12 3.5l8.5 8.5-8.5 8.5"/></symbol>
-  <symbol id="out" viewBox="0 0 24 24"><path d="M4 20 20 4M4 4h16v16"/></symbol>
-  <symbol id="play" viewBox="0 0 20 20"><path stroke="none" fill="currentColor" d="M4 2.4q0-1.1 1.2-.4l12.2 7.1q1.4.9 0 1.8L5.2 18q-1.2.7-1.2-.4Z"/></symbol>
- </defs>
-</svg>
 <main>
- <section id="story" data-moment="0" aria-label="Re:Alma。你改了主意，她也记得。">
+ <section class="story" id="story" data-moment="0" aria-label="Alma 的一天">
+  <div class="scenery" aria-hidden="true">
+   <picture class="still current">
+    <source media="(max-aspect-ratio: 6/5)" srcset="../art/portrait.webp?ep05">
+    <img fetchpriority="high" src="../art/morning.webp" alt="">
+   </picture>
+   <picture class="still"><img loading="lazy" src="../art/noon.webp" alt=""></picture>
+   <picture class="still"><img loading="lazy" src="../art/dusk.webp" alt=""></picture>
+  </div>
   <header class="bar">
-   <a class="identity" href="./"><img src="../mark.svg?e4" width="32" height="32" alt="">Alma <span>×</span> EverOS</a>
+   <a class="identity" href="./"><img src="../mark.svg?ep05" width="32" height="32" alt="">Alma <span>×</span> EverOS</a>
    <nav aria-label="导航">
-    <a class="desktop" href="#try">体验回放</a>
-    <a class="desktop" href="#compare">原版对比</a>
+    <a class="desktop" href="#try">体验示例</a>
+    <a class="desktop" href="#compare">前后对比</a>
     <a class="desktop" href="#memory">记忆原理</a>
     <a class="language" aria-label="English" lang="en" hreflang="en" href="../">EN</a>
-    <a class="repo" href="https://github.com/cyfyifanchen/alma">GitHub<svg><use href="#out"/></svg></a>
+    <a class="repo" href="https://github.com/cyfyifanchen/alma">GitHub <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 13 10-10m-9 0h9v9"/></svg></a>
    </nav>
   </header>
-  <div class="billboard">
-   <div class="scenery" aria-hidden="true">
-    <picture class="still current">
-     <source media="(max-width:760px)" srcset="../art/portrait.webp">
-     <img fetchpriority="high" src="../art/afterimage.webp" alt="">
-    </picture>
-    <picture class="still"><img src="../art/revision.webp" alt=""></picture>
-    <picture class="still"><img src="../art/silence.webp" alt=""></picture>
-   </div>
-   <div class="opening">
-    <h1><span class="sr">Re:Alma</span><svg aria-hidden="true" class="wordmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 765 154" fill="currentColor" fill-rule="evenodd">
-  <title>Re:Alma</title>
-  <path d="M0 2H68C103 2 122 20 122 50C122 72 111 87 92 94L128 152H88L57 100H35V152H0ZM35 31V72H65C80 72 87 63 87 51C87 38 79 31 64 31Z"/>
-  <path d="M181 38C218 38 236 64 236 99V105H158C160 121 169 130 184 130C195 130 202 125 205 117H235C230 141 210 154 183 154C146 154 125 131 125 96C125 62 147 38 181 38ZM158 84H204C202 69 194 62 181 62C169 62 161 69 158 84Z"/>
-  <g fill="#ed2b13">
-    <circle cx="263" cy="58" r="18"/>
-    <circle cx="263" cy="135" r="18"/>
-  </g>
-  <path d="M286 152L341 2H383L438 152H401L391 123H332L322 152ZM342 94H381L362 36H361Z"/>
-  <path d="M443 2H476V152H443Z"/>
-  <path d="M488 40H520V56C527 45 538 38 553 38C570 38 580 46 585 58C593 45 605 38 621 38C645 38 658 54 658 79V152H625V86C625 73 619 66 608 66C596 66 589 75 589 89V152H556V86C556 73 550 66 540 66C528 66 521 75 521 89V152H488Z"/>
-  <path transform="translate(5)" d="M664 75C666 51 685 38 713 38C744 38 760 51 760 78V152H729V139C722 149 710 154 696 154C674 154 661 142 661 122C661 102 675 92 698 88L716 85C724 84 728 81 728 75C728 66 722 62 712 62C702 62 695 67 694 75ZM728 102C725 104 721 105 715 106L704 108C696 110 692 114 692 120C692 127 698 131 706 131C719 131 728 122 728 110Z"/>
-</svg>
-</h1>
-    <div id="chapters" aria-live="polite" aria-atomic="true"><div class="chapter"><p class="headline">你改了主意，她也记得。</p><p class="dek">换个对话，她记得改期。取消后，她知道该停下。</p></div>
-<div class="chapter" hidden><p class="headline">后来，我取消了复盘。</p><p class="dek">10:05，我说今天不开了。下午这次检查，Alma 没有请求模型。</p></div>
-<div class="chapter" hidden><p class="headline">又换了对话，她没再提。</p><p class="dek">傍晚我说「我回来了」。这句话没有让旧计划重新生效。</p></div></div>
-    <div class="actions">
-     <a href="#reel" class="watch primary" aria-haspopup="dialog">
-      <svg><use href="#play"/></svg><b>看发布短片</b><time datetime="PT24S">00:24</time>
-     </a>
-     <a class="ask" href="#try">体验回放<svg><use href="#arrow"/></svg></a>
-    </div>
+  <div class="opening">
+   <div id="chapters" aria-live="polite" aria-atomic="true"><div class="chapter"><h1>我只说了声早。</h1><p data-line="原版只读到新对话。接上 EverOS，" data-end="她记得复盘改到了十一点。">换了个对话，Alma 还记得上周改过的时间。<span>今天的增长复盘，上午十一点。</span></p></div>
+<div class="chapter" hidden><h2>复盘取消了。</h2><p data-line="我打开了「只跟进待办」。" data-end="下午这次检查，跳过了模型调用。">十点零五分，我说今天不开了。<span>下午第一次检查，Alma 跳过了模型调用。</span></p></div>
+<div class="chapter" hidden><h2>她没再提。</h2><p data-line="又换了个对话，取消依然有效。" data-end="三次检查，模型请求从 3 次减到 1 次。">傍晚，我在另一个对话里说「我回来了」。<span>Alma 记得那场复盘已经取消。</span></p></div></div>
+   <a href="#compare" class="short-note">模拟对话回放 <span>·</span> cyfyifanchen.github.io/alma/zh/</a>
+   <div class="actions">
+    <a href="#reel" class="watch" aria-haspopup="dialog">
+     <span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M8 4.8q0-1.2 1.2-.5l11.1 7q1.1.7 0 1.4l-11.1 7q-1.2.7-1.2-.6Z"/></svg></span>
+     <b>看短片</b> <time datetime="PT24S">00:24</time>
+    </a>
+    <a class="ask" href="#try">查看依据 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14m-6-6 6 6 6-6"/></svg></a>
    </div>
   </div>
   <div class="controls">
-   <div class="timeline" role="group" aria-label="切换时间，查看不同的主动问候"><button type="button" aria-pressed="true" data-time="0930" aria-label="09:30 · 新对话"><img src="../art/afterimage.webp" alt=""><span><time datetime="09:30">09:30</time><b>新对话</b></span></button>
-<button type="button" aria-pressed="false" data-time="1330" aria-label="13:30 · 取消后"><img src="../art/revision.webp" alt=""><span><time datetime="13:30">13:30</time><b>取消后</b></span></button>
-<button type="button" aria-pressed="false" data-time="1730" aria-label="17:30 · 再换对话"><img src="../art/silence.webp" alt=""><span><time datetime="17:30">17:30</time><b>再换对话</b></span></button></div>
+   <div class="timeline" role="group" aria-label="切换时间，查看不同的主动问候"><button type="button" data-time="0930" aria-pressed="true" aria-label="09:30 · 新对话"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 17h22m-17 4h12m-12-4a6 6 0 0 1 12 0M12 2v5M4 8l2 2m14-2-2 2M1 13h2m18 0h2"/></svg>09:30</button>
+<button type="button" data-time="1330" aria-pressed="false" aria-label="13:30 · 取消后"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.3 2.3m11.4 11.4L20 20M4 20l2.3-2.3M17.7 6.3 20 4"/></svg>13:30</button>
+<button type="button" data-time="1730" aria-pressed="false" aria-label="17:30 · 再换对话"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14a9.4 9.4 0 0 1-12-12 9.7 9.7 0 1 0 12 12Z"/></svg>17:30</button></div>
    <div class="arrows">
-    <button type="button" id="previous" aria-label="上一幕"><svg><use href="#arrow"/></svg></button>
-    <button type="button" id="next" aria-label="下一幕" data-next="下一幕" data-restart="从早晨重看"><svg><use href="#arrow"/></svg></button>
+    <button type="button" id="previous" aria-label="上一幕"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+    <button type="button" id="next" aria-label="下一幕" data-next="下一幕" data-restart="从早晨重看"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
    </div>
   </div>
  </section>
-
- <section class="page try" id="try" aria-label="一天，三次检查">
+ <section id="try" class="page try">
   <div class="prose">
-   <h2 class="flag">一天，三次检查</h2>
-   <div class="notes" aria-live="polite"><div class="moment"><time datetime="09:30">09:30</time><h2>复盘改到了十一点。</h2><p>换个对话，我只说了声「早」。Alma 找回了上周改过的时间、我喜欢的报表格式，还有《指标手册》里的一条规则。</p></div>
-<div class="moment" hidden><time datetime="13:30">13:30</time><h2>这次，她停下了。</h2><p>我在 10:05 取消了复盘。「只跟进待办」在调用模型之前就识别出这件事已经取消，没再拿着旧计划来问我。</p></div>
-<div class="moment" hidden><time datetime="17:30">17:30</time><h2>换个对话，取消依然有效。</h2><p>傍晚我在另一个对话里说「我回来了」。这句话没有让复盘重新生效，Alma 再次跳过了模型调用。</p></div></div>
-   <p class="small">示例已开启「只跟进待办」。这个选项默认关闭。</p>
-   <a class="line watch" href="#film" aria-haspopup="dialog"><svg><use href="#play"/></svg>操作实录 <time datetime="PT30S">00:30</time></a>
+   <div class="notes" aria-live="polite"><div class="moment"><h2>复盘改到了十一点。</h2><p>换个对话，我只说了声「早」。Alma 找回了上周改过的时间、我喜欢的报表格式，还有《指标手册》里的一条规则。</p></div>
+<div class="moment" hidden><h2>这次，她停下了。</h2><p>我在 10:05 取消了复盘。「只跟进待办」在调用模型之前就识别出这件事已经取消，没再拿着旧计划来问我。</p></div>
+<div class="moment" hidden><h2>换个对话，取消依然有效。</h2><p>傍晚我在另一个对话里说「我回来了」。这句话没有让复盘重新生效，Alma 再次跳过了模型调用。</p></div></div>
+   <a class="line watch" aria-haspopup="dialog" href="#film">操作实录　00:30 <span>▷</span></a><br>
+   <a class="line expand" href="../try/?lang=zh&amp;ep=05" target="_blank" rel="noopener">单独打开示例 <span>↗</span></a>
+   <p class="small">示例开启了「只跟进待办」。在你自己的 Alma 里，这个开关默认关闭。</p>
   </div>
-  <figure class="frame">
-   <figcaption><span>点击示例里的时间，查看当时的依据。</span><a class="expand" href="../try/?lang=zh&amp;ep=04" target="_blank" rel="noopener">全屏体验 <svg><use href="#out"/></svg></a></figcaption>
-   <div class="paper">
-    <iframe id="sample" data-src="../try/?lang=zh&amp;ep=04" title="与 Alma 桌面端共用的主动问候示例，选择三个时间点查看依据" referrerpolicy="no-referrer"></iframe>
-   </div>
-   <p class="small">模拟对话 · 上海时间 · 未发送真实消息</p>
+  <figure>
+   <iframe id="sample" data-src="../try/?lang=zh&amp;ep=05" title="与 Alma 桌面端共用的主动问候示例，选择三个时间点查看依据" referrerpolicy="no-referrer"></iframe>
+   <figcaption>模拟对话 · 上海时间 · 未发送真实消息</figcaption>
   </figure>
  </section>
-
  <section class="comparison" id="compare">
   <div class="page">
-   <h2>同一句「早」，两种回答。</h2>
-   <p class="summary">给同一个本地模型 Qwen3-4B 看十天模拟对话产生的两份上下文。下面是上午九点半的原始回复。</p>
+   <h2>同一句「早」，两份回答。</h2>
+   <p class="summary">同样的十天模拟对话，同一个本地模型 Qwen3-4B。以下是上午九点半的原始输出。</p>
    <div class="quotes">
-    <article><h3>原版 Alma</h3><p>这次问候只收到了新对话里的「早。」</p><blockquote>早！今天有件事要确认一下——你之前说想和我同步下项目进度，我看到你昨天发了“需要整理一下需求文档”，还没来得及跟进。要不要现在开个短会，咱们把重点列出来？</blockquote></article>
-    <article><h3><img src="../mark.svg?e4" alt="">Re:Alma</h3><p>还收到了改期、报表偏好和手册里的付费规则。</p><blockquote>增长复盘今天上午11点，记得把“付费”列只包含已结算订单，按你之前说的三列结构来。要我先搭个草稿吗？</blockquote></article>
+    <article><h3>原版 Alma · 395ab87</h3><p>这次只读到了新对话中的「早。」</p><blockquote>早！今天有件事要确认一下——你之前说想和我同步下项目进度，我看到你昨天发了“需要整理一下需求文档”，还没来得及跟进。要不要现在开个短会，咱们把重点列出来？</blockquote></article>
+    <article><h3><img src="../mark.svg?ep05" width="20" height="20" alt="">Alma × EverOS</h3><p>还读到了改期消息、三列偏好和手册里的付费规则。</p><blockquote>增长复盘今天上午11点，记得把“付费”列只包含已结算订单，按你之前说的三列结构来。要我先搭个草稿吗？</blockquote></article>
    </div>
-   <p class="small fine">中文模拟对话里没有提过「需求文档」。独立的英文回放中，原版返回了静默标记。测试没有接入工具、日历或额外搜索。 <a href="https://github.com/cyfyifanchen/alma/blob/main/integrations/everos/demo/check-ins/readout-zh.json">查看完整输入和输出 <svg><use href="#out"/></svg></a></p>
    <details id="method">
-    <summary><span class="count">3 <svg><use href="#arrow"/></svg> 1</span><b>生成请求为什么从三次变成一次</b></summary>
+    <summary><span>3 → 1</span> 生成请求为什么从三次变成一次</summary>
     <div class="data">
-     <p>原版和 EverOS 常规模式各请求生成三次。开启「只跟进待办」后，取消以后的两次检查都没有调用模型。</p>
+     <p>原版和 EverOS 常规模式都请求了三次生成。打开「只跟进待办」，Alma 先确认是否还有待办，取消后的两次检查都没有发出生成请求。</p>
      <table>
       <caption>每次定时检查发出的生成请求数，按上海时间记录</caption>
       <thead><tr><th scope="col">模式</th><th scope="col">09:30</th><th scope="col">13:30</th><th scope="col">17:30</th><th scope="col">合计</th></tr></thead>
@@ -133,82 +104,56 @@
 <tr><th scope="row">EverOS · 常规</th><td>1</td><td>1</td><td>1</td><td>3</td></tr>
 <tr><th scope="row">EverOS · 只跟进待办</th><td>1</td><td>0</td><td>0</td><td>1</td></tr></tbody>
      </table>
-     <p class="small">这些数据由本地测试连接记录，只说明本次模拟回放里的生成请求数，不能直接推算成本或通知量。 <a href="https://github.com/cyfyifanchen/alma/tree/main/desktop-native/internal/checkins/samples">查看调度记录 ↗</a></p>
+     <p class="small">单独回放 Alma 调度器，在本地测试连接上统计 generate_response 事件。没有调用付费模型。这里不推算日常费用或通知量。 <a href="https://github.com/cyfyifanchen/alma/tree/main/desktop-native/internal/checkins/samples">查看调度记录 ↗</a></p>
     </div>
    </details>
+   <p class="small">中文回放的输入中没有「需求文档」。英文回放里，原版返回了静默标记。两次都未提供工具、日历或额外搜索。 <a href="https://github.com/cyfyifanchen/alma/blob/main/integrations/everos/demo/check-ins/readout-zh.json">查看四组输入和输出 ↗</a></p>
   </div>
  </section>
-
- <section class="page memory" id="memory">
+ <section class="page memory" id="memory" aria-label="记忆原理">
   <div class="features">
-   <h2>给 Alma 接上 EverOS 之后</h2>
-   <details name="memory" open><summary><b>可以亲手修改的记忆</b></summary><p>记忆可以添加、查找、更正和删除，也能直接编辑 Markdown 正文。原始对话仍然保留。</p></details>
-<details name="memory"><summary><b>三种本地存储</b></summary><p>Markdown 保存正文，SQLite 记录来源、版本和删除状态，LanceDB 参与检索相关片段。</p></details>
-<details name="memory"><summary><b>Reflection 记忆整理</b></summary><p>把同一场复盘的几次改期选出来，保留最新说法，归档旧版本。上次约的十点就不会混进这次的问候。</p></details>
-<details name="memory"><summary><b>工作区知识库</b></summary><p>导入 Markdown 手册，Alma 就能引用「只算已结算订单」这类规则。手册本身不会触发问候。</p></details>
-<details name="memory"><summary><b>开口之前，先做判断</b></summary><p>开启「只跟进待办」，已取消或完成的计划，以及明确的「别提醒我」，都可能让检查在请求模型之前停下。</p></details>
-   <a class="line" href="https://github.com/cyfyifanchen/alma/tree/main/integrations/everos">在本地运行 <svg><use href="#out"/></svg></a>
+   <h2>她记住了什么？</h2>
+   <details name="memory" open><summary>可以亲手修改的记忆</summary><p>记忆可以添加、查找、更正和删除，也能直接编辑 Markdown 正文。原始对话仍然保留。</p></details>
+<details name="memory"><summary>三种本地存储</summary><p>Markdown 保存正文，SQLite 记录来源、版本和删除状态，LanceDB 参与检索相关片段。</p></details>
+<details name="memory"><summary>Reflection 记忆整理</summary><p>把同一场复盘的几次改期选出来，保留最新说法，归档旧版本。上次约的十点就不会混进这次的问候。</p></details>
+<details name="memory"><summary>工作区知识库</summary><p>导入 Markdown 手册，Alma 就能引用「只算已结算订单」这类规则。手册本身不会触发问候。</p></details>
+<details name="memory"><summary>开口之前，先做判断</summary><p>开启「只跟进待办」，已取消或完成的计划，以及明确的「别提醒我」，都可能让检查在请求模型之前停下。</p></details>
   </div>
-  <figure class="plates">
-   <div class="glass">
-    <img src="../art/optics.jpg" width="1080" height="1080" loading="lazy" alt="">
-    <video id="optics" data-src="../art/optics.mp4" muted playsinline loop aria-hidden="true" preload="none"></video>
-    <button id="motion" type="button" hidden aria-controls="optics" aria-label="播放玻璃动画" data-on="播放玻璃动画" data-off="暂停玻璃动画">
-     <svg viewBox="0 0 20 20"><use href="#play"/></svg>
-     <svg viewBox="0 0 20 20"><path d="M6 3v14M14 3v14" stroke-width="3.5"/></svg>
-    </button>
-   </div>
-   <figcaption><span>在「设置 → 主动问候 → 我的对话」中点「立即预览」，可以看到下一次问候可能用到的依据。预览会同步已启用的本地记忆，不请求模型，也不发送消息。</span><a class="line" href="../media/desktop-zh.png?e4">看桌面端截图 <svg><use href="#out"/></svg></a></figcaption>
-  </figure>
+  <div class="coast">
+   <img src="../art/rail.jpg" width="1600" height="900" alt="" loading="lazy">
+   <video id="rail" data-src="../art/rail.mp4" muted playsinline loop aria-hidden="true" preload="none"></video>
+   <button type="button" id="motion" hidden aria-controls="rail" aria-label="播放海边列车动画" data-on="播放海边列车动画" data-off="暂停海边列车动画">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path stroke="none" fill="currentColor" d="M4 2L17 10L4 18Z"/></svg>
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3v14M14 3v14" stroke-width="3.5"/></svg>
+   </button>
+  </div>
  </section>
-
- <section class="build" id="build">
-  <img src="../art/silence.webp" alt="" loading="lazy">
-  <div class="page">
-   <h2>计划变了，问候也该跟着变。</h2>
-   <p>独立源码预览版。要试自己的对话，需在本地配置 EverOS。</p>
-   <div class="actions">
-    <a class="primary" href="https://github.com/cyfyifanchen/alma/blob/main/README.zh-CN.md#本地运行">在本地运行 <svg><use href="#out"/></svg></a>
-    <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep04" class="line">发布素材 <svg><use href="#out"/></svg></a>
-   </div>
+ <section class="page build" id="build">
+  <a class="preview" href="../media/desktop-zh.png?ep05"><img alt="Alma 桌面设置里的主动问候预览，展示待办、偏好和知识库三条来源" src="../media/desktop-zh.png?ep05" loading="lazy" width="2000" height="1500"></a>
+  <div class="prose">
+   <h2>轮到你的对话了。</h2>
+   <p>打开「设置 → 主动问候 → 我的对话」，点「立即预览」。Alma 会列出下次默认问候可能用到的计划、偏好和手册片段。预览会同步已启用的本地记忆，不请求模型，也不发送消息。</p>
+   <a class="line" href="https://github.com/cyfyifanchen/alma/blob/main/README.zh-CN.md#本地运行">查看中文上手说明 <span>↗</span></a>
+   <p class="small">独立源码预览版，跨对话记忆需配置 EverOS。截图使用模拟数据。</p>
   </div>
  </section>
 </main>
 <footer>
+ <img src="../art/dusk.webp" loading="lazy" alt="">
  <div class="page end">
   <div>
-   <a class="lock" href="#story" aria-label="Re:Alma"><svg aria-hidden="true" class="wordmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 765 154" fill="currentColor" fill-rule="evenodd">
-  <title>Re:Alma</title>
-  <path d="M0 2H68C103 2 122 20 122 50C122 72 111 87 92 94L128 152H88L57 100H35V152H0ZM35 31V72H65C80 72 87 63 87 51C87 38 79 31 64 31Z"/>
-  <path d="M181 38C218 38 236 64 236 99V105H158C160 121 169 130 184 130C195 130 202 125 205 117H235C230 141 210 154 183 154C146 154 125 131 125 96C125 62 147 38 181 38ZM158 84H204C202 69 194 62 181 62C169 62 161 69 158 84Z"/>
-  <g fill="#ed2b13">
-    <circle cx="263" cy="58" r="18"/>
-    <circle cx="263" cy="135" r="18"/>
-  </g>
-  <path d="M286 152L341 2H383L438 152H401L391 123H332L322 152ZM342 94H381L362 36H361Z"/>
-  <path d="M443 2H476V152H443Z"/>
-  <path d="M488 40H520V56C527 45 538 38 553 38C570 38 580 46 585 58C593 45 605 38 621 38C645 38 658 54 658 79V152H625V86C625 73 619 66 608 66C596 66 589 75 589 89V152H556V86C556 73 550 66 540 66C528 66 521 75 521 89V152H488Z"/>
-  <path transform="translate(5)" d="M664 75C666 51 685 38 713 38C744 38 760 51 760 78V152H729V139C722 149 710 154 696 154C674 154 661 142 661 122C661 102 675 92 698 88L716 85C724 84 728 81 728 75C728 66 722 62 712 62C702 62 695 67 694 75ZM728 102C725 104 721 105 715 106L704 108C696 110 692 114 692 120C692 127 698 131 706 131C719 131 728 122 728 110Z"/>
-</svg>
-</a>
-   <p>Elliot Chen 基于叶童的 Alma 与 EverOS 制作的独立版本。</p>
+   <p class="identity">Alma <span>×</span> EverOS</p>
+   <p>Re:Alma 是 Elliot Chen 基于叶童的 Alma 与 EverOS 制作的独立版本。</p>
    <a href="https://github.com/yetone/alma">yetone / Alma ↗</a>
    <a href="https://github.com/EverMind-AI/EverOS">EverOS ↗</a>
   </div>
-  <nav>
-   <a href="#reel" class="watch" aria-haspopup="dialog">发布短片 00:24</a>
-   <a href="#film" class="watch" aria-haspopup="dialog">操作实录 00:30</a>
-   <a class="focus-link" href="?view=focus" data-normal="完整页面">演示模式</a>
-   <a href="https://github.com/cyfyifanchen/alma/tree/main/integrations/everos/showcase">页面源码 ↗</a>
-   <a href="../licenses.txt">开源协议</a>
-   <a href="#story">回到开头 ↑</a>
-  </nav>
+  <nav><a href="#reel" class="watch" aria-haspopup="dialog">发布短片 00:24</a><a href="#film" class="watch" aria-haspopup="dialog">操作实录 00:30</a><a class="focus-link" href="?view=focus" data-normal="完整页面">演示模式</a><a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep05">下载素材包 ↗</a><a href="../media/short-zh.mp4?ep05" aria-label="下载 15 秒竖版故事" download="ReAlma-Story-zh-9x16.mp4">15 秒竖版故事 ↓</a><a href="https://github.com/cyfyifanchen/alma/tree/main/integrations/everos/showcase">页面源码 ↗</a><a href="../licenses.txt">开源协议</a><a href="#story">回到早晨 ↑</a></nav>
  </div>
 </footer>
 <dialog id="film" aria-labelledby="film-title">
  <div class="movie" tabindex="-1" autofocus>
-  <header><h2 id="film-title">Re:Alma</h2>
-   <div class="editions" role="group" aria-label="Re:Alma">
+  <header><h2 id="film-title">海边的一天</h2>
+   <div class="editions" role="group" aria-label="海边的一天">
     <button type="button" data-film="reel" aria-pressed="false">发布短片 <time datetime="PT24S">00:24</time></button>
     <button type="button" data-film="film" aria-pressed="false">操作实录 <time datetime="PT30S">00:30</time></button>
    </div>
@@ -216,14 +161,14 @@
   </header>
   <video controls muted playsinline preload="metadata" data-root="../media/" data-code="zh" aria-describedby="movie-description" aria-labelledby="film-title"></video>
   <div class="downloads">
-   <p id="movie-description" data-long="30 秒无声实录，演示原生组件和原版对照。使用模拟对话。" data-short="24 秒发布短片，含原创配乐。故事取自模拟对话。">30 秒无声实录，演示原生组件和原版对照。使用模拟对话。</p>
+   <p id="movie-description" data-long="30 秒操作实录。展示模拟对话、模型原文和调度记录。全片静音。" data-short="24 秒海岸发布片。故事取自模拟对话，含原创配乐。">30 秒操作实录。展示模拟对话、模型原文和调度记录。全片静音。</p>
    <button class="sound-switch" data-on="打开声音" data-off="静音" type="button" hidden>打开声音</button>
    <button id="copy-link" data-label="复制链接" data-done="已复制" aria-live="polite" type="button">复制链接</button>
-   <a id="download" href="../media/replay-zh.mp4?e4" download>下载视频 ↓</a>
+   <a id="download" href="../media/replay-zh.mp4?ep05" download>下载视频 ↓</a>
   </div>
   <input id="film-url" type="url" readonly hidden aria-label="复制链接">
  </div>
 </dialog>
-<noscript><p class="page"><a href="../media/film-wide-zh.mp4?e4">发布短片 00:24</a>　<a href="../media/replay-zh.mp4?e4">操作实录 00:30</a></p></noscript>
+<noscript><p class="page"><a href="../media/film-wide-zh.mp4?ep05">发布短片 00:24</a>　<a href="../media/replay-zh.mp4?ep05">操作实录 00:30</a></p></noscript>
 </body>
 </html>
