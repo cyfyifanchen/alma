@@ -11,19 +11,19 @@
 <meta property="og:description" content="I added EverOS to @yetone’s Alma. Would she remember a rescheduled review in a new chat?">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cyfyifanchen.github.io/alma/">
-<meta property="og:image" content="https://cyfyifanchen.github.io/alma/media/seaside-en.jpg">
-<meta property="og:image:alt" content="Alma looks out across a bright blue bay under the words “Morning.”">
+<meta property="og:image" content="https://cyfyifanchen.github.io/alma/media/seaside-en.jpg?station">
+<meta property="og:image:alt" content="Alma and a ginger cat look out at the bay from a coastal train.">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://cyfyifanchen.github.io/alma/media/seaside-en.jpg">
+<meta name="twitter:image" content="https://cyfyifanchen.github.io/alma/media/seaside-en.jpg?station">
 <link rel="canonical" href="https://cyfyifanchen.github.io/alma/">
 <link rel="alternate" hreflang="en" href="https://cyfyifanchen.github.io/alma/">
 <link rel="alternate" hreflang="zh-CN" href="https://cyfyifanchen.github.io/alma/zh/">
 <link rel="icon" href="./mark.svg?ep06" type="image/svg+xml">
 <link rel="preload" href="./type/eb-garamond.woff2?ep06" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./style.css?ep06">
-<script src="./story.js?ep06" defer></script>
+<link rel="stylesheet" href="./style.css?station">
+<script src="./story.js?station" defer></script>
 <noscript><style>.controls,.ask,.watch,#sample,#motion{display:none}.try figure{display:none}</style></noscript>
 </head>
 <body>
@@ -32,23 +32,24 @@
  <section class="story" id="story" data-moment="0" aria-label="A day with Alma">
   <div class="scenery" aria-hidden="true">
    <picture class="still current">
-    <source media="(max-aspect-ratio: 6/5)" srcset="./art/portrait.webp?ep06">
-    <img fetchpriority="high" src="./art/morning.webp" alt="">
+    <source media="(max-aspect-ratio: 9/10)" srcset="./art/train-tall.jpg">
+    <img fetchpriority="high" src="./art/train.jpg" alt="">
    </picture>
-   <picture class="still"><img loading="lazy" src="./art/noon.webp" alt=""></picture>
-   <picture class="still"><img loading="lazy" src="./art/dusk.webp" alt=""></picture>
+   <picture class="still"><img loading="lazy" src="./art/pool.jpg" alt=""></picture>
+   <picture class="still"><img loading="lazy" src="./art/evening.jpg" alt=""></picture>
   </div>
   <header class="bar">
-   <a class="identity" href="./"><img src="./mark.svg?ep06" width="32" height="32" alt="">Alma <span>×</span> EverOS</a>
+   <a class="identity" href="./"><img src="./mark.svg?ep06" width="32" height="32" alt="">Re:Alma</a>
    <nav aria-label="Main">
     <a class="desktop" href="#try">Try the sample</a>
-    <a class="desktop" href="./weekly/">Weekly report</a>
-    <a class="desktop" href="#memory">Inside EverOS</a>
+    <a class="desktop weekly-nav" href="./weekly/">Weekly report</a>
+    <a class="desktop memory-nav" href="#memory">Inside EverOS</a>
     <a class="language" aria-label="简体中文" lang="zh-CN" hreflang="zh-CN" href="zh/">中文</a>
     <a class="repo" href="https://github.com/cyfyifanchen/alma">GitHub <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 13 10-10m-9 0h9v9"/></svg></a>
    </nav>
   </header>
   <div class="opening">
+   <div class="episode"><span>A day by the sea</span><i></i><time id="local-clock">09:30</time></div>
    <div id="chapters" aria-live="polite" aria-atomic="true"><div class="chapter"><h1>“Morning.”</h1><p data-line="The original saw one word." data-end="EverOS brought back the 11 AM review.">One word in a new chat. Alma still knew <span>I’d moved the growth review to 11 AM.</span></p></div>
 <div class="chapter" hidden><h2>I cancelled.</h2><p data-line="I had Plans only on. Alma skipped" data-end="the afternoon model request.">I called off the review at 10:05. <span>Alma skipped the next model request.</span></p></div>
 <div class="chapter" hidden><h2>Still quiet.</h2><p data-line="New chat. The cancellation held." data-end="Three checks. Model requests fell from 3 to 1.">“Back at my desk.” Another chat, hours later. <span>Alma remembered the review was off.</span></p></div></div>
@@ -77,11 +78,11 @@
 <div class="moment" hidden><h2>A change of plans.</h2><p>With Plans only enabled, the first check after cancellation stopped before sending a request. My plans had changed, so her next action changed too.</p></div>
 <div class="moment" hidden><h2>The decision held.</h2><p>At 5:30 PM I opened another chat. Saying I was back at my desk didn’t bring the review back. Again, Alma skipped the generation request.</p></div></div>
    <a class="line watch" aria-haspopup="dialog" href="#film">Screen recording　00:30 <span>▷</span></a><br>
-   <a class="line expand" href="./try/?lang=en&amp;ep=05" target="_blank" rel="noopener">Open sample separately <span>↗</span></a>
+   <a class="line expand" href="./try/?lang=en&amp;scene=coast" target="_blank" rel="noopener">Open sample separately <span>↗</span></a>
    <p class="small">This example uses Plans only. The setting is off by default in your own profile.</p>
   </div>
   <figure>
-   <iframe id="sample" data-src="./try/?lang=en&amp;ep=05" title="The actual Alma Settings example. Select a time to see the evidence for each check-in." referrerpolicy="no-referrer"></iframe>
+   <iframe id="sample" data-src="./try/?lang=en&amp;scene=coast" title="The actual Alma Settings example. Select a time to see the evidence for each check-in." referrerpolicy="no-referrer"></iframe>
    <figcaption>Sample chats · Shanghai time · No messages sent</figcaption>
   </figure>
  </section>
@@ -129,7 +130,7 @@
   </div>
  </section>
  <section class="page build" id="build">
-  <a class="preview" href="./media/desktop-en.png?ep06"><img alt="The desktop check-in preview showing a plan, a preference and a cited handbook section" src="./media/desktop-en.png?ep06" loading="lazy" width="2000" height="1500"></a>
+  <a class="preview" href="./media/desktop-en.png?station"><img alt="The desktop check-in preview showing a plan, a preference and a cited handbook section" src="./media/desktop-en.png?station" loading="lazy" width="2000" height="1500"></a>
   <div class="prose">
    <h2>Try your own chat.</h2>
    <p>In Settings → Check-ins → My chat, choose Preview now to see the plan, preference and handbook passage Alma could use. A preview can sync enabled local memory without calling a model or sending a message.</p>
@@ -139,7 +140,7 @@
  </section>
 </main>
 <footer>
- <img src="./art/dusk.webp" loading="lazy" alt="">
+ <img src="./art/evening.jpg" loading="lazy" alt="">
  <div class="page end">
   <div>
    <p class="identity">Alma <span>×</span> EverOS</p>

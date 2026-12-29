@@ -11,19 +11,19 @@
 <meta property="og:description" content="基于 @yetone 的 Alma，我接入了 EverOS。换个对话，只说一声「早」，她还记得复盘改到了十一点吗？">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cyfyifanchen.github.io/alma/zh/">
-<meta property="og:image" content="https://cyfyifanchen.github.io/alma/media/seaside-zh.jpg">
-<meta property="og:image:alt" content="海边，Alma 迎着晨风望向远处，蓝天上写着「我只说了声早。」">
+<meta property="og:image" content="https://cyfyifanchen.github.io/alma/media/seaside-zh.jpg?station">
+<meta property="og:image:alt" content="海边列车驶过花丛，Alma 和橘猫从车窗看向海面。">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://cyfyifanchen.github.io/alma/media/seaside-zh.jpg">
+<meta name="twitter:image" content="https://cyfyifanchen.github.io/alma/media/seaside-zh.jpg?station">
 <link rel="canonical" href="https://cyfyifanchen.github.io/alma/zh/">
 <link rel="alternate" hreflang="en" href="https://cyfyifanchen.github.io/alma/">
 <link rel="alternate" hreflang="zh-CN" href="https://cyfyifanchen.github.io/alma/zh/">
 <link rel="icon" href="../mark.svg?ep06" type="image/svg+xml">
 <link rel="preload" href="../type/noto-sc.woff2?ep06" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../style.css?ep06">
-<script src="../story.js?ep06" defer></script>
+<link rel="stylesheet" href="../style.css?station">
+<script src="../story.js?station" defer></script>
 <noscript><style>.controls,.ask,.watch,#sample,#motion{display:none}.try figure{display:none}</style></noscript>
 </head>
 <body>
@@ -32,23 +32,24 @@
  <section class="story" id="story" data-moment="0" aria-label="Alma 的一天">
   <div class="scenery" aria-hidden="true">
    <picture class="still current">
-    <source media="(max-aspect-ratio: 6/5)" srcset="../art/portrait.webp?ep06">
-    <img fetchpriority="high" src="../art/morning.webp" alt="">
+    <source media="(max-aspect-ratio: 9/10)" srcset="../art/train-tall.jpg">
+    <img fetchpriority="high" src="../art/train.jpg" alt="">
    </picture>
-   <picture class="still"><img loading="lazy" src="../art/noon.webp" alt=""></picture>
-   <picture class="still"><img loading="lazy" src="../art/dusk.webp" alt=""></picture>
+   <picture class="still"><img loading="lazy" src="../art/pool.jpg" alt=""></picture>
+   <picture class="still"><img loading="lazy" src="../art/evening.jpg" alt=""></picture>
   </div>
   <header class="bar">
-   <a class="identity" href="./"><img src="../mark.svg?ep06" width="32" height="32" alt="">Alma <span>×</span> EverOS</a>
+   <a class="identity" href="./"><img src="../mark.svg?ep06" width="32" height="32" alt="">Re:Alma</a>
    <nav aria-label="导航">
     <a class="desktop" href="#try">体验示例</a>
-    <a class="desktop" href="../weekly/">周报篇</a>
-    <a class="desktop" href="#memory">记忆原理</a>
+    <a class="desktop weekly-nav" href="../weekly/">周报篇</a>
+    <a class="desktop memory-nav" href="#memory">记忆原理</a>
     <a class="language" aria-label="English" lang="en" hreflang="en" href="../">EN</a>
     <a class="repo" href="https://github.com/cyfyifanchen/alma">GitHub <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 13 10-10m-9 0h9v9"/></svg></a>
    </nav>
   </header>
   <div class="opening">
+   <div class="episode"><span>海边的一天</span><i></i><time id="local-clock">09:30</time></div>
    <div id="chapters" aria-live="polite" aria-atomic="true"><div class="chapter"><h1>我只说了声早。</h1><p data-line="原版只读到新对话。接上 EverOS，" data-end="她记得复盘改到了十一点。">换了个对话，Alma 还记得上周改过的时间。<span>今天的增长复盘，上午十一点。</span></p></div>
 <div class="chapter" hidden><h2>复盘取消了。</h2><p data-line="我打开了「只跟进待办」。" data-end="下午这次检查，跳过了模型调用。">十点零五分，我说今天不开了。<span>下午第一次检查，Alma 跳过了模型调用。</span></p></div>
 <div class="chapter" hidden><h2>她没再提。</h2><p data-line="又换了个对话，取消依然有效。" data-end="三次检查，模型请求从 3 次减到 1 次。">傍晚，我在另一个对话里说「我回来了」。<span>Alma 记得那场复盘已经取消。</span></p></div></div>
@@ -77,11 +78,11 @@
 <div class="moment" hidden><h2>这次，她停下了。</h2><p>我在 10:05 取消了复盘。「只跟进待办」在调用模型之前就识别出这件事已经取消，没再拿着旧计划来问我。</p></div>
 <div class="moment" hidden><h2>换个对话，取消依然有效。</h2><p>傍晚我在另一个对话里说「我回来了」。这句话没有让复盘重新生效，Alma 再次跳过了模型调用。</p></div></div>
    <a class="line watch" aria-haspopup="dialog" href="#film">操作实录　00:30 <span>▷</span></a><br>
-   <a class="line expand" href="../try/?lang=zh&amp;ep=05" target="_blank" rel="noopener">单独打开示例 <span>↗</span></a>
+   <a class="line expand" href="../try/?lang=zh&amp;scene=coast" target="_blank" rel="noopener">单独打开示例 <span>↗</span></a>
    <p class="small">示例开启了「只跟进待办」。在你自己的 Alma 里，这个开关默认关闭。</p>
   </div>
   <figure>
-   <iframe id="sample" data-src="../try/?lang=zh&amp;ep=05" title="与 Alma 桌面端共用的主动问候示例，选择三个时间点查看依据" referrerpolicy="no-referrer"></iframe>
+   <iframe id="sample" data-src="../try/?lang=zh&amp;scene=coast" title="与 Alma 桌面端共用的主动问候示例，选择三个时间点查看依据" referrerpolicy="no-referrer"></iframe>
    <figcaption>模拟对话 · 上海时间 · 未发送真实消息</figcaption>
   </figure>
  </section>
@@ -129,7 +130,7 @@
   </div>
  </section>
  <section class="page build" id="build">
-  <a class="preview" href="../media/desktop-zh.png?ep06"><img alt="Alma 桌面设置里的主动问候预览，展示待办、偏好和知识库三条来源" src="../media/desktop-zh.png?ep06" loading="lazy" width="2000" height="1500"></a>
+  <a class="preview" href="../media/desktop-zh.png?station"><img alt="Alma 桌面设置里的主动问候预览，展示待办、偏好和知识库三条来源" src="../media/desktop-zh.png?station" loading="lazy" width="2000" height="1500"></a>
   <div class="prose">
    <h2>轮到你的对话了。</h2>
    <p>打开「设置 → 主动问候 → 我的对话」，点「立即预览」。Alma 会列出下次默认问候可能用到的计划、偏好和手册片段。预览会同步已启用的本地记忆，不请求模型，也不发送消息。</p>
@@ -139,7 +140,7 @@
  </section>
 </main>
 <footer>
- <img src="../art/dusk.webp" loading="lazy" alt="">
+ <img src="../art/evening.jpg" loading="lazy" alt="">
  <div class="page end">
   <div>
    <p class="identity">Alma <span>×</span> EverOS</p>
