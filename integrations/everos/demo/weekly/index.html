@@ -54,7 +54,9 @@ body{font-size:15px}.top,.wrap{width:min(88%,620px)}.top{width:90%;height:61px;g
 .unit{display:inline-block;white-space:nowrap}
 .tryTop #datasetLabel{padding-right:7px}.tryTop #datasetLabel:after{transform:rotate(45deg) translate(-4px,-3px)}.tryTop select{padding-right:20px}
 .heroText h1,.heroText h1 span,.hero .caption,.hero .tag{white-space:nowrap;width:max-content;max-width:none}.heroText h1{display:block;text-wrap:nowrap}.heroText h1 span{display:inline-block}.hero .caption{font-size:clamp(10px,1.15vw,19px);letter-spacing:0}@media(max-width:365px){.hero .caption{font-size:9px}}
-#see-film{margin-left:auto;background:#075697;color:#fff;text-decoration:none;padding:11px 18px;font:650 14px/1.25 var(--sans);border-radius:4px;white-space:nowrap}#see-film:hover{background:#143a60}#see-film+nav{margin-left:0}#film{background:#fffefa;padding:0 14px;width:min(94vw,calc(58dvh + 28px),610px);max-height:97dvh;color:var(--ink);border-radius:7px;box-shadow:0 18px 120px #001a3b66}#film[data-ratio="9x16"]{width:min(93vw,calc(42dvh + 28px),460px)}#film::backdrop{background:#051a33c9}.weekly-head,.weekly-foot{display:flex;align-items:center;justify-content:space-between;min-height:50px;font-size:14px}.weekly-head strong{font-size:16px}.weekly-foot button,#dismiss-film{font:inherit;color:var(--sea);padding:7px 8px;border:0;background:transparent;cursor:pointer}.weekly-foot [aria-pressed="true"]{background:#075697;color:white;border-radius:3px}.weekly-frame{position:relative;background:#0a2b55}.weekly-frame video{width:100%;display:block;aspect-ratio:4/5;object-fit:contain}#film[data-ratio="9x16"] video{aspect-ratio:9/16}#start-film{position:absolute;top:36%;left:50%;transform:translate(-50%,-50%);background:#092e54ed;color:white;border:1px solid #fffa;padding:13px 23px;border-radius:28px;box-shadow:0 2px 15px #01234c3b;font-size:15px;font-weight:600;white-space:nowrap;cursor:pointer}#start-film[hidden]{display:none}
+#see-film{margin-left:auto;background:#075697;color:#fff;text-decoration:none;padding:11px 18px;font:650 14px/1.25 var(--sans);border-radius:4px;white-space:nowrap}#see-film:hover{background:#143a60}#see-film+nav{margin-left:0}#film{background:#fffefa;padding:0 14px;width:min(94vw,calc(58dvh + 28px),610px);max-height:97dvh;color:var(--ink);border-radius:7px;box-shadow:0 18px 120px #001a3b66}#film[data-ratio="9x16"]{width:min(93vw,calc(42dvh + 28px),460px)}#film::backdrop{background:#051a33c9}.weekly-head,.weekly-foot{display:flex;align-items:center;justify-content:space-between;min-height:50px;font-size:14px}.weekly-head strong{font-size:16px}.weekly-foot button,#dismiss-film{font:inherit;color:var(--sea);padding:7px 8px;border:0;background:transparent;cursor:pointer}.weekly-foot [aria-pressed="true"]{background:#075697;color:white;border-radius:3px}.weekly-frame{position:relative;background:#0a2b55}.weekly-frame video{width:100%;display:block;aspect-ratio:4/5;object-fit:contain}#film[data-ratio="9x16"] video{aspect-ratio:9/16}#start-film{position:absolute;top:36%;left:68%;transform:translate(-50%,-50%);background:#092e54ed;color:white;border:1px solid #fffa;padding:13px 23px;border-radius:28px;box-shadow:0 2px 15px #01234c3b;font-size:15px;font-weight:600;white-space:nowrap;cursor:pointer}#start-film[hidden]{display:none}
+#weekly-player:not([controls]){cursor:pointer}
+#film:focus{outline:none}
 @media(max-width:1060px){.top .by{display:none}}@media(max-width:760px){#see-film{font-size:13px;padding:9px 12px}}@media(max-height:505px){#film{width:min(90vw,calc(69dvh + 28px))}#film[data-ratio="9x16"]{width:min(86vw,calc(48dvh + 28px))}.weekly-head,.weekly-foot{min-height:34px;font-size:12px}.weekly-head strong{font-size:12px}#film{padding:0 7px}.weekly-frame video{max-height:72dvh}}
 
 </style></head>
@@ -378,7 +380,7 @@ for(const item of kits){
 draw(false);
 </script><dialog id="film" aria-labelledby="weekly-title">
  <div class="weekly-head"><strong id="weekly-title">差点写反的周报</strong><button type="button" id="dismiss-film" aria-label="关闭短片" autofocus>关闭 ×</button></div>
- <div class="weekly-frame"><video id="weekly-player" controls playsinline preload="metadata" aria-label="周报篇，配乐《云开那一刻》"></video>
+ <div class="weekly-frame"><video id="weekly-player" playsinline preload="metadata" aria-label="周报篇，配乐《云开那一刻》"></video>
  <button type="button" id="start-film" aria-label="播放短片，打开声音">▶　播放短片</button></div>
  <div class="weekly-foot"><div><button aria-pressed="true" data-cut="4x5">4:5</button><button aria-pressed="false" data-cut="9x16">9:16</button></div><a download="ReAlma-Weekly-4x5.mp4" href="weekly.mp4" id="weekly-save">下载短片 ↓</a></div>
 </dialog>
@@ -397,8 +399,13 @@ draw(false);
   if(old>0&&old<23.95)movie.currentTime=old;
   if(playing)start()
  }
+ function showPosterButton(){
+   movie.controls=false;
+   play.hidden=false
+ }
  function start(){
-   movie.muted=false;movie.play().catch(()=>{play.hidden=false})
+   movie.muted=false;
+   movie.play().catch(()=>{if(movie.paused)showPosterButton()})
  }
  function show(gesture){
   change(dialog.dataset.ratio||((innerWidth<600&&innerHeight/innerWidth>1.6)?'9x16':'4x5'));
@@ -411,10 +418,11 @@ draw(false);
  });
  document.getElementById('dismiss-film').onclick=()=>dialog.close();
  dialog.addEventListener('click',ev=>{if(ev.target===dialog&&ev.clientX>=0){const r=dialog.getBoundingClientRect(); if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)dialog.close()}});
- dialog.addEventListener('close',()=>{movie.pause();movie.currentTime=0;play.hidden=false;if(location.hash==='#film')history.replaceState(null,'',location.pathname+location.search)});
+ dialog.addEventListener('close',()=>{movie.pause();movie.currentTime=0;showPosterButton();if(location.hash==='#film')history.replaceState(null,'',location.pathname+location.search)});
  play.onclick=start;
- movie.addEventListener('play',()=>play.hidden=true);
- movie.addEventListener('ended',()=>play.hidden=false);
+ movie.addEventListener('click',()=>{if(!movie.controls)start()});
+ movie.addEventListener('play',()=>{play.hidden=true;movie.controls=true});
+ movie.addEventListener('ended',showPosterButton);
  formats.forEach(el=>el.onclick=()=>change(el.dataset.cut));
  window.addEventListener('hashchange',()=>{if(location.hash==='#film')show(false);else if(dialog.open)dialog.close()});
  if(location.hash==='#film')show(false);
