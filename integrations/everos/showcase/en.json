@@ -1,6 +1,7 @@
 {
+  "weeklyFilm": "Weekly report",
   "title": "“Morning.” — Re:Alma · Alma × EverOS",
-  "description": "An independent edition of yetone’s Alma with EverOS. A new chat, a rescheduled review and the silence after I cancelled.",
+  "description": "I added EverOS to @yetone’s Alma. Would she remember a rescheduled review in a new chat?",
   "posterAlt": "Alma looks out across a bright blue bay under the words “Morning.”",
   "skip": "Skip to the text comparison",
   "navigation": "Main",
@@ -70,7 +71,7 @@
   "setup": "Build the fork",
   "buildNote": "Independent source preview. Cross-chat recall requires EverOS. The screenshot uses sample data.",
   "desktopAlt": "The desktop check-in preview showing a plan, a preference and a cited handbook section",
-  "credits": "Re:Alma is Elliot Chen’s independent edition of yetone’s Alma with EverOS.",
+  "credits": "Elliot Chen built Re:Alma, an independent fork based on @yetone’s Alma, with EverOS.",
   "source": "Page source",
   "licenses": "Licenses",
   "home": "Back to morning",
@@ -93,7 +94,7 @@
     ]
   ],
   "demoWatch": "Screen recording",
-  "shortDescription": "A 24-second illustrated film with an original score. Based on synthetic chats.",
+  "shortDescription": "A 24-second illustrated replay with the original score When the Clouds Part. Based on synthetic chats.",
   "linkButton": "Copy link",
   "linkDone": "Copied",
   "enableSound": "Sound on",

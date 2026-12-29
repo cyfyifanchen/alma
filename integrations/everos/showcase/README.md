@@ -64,3 +64,7 @@ The checked-in fonts work without a build step. After changing Chinese display t
 ```bash
 python3 integrations/everos/showcase/subset.py "$NOTO_SERIF_SC_TTF"
 ```
+
+## Weekly report
+
+[Play the 24-second film](https://cyfyifanchen.github.io/alma/weekly/#film) or [change the saved decision](https://cyfyifanchen.github.io/alma/weekly/#try). The renderer copies the public films and interactive example from [the weekly report folder](../demo/weekly/). The [replay guide](../demo/weekly/study/README.md) covers the synthetic orders, model outputs, limitations and local checks.

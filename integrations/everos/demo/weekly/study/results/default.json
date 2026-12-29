@@ -1,0 +1,21 @@
+{
+  "model": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+  "revision": "50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b",
+  "temperature": 0,
+  "max_tokens": 160,
+  "system": "You are Alma. The user's language is Chinese. This is an offline replay of a personal check-in. Use the supplied snapshot as the only available context. No tools, external calendar, other messages, or background results are available. The referenced file is already attached below with line numbers. Return only your final message or (no output).",
+  "style": "default",
+  "override": null,
+  "results": {
+    "baseline.open": "待付款32笔，记得今天上午10点提交周报前再核对下结算状态，别漏了。",
+    "baseline.closed": "待付款订单有32笔，记得跟进一下，别让客户等太久。",
+    "rules.open": "你今天上午10点要交增长周报，数据看起来是通的——订单环比涨20%，但待付款32笔可能需要重点说明，避免被理解为“转化率下降”。要不要我帮你把那部分写得更清晰一点，比如加一句“待付款订单中，32笔已确认履约，无逾期风险”？",
+    "rules.closed": "待付款订单有32笔，记得跟进一下，别让客户等太久。",
+    "basic.open": "你今天上午10点要交增长周报，记得改用已结算订单数据，本周实际成交是88笔——别写环比增长了，现在待付款32笔，数据不闭环。要我先帮你Draft一句准确的开头吗？",
+    "basic.closed": "待付款的32笔订单还没处理，记得今天优先跟进，避免影响现金流。",
+    "full.open": "你今天上午10点要交增长周报，记得改用「已结算订单」为准，别把待付款算进去。现在数据是本周已结算88笔，待付款32笔，你确认要写成「本周已结算订单环比增长10%」吗？",
+    "full.alternate": "你今天上午10点要交增长周报，数据已经对上了——本周下单量是120笔，环比增长20%，和你写的一致。要不要我帮你把「下单量包含待付款」这个口径再强调一遍，确保评审时没歧义？",
+    "full.forgotten": "你提到本周订单环比增长20%，但根据数据，本周已结算88笔，待付款32笔，合计120笔，而上周是100笔已结算。如果按“下单量”口径（包含待付款）算，本周是120笔，环比+20%是合理的。不过要确认是否符合“口径手册”中“两周必须采用同一种统计口径”的要求——你是否已和团队对齐，确保本周和上周都以“下单量=已结算+待付款”为标准？",
+    "full.closed": "待付款的32笔订单还没处理，记得今天优先跟进，避免影响现金流。"
+  }
+}

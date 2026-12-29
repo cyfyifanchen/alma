@@ -1,6 +1,6 @@
 # Alma × EverOS · EP01
 
-这个独立实验版基于 [yetone 的 Alma](https://github.com/yetone/alma)，把 EverOS 接进原有的个人主动问候。最能体现差别的一刻，是早上 9 点半，用户在新会话里只说了句「早」。
+基于 [@yetone 的 Alma](https://github.com/yetone/alma)，我在这个独立实验版里把 EverOS 接进了个人主动问候。最能体现差别的一刻，是早上 9 点半，用户在新会话里只说了句「早」。
 
 ## 先看这一轮发生了什么
 

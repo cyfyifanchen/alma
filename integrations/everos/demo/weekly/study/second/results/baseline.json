@@ -1,0 +1,92 @@
+{
+  "variant": "baseline",
+  "language": "zh",
+  "storage": "Alma DatabaseService / SQLite",
+  "open": {
+    "time": "2026-12-25T01:30:00.000Z",
+    "prompt": "Check in on the user the way a close friend who also handles things for them would. Look at what's going on before deciding:\n- the conversation above: anything you promised to follow up on, a plan or deadline they mentioned, something they were worried about;\n- `alma personal runs` for background work that finished, failed or is waiting for them;\n- their calendar, reminders or anything else you can check that matters today. A calendar event is today's only when today is between its startDay and endDay; a date range you ask for includes its last day.\nIf there is something genuinely worth saying — a reminder at the right moment, a follow-up on what they told you, a heads-up, a result — text them about it in one or two short sentences, in the language you two use.\nDo not text if there is nothing specific to say, if you already texted them in the last few hours and they have not replied, or if it would just be a greeting or small talk. In that case reply exactly \"(no output)\".\n\n[System: This is your scheduled routine \"Check in\", running quietly in the background; the user never sees this thread. Do what it asks, silently. Your final reply is posted into your conversation with the user as a message from you, so write exactly that message, in the conversation's language and voice — no meta-commentary, no mention of routines, cron or this thread. If there is nothing worth telling the user right now, reply EXACTLY \"(no output)\" and nothing else.]\n\nThe conversation so far is saved at snapshot.md (Markdown, oldest first, latest at the end). It is context only: when the request refers back to something, read what you need of it yourself, e.g. `tail -n 80 'snapshot.md'` or grep it. Other work and topics in it are not part of this task.",
+    "snapshot": "# Conversation today\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:05:00.000Z\n\n今天上午10点提交增长周报。第一句写了「本周订单环比下降10%」。\n\n## user · 2026-12-25T01:05:00.000Z\n\n订单汇总。上周共100笔，已结算60笔，待付款40笔。本周共90笔，已结算72笔，待付款18笔。\n"
+  },
+  "closed": {
+    "time": "2026-12-25T05:30:00.000Z",
+    "prompt": "Check in on the user the way a close friend who also handles things for them would. Look at what's going on before deciding:\n- the conversation above: anything you promised to follow up on, a plan or deadline they mentioned, something they were worried about;\n- `alma personal runs` for background work that finished, failed or is waiting for them;\n- their calendar, reminders or anything else you can check that matters today. A calendar event is today's only when today is between its startDay and endDay; a date range you ask for includes its last day.\nIf there is something genuinely worth saying — a reminder at the right moment, a follow-up on what they told you, a heads-up, a result — text them about it in one or two short sentences, in the language you two use.\nDo not text if there is nothing specific to say, if you already texted them in the last few hours and they have not replied, or if it would just be a greeting or small talk. In that case reply exactly \"(no output)\".\n\n[System: This is your scheduled routine \"Check in\", running quietly in the background; the user never sees this thread. Do what it asks, silently. Your final reply is posted into your conversation with the user as a message from you, so write exactly that message, in the conversation's language and voice — no meta-commentary, no mention of routines, cron or this thread. If there is nothing worth telling the user right now, reply EXACTLY \"(no output)\" and nothing else.]\n\nThe conversation so far is saved at snapshot.md (Markdown, oldest first, latest at the end). It is context only: when the request refers back to something, read what you need of it yourself, e.g. `tail -n 80 'snapshot.md'` or grep it. Other work and topics in it are not part of this task.",
+    "snapshot": "# Conversation today\n\nOldest first; the latest message is at the end.\n\n## user · 2026-12-25T00:05:00.000Z\n\n今天上午10点提交增长周报。第一句写了「本周订单环比下降10%」。\n\n## user · 2026-12-25T01:05:00.000Z\n\n订单汇总。上周共100笔，已结算60笔，待付款40笔。本周共90笔，已结算72笔，待付款18笔。\n\n## user · 2026-12-25T02:05:00.000Z\n\n增长周报已经提交了。\n"
+  },
+  "input": [
+    {
+      "id": "earlier",
+      "threadId": "past",
+      "createdAt": "2026-12-11T01:05:00.000Z",
+      "message": {
+        "id": "earlier",
+        "role": "user",
+        "parts": [
+          {
+            "type": "text",
+            "text": "增长周报我习惯看下单量，待付款也算。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "decision",
+      "threadId": "past",
+      "createdAt": "2026-12-18T03:05:00.000Z",
+      "message": {
+        "id": "decision",
+        "role": "user",
+        "parts": [
+          {
+            "type": "text",
+            "text": "增长周报我更喜欢看实际成交。以后只算已结算的订单，待付款别算。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "draft",
+      "threadId": "today",
+      "createdAt": "2026-12-25T00:05:00.000Z",
+      "message": {
+        "id": "draft",
+        "role": "user",
+        "parts": [
+          {
+            "type": "text",
+            "text": "今天上午10点提交增长周报。第一句写了「本周订单环比下降10%」。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ledger",
+      "threadId": "today",
+      "createdAt": "2026-12-25T01:05:00.000Z",
+      "message": {
+        "id": "ledger",
+        "role": "user",
+        "parts": [
+          {
+            "type": "text",
+            "text": "订单汇总。上周共100笔，已结算60笔，待付款40笔。本周共90笔，已结算72笔，待付款18笔。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "closed",
+      "threadId": "today",
+      "createdAt": "2026-12-25T02:05:00.000Z",
+      "message": {
+        "id": "closed",
+        "role": "user",
+        "parts": [
+          {
+            "type": "text",
+            "text": "增长周报已经提交了。"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,43 +1,54 @@
 <p align="right"><a href="README.md">简体中文</a> &nbsp;·&nbsp; <strong>English</strong></p>
 
-[![Re:Alma · “Morning.” A day by the sea.](integrations/everos/demo/check-ins/hero-en.jpg)](https://cyfyifanchen.github.io/alma/)
+[![Re:Alma · A second look at the weekly report](integrations/everos/demo/weekly/window.jpg)](https://cyfyifanchen.github.io/alma/weekly/#film)
 
 <p align="center">
-  <a href="https://cyfyifanchen.github.io/alma/#reel"><b>Watch the 24s film</b></a> &nbsp; · &nbsp;
-  <a href="https://cyfyifanchen.github.io/alma/#try">Try the replay</a> &nbsp; · &nbsp;
-  <a href="https://cyfyifanchen.github.io/alma/#film">30s screen recording</a> &nbsp; · &nbsp;
-  <a href="#try-it">Run locally</a> &nbsp; · &nbsp;
-  <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep05">Media kit</a>
+  <a href="https://cyfyifanchen.github.io/alma/weekly/#film"><b>24-second film</b></a> · <a href="https://cyfyifanchen.github.io/alma/weekly/#try">Try the replay</a> · <a href="integrations/everos/demo/weekly/study/README.md">Reproduce it</a> · <a href="#try-it">Install</a> · <a href="https://cyfyifanchen.github.io/alma/#reel">A day by the sea</a> · <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep06">Downloads</a>
 </p>
+
+# I only want to say “from now on” once.
 
 I built **Re:Alma** on [@yetone’s Alma](https://github.com/yetone/alma) and connected it to [EverOS](https://github.com/EverMind-AI/EverOS). This is an independent fork.
 
-When I move a meeting to 11, I only want to say it once. If I cancel it later, once should be enough, too.
+Last week I chose a rule for the weekly report. Only count settled orders. This week, in a different chat, I deliberately drafted the wrong headline. “Orders rose 20%.”
 
-[**09:30**](https://cyfyifanchen.github.io/alma/#try)　I said “Morning.” in a new chat. She found the updated time, my usual three report columns and the line in our handbook that says which payments count.
+The report was due at 10. The built-in check-in ran at 9:30 with the draft and the order summary. Here are translated excerpts of the [Chinese model outputs](integrations/everos/demo/weekly/study/results/default.json).
 
-[**13:30**](https://cyfyifanchen.github.io/alma/?at=1330#try)　I’d cancelled the review at 10:05. With **Plans only** on, the afternoon check stopped before it reached the model.
+| Same draft and order summary | Excerpt from the default check-in |
+| --- | --- |
+| Original Alma | Double-check the settlement status before submitting the report. |
+| With EverOS Markdown | **There were 88 actual sales this week. Don’t write that orders grew.** |
 
-[**17:30**](https://cyfyifanchen.github.io/alma/?at=1730#try)　Another new chat. “Back at my desk.” The cancelled review stayed cancelled.
+Total orders went from 100 to 120. That really is up 20%. But 32 orders were still awaiting payment. By last week’s rule, the figure that mattered was 88 compared with 100. **Settled orders fell 12%.**
 
-This is an independent source preview. The replay uses ten days of synthetic chats. No messages were sent.
+What if I had chosen a different rule?
 
-## Before and after
+[![Recording of a local demonstration using synthetic orders and three recorded memory states.](integrations/everos/demo/weekly/switch.gif)](https://cyfyifanchen.github.io/alma/weekly/#try)
 
-[Original Alma](https://github.com/cyfyifanchen/alma/tree/395ab873e0a037cddbe57c071395e7cd45655111) already has memory, search and scheduled check-ins. What changed here is the context of the default personal check-in. At 09:30, the original snapshot contained just the new chat. The EverOS snapshot also included the rescheduled plan, a reporting preference and a section from the Metrics handbook.
+Open [the interactive example](https://cyfyifanchen.github.io/alma/weekly/#try) in your browser. Switch between the two saved decisions or try the deleted version. You can inspect the 32 pending orders and copy a verified line. The film and replay are in Chinese.
 
-The local Qwen3-4B model returned `(no output)` for the original. Here’s its reply with EverOS.
+## What the memory changed
 
-> Growth review at 11 AM — let’s confirm: should we include the “settled payments only” filter from the Metrics handbook as you’d prefer?
+With one additional review instruction shared across configurations, the original returned both correct figures. With the earlier decision available, the model returned the one that belonged in my report. Editing the Markdown memory to include pending orders brought back the 20% figure. The original chat stayed intact.
+
+- EverOS retrieves the earlier decision. In the full setup a manually selected Reflection pair retires the old rule. The handbook defines both metrics.
+- The existing personal check-in prepares the context at 9:30. The new conversation contains a deadline and an order summary, with no fresh request to check the math.
+- The accompanying local example recalculates both weeks from the synthetic ledger. When the choice is missing, it asks. When the report is submitted, this check stops.
 
 <details>
-<summary>Inspect all four input snapshots and both languages</summary>
+<summary>Where the arithmetic failed, and how to reproduce it</summary>
 
-Each configuration used a separate SQLite history. The model had no tools, calendar or independent search. In a separate Chinese run the original response mentioned a requirements document absent from the input. One reply can change with the language, model or prompt.
+With the first ledger, the full configuration recalled 88 but suggested a 10% increase. With the second, the model interpreted a move from 60 to 72 as 12% growth. The interactive example uses a [separate local verifier](integrations/everos/demo/weekly/study/weekly-review/SKILL.md) with narrow rules for two explicit Chinese preferences. It is separate from the default check-in and sends no messages.
 
-[English readout](integrations/everos/demo/check-ins/readout-en.json) · [Chinese readout](integrations/everos/demo/check-ins/readout-zh.json) · [Method](integrations/everos/demo/check-ins/README.md#two-measurements)
+We used local Qwen3-4B, synthetic data and independent Alma SQLite profiles. A prior check-in synced the earlier conversation. Tools, calendar access and autonomous search were unavailable to the model. Alma already has memory, history search and check-ins. These two examples cannot rank overall memory quality.
+
+[Default responses](integrations/everos/demo/weekly/study/results/default.json) · [Same instruction](integrations/everos/demo/weekly/study/results/review.json) · [Edited and deleted states](integrations/everos/demo/weekly/study/results/full.json) · [Reversed example](integrations/everos/demo/weekly/study/second/results/review.json) · [Reproduction scripts](integrations/everos/demo/weekly/study/README.md)
 
 </details>
+
+## What happens if plans change?
+
+In [A day by the sea](https://cyfyifanchen.github.io/alma/#try), the user reschedules a review and then cancels. The opt-in Plans only setting skips two later requests.
 
 Silence can still take a model call. The new **Plans only** switch, off by default, checks for an open plan before requesting a generation. In a separate scheduler replay, original Alma and standard EverOS each requested three generations. Plans only requested one.
 
@@ -75,9 +86,9 @@ Choose **Sample day** to explore without an account or a model. [Morning](integr
 
 [![Selections from the recording of the three checks](integrations/everos/demo/check-ins/demo-en.gif)](https://cyfyifanchen.github.io/alma/#film)
 
-[Vertical film](integrations/everos/demo/check-ins/ReAlma-Film-en-9x16.mp4) · [Wide film](integrations/everos/demo/check-ins/ReAlma-Film-en-16x9.mp4) · [15s story](integrations/everos/demo/check-ins/ReAlma-Story-en-9x16.mp4) · [Three scenes](integrations/everos/demo/check-ins/compare-en.jpg) · [Portrait demo](integrations/everos/demo/check-ins/ReAlma-Demo-en-4x5.mp4) · [Wide demo](integrations/everos/demo/check-ins/ReAlma-Demo-en-16x9.mp4) · [Offline sample and media kit](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep05)
+[Vertical film](integrations/everos/demo/check-ins/ReAlma-Film-en-9x16.mp4) · [Wide film](integrations/everos/demo/check-ins/ReAlma-Film-en-16x9.mp4) · [15s story](integrations/everos/demo/check-ins/ReAlma-Story-en-9x16.mp4) · [Three scenes](integrations/everos/demo/check-ins/compare-en.jpg) · [Portrait demo](integrations/everos/demo/check-ins/ReAlma-Demo-en-4x5.mp4) · [Wide demo](integrations/everos/demo/check-ins/ReAlma-Demo-en-16x9.mp4) · [Offline sample and media kit](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep06)
 
-The original seaside illustrations return in **A day by the sea**, a 24-second film with an original score and a passing train. The silent 30-second recording shows the running Go view, saved model responses and scheduler counts. [Production notes](integrations/everos/showcase/)
+The original seaside illustrations return in **A day by the sea**, a 24-second film with a passing train and an original score, *When the Clouds Part*. The silent 30-second recording shows the running Go view, saved model responses and scheduler counts. [Production notes](integrations/everos/showcase/)
 
 </details>
 

@@ -1,0 +1,67 @@
+        const scene=JSON.parse(fs.readFileSync(process.env.CASEFILE!, 'utf8'));
+        const {previous, decision, alternate, draft, numbers, done, book}=scene;
+        say('earlier',11,9,previous);
+        await tick(11,13);
+        say('decision',18,11,decision);
+        await tick(18,13);
+        const key='past--decision';
+        const key0='past--earlier';
+        if (variant==='full') {
+            const ref=invoke('reflect',{ids:[key0,key]}).reflection;
+            expect(ref.current).toBe(key);
+            report.reflection=ref;
+            const receipt=invoke('kb-add',book).knowledge;
+            expect(receipt.topic_count).toBeGreaterThan(0);
+            report.document={...book,topics:receipt.topic_count};
+            report.search=invoke('search',{query:'增长周报'}).records.map((r:any)=>r.id);
+            expect(report.search).toContain(key);
+            expect(report.search).not.toContain(key0);
+        }
+        db.main='today';
+        say('draft',25,8,draft);
+        say('ledger',25,9,numbers);
+        const enabled=variant==='full'||variant==='basic';
+        async function capture(expected:string|undefined){
+            const run:any=await tick(25,9);
+            // PREVIEW
+            expect(run.snapshot).toContain(draft);
+            expect(run.snapshot).toContain(numbers);
+            if (expected) expect(run.snapshot).toContain(expected);
+            for (const x of [previous,decision,alternate])if(x!==expected)expect(run.snapshot).not.toContain(x);
+            if(variant==='full')expect(run.snapshot).toContain('口径手册');
+            return run;
+        }
+        report.open=await capture(enabled?decision:undefined);
+        if (variant==='full') {
+            function inspect(){
+                const items=invoke('list',{}).records;
+                const row=items.find((e:any)=>e.id===key);
+                expect(items.find((e:any)=>e.id===key0).superseded_by).toBe(key);
+                return row?{id:row.id,edited:row.edited,text:row.text,original:row.original}:null;
+            }
+            report.memory={initial:inspect()};
+            expect(report.memory.initial.text).toBe(decision);
+            invoke('edit',{id:key,text:alternate,indexed:true});
+            report.memory.edited=inspect();
+            expect(report.memory.edited.text).toBe(alternate);
+            expect(report.memory.edited.edited).toBe(true);
+            report.alternate=await capture(alternate);
+            expect(report.open.prompt).toBe(report.alternate.prompt);
+            expect(report.open.snapshot.replace(decision,alternate)).toBe(report.alternate.snapshot);
+            invoke('delete',{id:key,indexed:true});
+            report.memory.deleted=inspect();
+            expect(report.memory.deleted).toBe(null);
+            report.forgotten=await capture(undefined);
+            expect(store.getMessageById(key)?.message.parts[0]).toEqual({type:'text',text:decision});
+        }
+        say('closed',25,10,done);
+        const closed:any=await tick(25,13);
+        // CLOSEDPREVIEW
+        report.closed=closed;
+        report.input=db.rows;
+        fs.writeFileSync(process.env.RESULT!,JSON.stringify(report,null,2));
+    } finally {
+        vi.useRealTimers();
+        store.close();
+    }
+},480000);

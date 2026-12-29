@@ -1,0 +1,14 @@
+{
+  "reason": "ready",
+  "scope": "chat",
+  "checkedAt": "2026-12-25T01:30:00.000Z",
+  "sources": [
+    {
+      "kind": "plan",
+      "origin": "chat",
+      "at": "2026-12-25T00:05:00.000Z",
+      "label": "today",
+      "text": "今天上午10点提交增长周报。第一句写了「本周订单环比增长20%」。"
+    }
+  ]
+}

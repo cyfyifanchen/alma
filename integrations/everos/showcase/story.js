@@ -195,8 +195,8 @@ function openMovie(gesture = false) {
         resetLink();
         dialog.dataset.shape = shape;
         dialog.dataset.movie = name;
-        player.poster = root + (launch ? name : (tall ? 'portrait' : 'poster')) + '-' + code + (launch ? '.jpg?ep05' : '.png?ep05');
-        player.src = root + name + '-' + code + '.mp4?ep05';
+        player.poster = root + (launch ? name : (tall ? 'portrait' : 'poster')) + '-' + code + (launch ? '.jpg?ep06' : '.png?ep06');
+        player.src = root + name + '-' + code + '.mp4?ep06';
         download.href = player.src;
         download.download = 'ReAlma-' + (launch ? 'Film-' : 'Demo-') + code + '-' + shape + '.mp4';
         description.textContent = launch ? description.dataset.short : description.dataset.long;

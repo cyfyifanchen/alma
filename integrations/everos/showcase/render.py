@@ -12,7 +12,7 @@ ASSETS = HERE.parent / "demo" / "check-ins"
 RECEIPTS = HERE.parents[2] / "desktop-native" / "internal" / "checkins" / "samples"
 REPO = "https://github.com/cyfyifanchen/alma"
 URL = "https://cyfyifanchen.github.io/alma/"
-RELEASE = "alma-everos-ep05"
+RELEASE = "alma-everos-ep06"
 SHANGHAI = timezone(timedelta(hours=8))
 esc = html.escape
 
@@ -89,7 +89,7 @@ def render(dest, code, draft=False):
         siteName=URL.removeprefix("https://") + ("zh/" if zh else ""),
         raw=REPO + "/blob/main/integrations/everos/demo/check-ins",
         release=REPO + "/releases/tag/" + RELEASE,
-        setupURL=REPO + ("/blob/main/README.zh-CN.md#本地运行" if zh else "/tree/main/integrations/everos#run-the-fork"),
+        setupURL=REPO + ("/blob/main/README.md#本地运行" if zh else "/tree/main/integrations/everos#run-the-fork"),
         baselineQuote=outputs["baseline"]["open"], answer=outputs["full"]["open"],
     )
     tokens = {k: esc(v) for k, v in data.items()}
@@ -132,3 +132,8 @@ if __name__ == "__main__":
         shutil.copyfile(HERE / name, dest / name)
     for directory in ("art", "type"):
         shutil.copytree(HERE / directory, dest / directory, dirs_exist_ok=True)
+
+    weekly = dest / "weekly"
+    weekly.mkdir(exist_ok=True)
+    for name in ("index.html", "window.jpg", "weekly.jpg", "weekly-9x16.jpg", "weekly.mp4", "weekly-9x16.mp4"):
+        shutil.copyfile(ASSETS.parent / "weekly" / name, weekly / name)

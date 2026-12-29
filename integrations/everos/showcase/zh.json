@@ -1,6 +1,7 @@
 {
+  "weeklyFilm": "周报篇",
   "title": "我只说了声早。｜Re:Alma · Alma × EverOS",
-  "description": "给叶童的 Alma 接上 EverOS。换个对话，她记得复盘改到了十一点。取消后，她没再提。",
+  "description": "基于 @yetone 的 Alma，我接入了 EverOS。换个对话，只说一声「早」，她还记得复盘改到了十一点吗？",
   "posterAlt": "海边，Alma 迎着晨风望向远处，蓝天上写着「我只说了声早。」",
   "skip": "跳到文字对比",
   "navigation": "导航",
@@ -70,7 +71,7 @@
   "setup": "查看中文上手说明",
   "buildNote": "独立源码预览版，跨对话记忆需配置 EverOS。截图使用模拟数据。",
   "desktopAlt": "Alma 桌面设置里的主动问候预览，展示待办、偏好和知识库三条来源",
-  "credits": "Re:Alma 是 Elliot Chen 基于叶童的 Alma 与 EverOS 制作的独立版本。",
+  "credits": "Re:Alma 基于 @yetone 的 Alma，由 Elliot Chen 接入 EverOS 并独立维护。",
   "source": "页面源码",
   "licenses": "开源协议",
   "home": "回到早晨",
@@ -93,7 +94,7 @@
     ]
   ],
   "demoWatch": "操作实录",
-  "shortDescription": "24 秒海岸发布片。故事取自模拟对话，含原创配乐。",
+  "shortDescription": "24 秒插画短片，配乐《云开那一刻》。模拟对话回放。",
   "linkButton": "复制链接",
   "linkDone": "已复制",
   "enableSound": "打开声音",

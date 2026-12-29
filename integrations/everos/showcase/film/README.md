@@ -18,7 +18,7 @@ The request counts come from a [separate local scheduler replay](../../demo/chec
 
 - The [three scenes and phone portrait](../art/) plus [the empty bay](bay.webp) are original illustrations made with OpenAI image generation. The character is fictional.
 - [rail.mjs](rail.mjs) draws two electric cars, rotating wheels, overhead wires and bridge geometry in perspective. The still bay, moving light on the water and foreground handrail are separate layers. The eight-second loop also appears in the [memory section](https://cyfyifanchen.github.io/alma/#memory).
-- [compose.mjs](compose.mjs) sets separate wide and vertical compositions, adds animated petals, gulls and stars, and exports the captions. [Tide](Tide.flac) is the original piano and strings score created with OpenAI Sound. The film contains no narration.
+- [compose.mjs](compose.mjs) sets separate wide and vertical compositions, adds animated petals, gulls and stars, and exports the captions. [When the Clouds Part](When-Clouds-Part.flac) is the final 24-second mix. The piano and strings return to the opening phrase at dusk. The music, sea air and train sounds were made with OpenAI Sound. The [weekly report](../../demo/weekly/When-Clouds-Part.flac) uses a separate mix timed to its own cuts. The film contains no narration.
 - The [flower](../mark.svg), [display fonts and their licenses](../type/) are local. The offline sample and desktop application do not depend on this renderer.
 
 ## Rebuild

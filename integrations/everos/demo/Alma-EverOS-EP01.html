@@ -279,7 +279,7 @@ body.capture{background:var(--paper)}
   </div>
   <nav aria-label="Chapters" id="nav" class="chapters"></nav>
   <footer class="foot">
-    <p>One synthetic history, four isolated SQLite profiles. A local model reads the prepared files directly. Other tools and delivery are off. This is an independent experiment with yetone’s Alma.</p>
+    <p>One synthetic history, four isolated SQLite profiles. A local model reads the prepared files directly. Other tools and delivery are off. This is an independent experiment with @yetone’s Alma.</p>
     <div class="byline"><a href="https://github.com/cyfyifanchen/alma/tree/395ab873e0a037cddbe57c071395e7cd45655111">Alma source</a> / <a href="https://github.com/EverMind-AI/EverOS/tree/d2b74780a443c6d7304ca9aa1bfdf36fdc6d7c9b">EverOS 1.8</a></div>
   </footer>
 </main>
@@ -925,8 +925,8 @@ const chapters=[
   desc:'I edited the Content section directly, found the updated text, deleted the memory and replayed the same source. The source was not imported again.',
   html:()=>header('Memory controls &nbsp; / &nbsp; After the check-in','What if I <em>delete</em> the memory?')+'<div class="controlled split">'+panel('Edited in Markdown','Found','<p class="pull">“'+esc(F.roundTrip.edited)+'”</p>')+panel('Deleted &amp; replayed','Verified','<div class="big serif">0 matches</div><p class="details">The original chat stayed intact. The deleted preference stayed out.</p>','tint')+'</div>'},
  {s:56,n:'Credits',title:'Alma × EverOS',caption:'Independent fork  /  One synthetic scenario  /  No live delivery',
-  desc:'Built on yetone’s Alma with EverOS 1.8. Inspect all four configurations and their exact outputs below.',
-  html:()=>'<div class="closing opening"><div><div class="kicker">Alma × EverOS &nbsp; / &nbsp; EP. 01</div><h1>Remember<br><em>when to ask.</em></h1><p class="sub">And when to leave it alone.</p><div class="signature">Built on yetone’s Alma with EverOS 1.8</div></div>'+dial('17:30','QUIET',165)+'</div>'}
+  desc:'Built on @yetone’s Alma with EverOS 1.8. Inspect all four configurations and their exact outputs below.',
+  html:()=>'<div class="closing opening"><div><div class="kicker">Alma × EverOS &nbsp; / &nbsp; EP. 01</div><h1>Remember<br><em>when to ask.</em></h1><p class="sub">And when to leave it alone.</p><div class="signature">Built on @yetone’s Alma with EverOS 1.8</div></div>'+dial('17:30','QUIET',165)+'</div>'}
 ];
 let playing=false,at=0,chapter=-1,origin=0,raf=0,active='Output';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;

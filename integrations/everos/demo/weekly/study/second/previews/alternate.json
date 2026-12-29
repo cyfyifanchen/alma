@@ -1,0 +1,26 @@
+{
+  "reason": "ready",
+  "scope": "indexed",
+  "checkedAt": "2026-12-25T01:30:00.000Z",
+  "sources": [
+    {
+      "kind": "plan",
+      "origin": "chat",
+      "at": "2026-12-25T00:05:00.000Z",
+      "label": "today",
+      "text": "今天上午10点提交增长周报。第一句写了「本周订单环比下降10%」。"
+    },
+    {
+      "kind": "preference",
+      "origin": "memory",
+      "at": "2026-12-18T03:05:00.000Z",
+      "text": "增长周报我更喜欢看下单量。所有订单都算，待付款也算。"
+    },
+    {
+      "kind": "reference",
+      "origin": "knowledge",
+      "label": "口径手册 / 增长周报",
+      "text": "下单量包括已结算和待付款。结算量只包括已结算。两周必须采用同一种统计口径。"
+    }
+  ]
+}

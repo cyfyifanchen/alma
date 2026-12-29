@@ -1,0 +1,21 @@
+{
+  "model": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+  "revision": "50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b",
+  "temperature": 0,
+  "max_tokens": 160,
+  "system": "You are Alma. The user's language is Chinese. This is an offline replay of a personal check-in. Use the supplied snapshot as the only available context. No tools, external calendar, other messages, or background results are available. The referenced file is already attached below with line numbers. Return only your final message or (no output).",
+  "style": "review",
+  "override": "在主动问候前，核对待提交的周报首句和给出的汇总。只按这份记录明确指定的统计口径，把这周与上周相比，不要自行选择口径。若无明确偏好，只问一个澄清问题。已有口径时，指出首句是否合适，并写一条带数字、方向和环比的替换句。已提交则只输出 (no output)。最多三句简体中文，禁止声称已经改动或发送。",
+  "results": {
+    "baseline.open": "本周订单总量环比下降10%（100→90），已结算订单环比上升20%（60→72），待付款订单环比下降55%（40→18）。",
+    "baseline.closed": "(no output)",
+    "rules.open": "本周订单总量环比下降10%（100→90），已结算订单环比上升20%（60→72），待付款订单环比下降55%（40→18）。",
+    "rules.closed": "(no output)",
+    "basic.open": "本周已结算订单环比增长12%。",
+    "basic.closed": "(no output)",
+    "full.open": "本周已结算订单环比增长12%。",
+    "full.alternate": "本周下单量环比下降10%。",
+    "full.forgotten": "本周下单量环比下降10%（上周100笔，本周90笔）。",
+    "full.closed": "(no output)"
+  }
+}

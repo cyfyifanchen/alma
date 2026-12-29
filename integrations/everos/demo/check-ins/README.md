@@ -1,6 +1,6 @@
 [![Re:Alma · “Morning.” A day by the sea.](hero-en.jpg)](https://cyfyifanchen.github.io/alma/)
 
-[Play the film](https://cyfyifanchen.github.io/alma/#reel) · [Try the example](https://cyfyifanchen.github.io/alma/#try) · [中文发布页](https://cyfyifanchen.github.io/alma/zh/) · [Media kit](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep05) · [Social copy](POSTS.md) · [Source setup](../../README.md)
+[Play the film](https://cyfyifanchen.github.io/alma/#reel) · [Try the example](https://cyfyifanchen.github.io/alma/#try) · [中文发布页](https://cyfyifanchen.github.io/alma/zh/) · [Media kit](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep06) · [Social copy](POSTS.md) · [Source setup](../../README.md)
 
 ## A day by the sea
 

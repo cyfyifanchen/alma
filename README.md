@@ -1,47 +1,54 @@
 <p align="right"><strong>简体中文</strong> &nbsp;·&nbsp; <a href="README.en.md">English</a></p>
 
-[![Re:Alma · 我只说了声早。](integrations/everos/demo/check-ins/hero-zh.jpg)](https://cyfyifanchen.github.io/alma/zh/)
+[![Re:Alma ·「别写环比增长了。」来自这次模拟问候的原话节选。](integrations/everos/demo/weekly/window.jpg)](https://cyfyifanchen.github.io/alma/weekly/#film)
 
 <p align="center">
-  <a href="https://cyfyifanchen.github.io/alma/zh/#reel"><b>看 24 秒发布片</b></a> &nbsp; · &nbsp;
-  <a href="https://cyfyifanchen.github.io/alma/zh/#try">亲手试一遍</a> &nbsp; · &nbsp;
-  <a href="https://cyfyifanchen.github.io/alma/zh/#film">30 秒操作实录</a> &nbsp; · &nbsp;
-  <a href="#本地运行">本地运行</a> &nbsp; · &nbsp;
-  <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep05">素材包</a>
+  <a href="https://cyfyifanchen.github.io/alma/weekly/#film"><b>24 秒短片</b></a>　·　<a href="https://cyfyifanchen.github.io/alma/weekly/#try">在线改一句记忆</a>　·　<a href="integrations/everos/demo/weekly/study/README.md">复现实验</a>　·　<a href="#本地运行">本地运行</a>　·　<a href="https://cyfyifanchen.github.io/alma/zh/#reel">海边的一天</a>　·　<a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep06">下载成片</a>
 </p>
+
+# 跟 AI 说「以后」，我只想说一次。
 
 基于 [@yetone 的 Alma](https://github.com/yetone/alma)，我接入了 [EverOS](https://github.com/EverMind-AI/EverOS)，做了这个独立版本 **Re:Alma**。
 
-复盘改到 11 点，我只想说一次。后来取消了，我也只想说一次。
+上周我说「以后只算已结算的订单，待付款别算」。这周换了个聊天，我故意把周报第一句写成「本周订单环比增长 20%」。
 
-[**09:30**](https://cyfyifanchen.github.io/alma/zh/#try)　新对话里，我只说了声“早”。她找到了改到 11 点的复盘、我习惯的三列报表，以及《指标手册》里哪种订单算付费的那一行。
+上午十点交稿。九点半，Alma 主动提醒了我。
 
-[**13:30**](https://cyfyifanchen.github.io/alma/zh/?at=1330#try)　我在 10:05 取消了复盘。开启「只跟进待办」后，下午这次检查在请求模型之前就停了下来。
+| 同一份草稿和订单汇总 | 默认问候的原话节选 |
+| --- | --- |
+| 原版 Alma | 提交周报前再核对下结算状态 |
+| 接入 EverOS Markdown | **本周实际成交是88笔——别写环比增长了** |
 
-[**17:30**](https://cyfyifanchen.github.io/alma/zh/?at=1730#try)　又换了一个对话。我说“我回来了。”她没有把已经取消的复盘再提一遍。
+这批模拟订单里，下单量从 100 笔增加到 120 笔，确实涨了 20%。但其中 32 笔还没付款。按我上周的约定，要拿 88 和 100 比。**已结算订单跌了 12%。**
 
-这是独立源码预览版。演示使用十天模拟对话，未发送真实消息。
+如果我上周选的是另一种算法呢？
 
-## 同一句“早”，两份上下文
+[![同一份订单表，改写和删除旧对话中的选择，看到不同的周报建议。](integrations/everos/demo/weekly/switch.gif)](https://cyfyifanchen.github.io/alma/weekly/#try)
 
-[原版 Alma](https://github.com/cyfyifanchen/alma/tree/395ab873e0a037cddbe57c071395e7cd45655111) 已经有记忆、搜索和主动问候。这次对比的是默认个人问候在 09:30 交给模型的内容。原版只带上新对话里的“早。”，接入 EverOS 后还带上了改期、报表偏好和《指标手册》中的一条规则。
+打开[互动页](https://cyfyifanchen.github.io/alma/weekly/#try)，无需安装。试试只改上周那句话，或者删掉它。也可以点开那 32 笔明细，核对数字。
 
-**Re:Alma · 本地 Qwen3-4B 的原始回复**
+## 哪一步用到了记忆？
 
-> 增长复盘今天上午11点，记得把“付费”列只包含已结算订单，按你之前说的三列结构来。要我先搭个草稿吗？
+换到同一条审稿指令，原版把两种算法都算对了。接入 EverOS 后，模型只给出了我选过的那一句。把同一条 Markdown 记忆改成「待付款也算」，结论又回到了增长 20%。测试时没有改动原始聊天。
+
+- **记忆**带回上周的决定。完整配置还用 Reflection 归档了早先的选择，手册只解释两种算法。
+- **主动问候**在原有的 09:30 检查时准备上下文。我没有再次要求她审查周报。
+- **本地核对程序**从模拟明细重算数字。没有可用的选择时先问我。已经交稿时，这项核对停止。
 
 <details>
-<summary>查看原版回复和两种语言的完整记录</summary>
+<summary>为什么还要核对数字？看没算对的例子和原始记录</summary>
 
-**原版 Alma · 395ab87**
+在第一份表的完整配置里，模型提到了 88 笔，却问要不要写「增长10%」。在第二份表里，它又把 60 笔到 72 笔算成了增长 12%。所以录屏里的可复制首句来自[另附的核对程序](integrations/everos/demo/weekly/study/weekly-review/SKILL.md)。这个示例按两类明确的中文偏好判断，无法接管任意周报。它没有集成到默认问候，也不会发送消息。
 
-> 早！今天有件事要确认一下——你之前说想和我同步下项目进度，我看到你昨天发了“需要整理一下需求文档”，还没来得及跟进。要不要现在开个短会，咱们把重点列出来？
+两边都是本地 Qwen3-4B、相同模拟汇总和独立的 SQLite 数据库。旧聊天先运行过问候。测试没有开放日历、其他工具或自主搜索。原版已有记忆、搜索和主动问候。这里展示两份样本的回放，不能据此给整体记忆能力排名。
 
-“需求文档”没有出现在输入里。另一次独立的英文测试中，原版输出了静默标记。四种配置各用独立的 SQLite 数据库，模型没有工具、日历或额外搜索。这里展示单次可复现输入下的结果，换模型或提示词，回答可能不同。
-
-[中文输入与输出](integrations/everos/demo/check-ins/readout-zh.json) · [英文输入与输出](integrations/everos/demo/check-ins/readout-en.json) · [测试方法](integrations/everos/demo/check-ins/README.md#two-measurements)
+[默认问候](integrations/everos/demo/weekly/study/results/default.json) · [相同指令审稿](integrations/everos/demo/weekly/study/results/review.json) · [修改和删除的预览](integrations/everos/demo/weekly/study/results/full.json) · [第二份表](integrations/everos/demo/weekly/study/second/results/review.json) · [复现脚本](integrations/everos/demo/weekly/study/README.md)
 
 </details>
+
+## 如果临时取消复盘呢？
+
+[海边的一天](https://cyfyifanchen.github.io/alma/zh/#try) 演示改期、换对话和取消。上午收到提醒，10:05 取消。手动开启「只跟进待办」后，后两次检查都跳过了生成。
 
 有时用户没收到消息，模型却已经被调用了。新增的 **「只跟进待办」** 默认关闭。打开后，调度器在调用模型前先检查还有没有值得跟进的计划。这次回放中，原版和 EverOS 常规模式各请求生成 3 次，开启后只请求了 1 次。
 
@@ -79,9 +86,9 @@
 
 [![切换三个时刻的无声录屏节选](integrations/everos/demo/check-ins/demo-zh.gif)](https://cyfyifanchen.github.io/alma/zh/#film)
 
-[竖版发布片](integrations/everos/demo/check-ins/ReAlma-Film-zh-9x16.mp4) · [横版发布片](integrations/everos/demo/check-ins/ReAlma-Film-zh-16x9.mp4) · [15 秒竖版故事](integrations/everos/demo/check-ins/ReAlma-Story-zh-9x16.mp4) · [三格对比](integrations/everos/demo/check-ins/compare-zh.jpg) · [竖版实录](integrations/everos/demo/check-ins/ReAlma-Demo-zh-4x5.mp4) · [横版实录](integrations/everos/demo/check-ins/ReAlma-Demo-zh-16x9.mp4) · [离线示例和素材包](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep05)
+[竖版发布片](integrations/everos/demo/check-ins/ReAlma-Film-zh-9x16.mp4) · [横版发布片](integrations/everos/demo/check-ins/ReAlma-Film-zh-16x9.mp4) · [15 秒竖版故事](integrations/everos/demo/check-ins/ReAlma-Story-zh-9x16.mp4) · [三格对比](integrations/everos/demo/check-ins/compare-zh.jpg) · [竖版实录](integrations/everos/demo/check-ins/ReAlma-Demo-zh-4x5.mp4) · [横版实录](integrations/everos/demo/check-ins/ReAlma-Demo-zh-16x9.mp4) · [离线示例和素材包](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep06)
 
-24 秒的《海边的一天》沿用海岸插画，配上原创钢琴与弦乐。列车过桥，天色渐暗，已经取消的复盘没有再出现。30 秒无声实录展示运行中的 Go 组件、模型原文和生成请求数。[制作与复现](integrations/everos/showcase/)
+24 秒的《海边的一天》沿用海岸插画，配上原创音乐《云开那一刻》。列车过桥，天色渐暗，已经取消的复盘没有再出现。30 秒无声实录展示运行中的 Go 组件、模型原文和生成请求数。[制作与复现](integrations/everos/showcase/)
 
 </details>
 

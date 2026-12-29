@@ -1,17 +1,15 @@
 # Re:Alma
 
-## 中文
+## 中文 · 海边的一天
 
 [15 秒故事](ReAlma-Story-zh-9x16.mp4) · [9:16 发布片](ReAlma-Film-zh-9x16.mp4) · [4:5 实录](ReAlma-Demo-zh-4x5.mp4) · [三格对比](compare-zh.jpg) · [封面](cover-zh.jpg) · [竖屏海报](wall-zh.jpg)
 
 ```text
-我只说了声「早」。
+基于 @yetone 的 Alma，我接了 EverOS，做了个独立版本 Re:Alma。
 
-换了个对话，Alma 还记得我上周把复盘改到了十一点。
+换个对话，我只说了声「早」。她记得复盘改到上午 11 点了。
 
-我更喜欢的是后半段。十点零五分，我取消了复盘。傍晚再打开一个新对话，她没再提。
-
-我给叶童的 Alma 接上了 EverOS，叫它 Re:Alma。片子里是十天模拟对话的一次回放，开了「只跟进待办」。
+10:05，我取消了复盘。打开「只跟进待办」，这次模拟回放里，午后和傍晚都跳过了生成。
 
 https://cyfyifanchen.github.io/alma/zh/
 ```
@@ -19,13 +17,13 @@ https://cyfyifanchen.github.io/alma/zh/
 ### 配操作实录
 
 ```text
-同一句“早”，给同一个模型，两种结果。
+基于 @yetone 的 Alma，我接入了 EverOS。
 
-原版 Alma 这次只带上了新对话。接上 EverOS，Re:Alma 还找到了复盘的新时间、我习惯的三列报表，以及手册里“只算已结算订单”的规定。
+新对话里只说一声「早」，她能想起多少？
 
-这是十天模拟对话的一次回放。中英文原始回复、调度记录和复现方法都放在了 GitHub 上。
+这次模拟里，原版问候只带上了这一句。增强版还带回了上周的改期、报表分三列的习惯，以及我导入的手册里那条「只算已结算订单」。
 
-https://github.com/cyfyifanchen/alma
+https://cyfyifanchen.github.io/alma/zh/#compare
 ```
 
 ## English
@@ -33,11 +31,11 @@ https://github.com/cyfyifanchen/alma
 [15s story](ReAlma-Story-en-9x16.mp4) · [Film](ReAlma-Film-en-16x9.mp4) · [Vertical cut](ReAlma-Film-en-9x16.mp4) · [Recording](ReAlma-Demo-en-4x5.mp4) · [Three scenes](compare-en.jpg) · [Cover](cover-en.jpg)
 
 ```text
-I added EverOS to yetone’s Alma. I call this fork Re:Alma.
+I built Re:Alma on @yetone’s Alma and added EverOS.
 
-New chat. I said “Morning.” She remembered I’d moved our review to 11.
+In a new chat I said “Morning.” She remembered I’d moved the review to 11.
 
-Then I cancelled. With Plans only on, the next two checks in this replay skipped the model.
+I cancelled at 10:05. With Plans only on, both later checks skipped generation in this replay.
 
 https://cyfyifanchen.github.io/alma/
 ```
@@ -45,18 +43,19 @@ https://cyfyifanchen.github.io/alma/
 ### With the recording
 
 ```text
-What did Alma see when I said “Morning”?
+I added EverOS to @yetone’s Alma.
 
-Original check-in → just the greeting.
-Re:Alma → the new time, my three columns and the rule for counting payments.
+New chat. “Morning.”
 
-One replay, same local model. See the synthetic inputs and both replies.
+The original check-in saw just the greeting. My fork also found the new time, my three columns and a rule from the handbook I’d added.
 
-https://github.com/cyfyifanchen/alma
+One synthetic replay, same model.
+
+https://cyfyifanchen.github.io/alma/#compare
 ```
 
 ## Evidence
 
-[Independent fork](https://github.com/cyfyifanchen/alma) · [Original Alma](https://github.com/yetone/alma) · [EverOS](https://github.com/EverMind-AI/EverOS) · [Test inputs and limitations](https://github.com/cyfyifanchen/alma/blob/alma-everos-ep05/integrations/everos/demo/check-ins/README.md#two-measurements)
+[Independent fork](https://github.com/cyfyifanchen/alma) · [@yetone’s Alma](https://github.com/yetone/alma) · [EverOS](https://github.com/EverMind-AI/EverOS) · [Test inputs and limitations](https://github.com/cyfyifanchen/alma/blob/alma-everos-ep05/integrations/everos/demo/check-ins/README.md#two-measurements)
 
 Three generation requests became one in this fixture with **Plans only** enabled. Standard EverOS and the baseline each requested three. The scheduler recorded requests locally. It did not deliver notifications or measure spending.
