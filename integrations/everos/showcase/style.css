@@ -394,3 +394,107 @@ dialog:not([data-shape="16x9"]) #copy-link{margin-left:auto}
  .movie .downloads,.movie h2{display:none}
  .movie header{min-height:50px}
 }
+
+
+/* The same coastal railway as the weekly story. */
+@view-transition{navigation:auto}
+.story{height:100svh;max-height:max(74vw,840px);min-height:max(600px,44vw)}
+.bar{padding-top:clamp(21px,3.6svh,46px)}
+.bar .identity{font:560 clamp(31px,2.9vw,44px)/1 var(--title);letter-spacing:-.045em;gap:.23em;view-transition-name:alma-title}
+.bar .identity img{width:.78em;height:.78em;transform:translateY(-.06em);margin:0;transition:transform .6s var(--ease)}
+.bar .identity:hover img{transform:translateY(-.06em) rotate(72deg)}
+.bar nav{font-weight:620;letter-spacing:.015em;text-shadow:0 1px 5px #002c58a6}
+.scenery:after{background:linear-gradient(180deg,#031b42a6 0%,#06264f70 8%,transparent 22%,transparent 75%,#001032c2),radial-gradient(ellipse 59% 52% at 11% 46%,#052557a8 0%,#00276475 48%,transparent 99%)}
+.still:first-child img{object-position:81% 54%}
+.still:nth-child(2) img{object-position:72% 58%}
+.still:nth-child(3) img{object-position:72% 57%}
+.opening{margin-left:1.6vw}
+.episode{display:flex;align-items:center;gap:15px;color:white;letter-spacing:.12em;font-weight:560;font-size:14px;margin-bottom:1.65em;line-height:1.4}
+.episode i{display:block;width:40px;height:1px;background:#ffffffb0}
+.episode time{font-variant-numeric:tabular-nums;letter-spacing:.085em}
+.chapter h1,.chapter h2{font-size:clamp(53px,min(6.45vw,10.5svh),97px);line-height:1.1}
+:lang(zh-CN) .chapter h1,:lang(zh-CN) .chapter h2{font-size:clamp(43px,min(5.1vw,9svh),84px);line-height:1.33;letter-spacing:0}
+.chapter p,:lang(zh-CN) .chapter p{font-size:clamp(16px,1.23vw,21px);line-height:1.86;font-weight:490;text-shadow:0 1px 6px #04214980;letter-spacing:.014em}
+.story .watch{display:grid;grid-template-columns:auto auto;row-gap:2px;column-gap:17px;align-items:center;line-height:1.5}
+.story .watch span{grid-row:span 2;margin:0;width:clamp(54px,4.6vw,74px);height:auto;aspect-ratio:1;outline:1px solid #ffffff99;outline-offset:5px}
+.story .watch b{align-self:end;font-size:17px;letter-spacing:.04em}
+.story .watch time{align-self:start;font-size:12px;letter-spacing:.09em}
+.story .watch svg{width:41%;height:41%}
+.story .actions{gap:clamp(30px,3.5vw,70px)}
+.story .ask{border-bottom:1px solid #fff9;padding:10px 0;font-size:16px;gap:15px;font-weight:580}
+.story .ask:hover{text-decoration:none}
+.story .controls{padding-bottom:clamp(25px,4.5svh,54px)}
+.timeline button{color:#fff;text-shadow:0 1px 5px #082050aa}
+.timeline button:after{background:#ffe5aa}
+.timeline button[aria-pressed=true]{color:#ffefc7}
+.story .arrows button{background:#06204366}
+.story .arrows button:hover{background:#fff}
+dialog::backdrop{background:linear-gradient(110deg,#001632ee,#062242c9),url(art/evening.jpg) center/cover}
+dialog{background:#051b35}
+.movie header{padding-block:8px}
+.editions button[aria-pressed=true]:after{background:#ffe3a2}
+.downloads .sound-switch:before{background:#ffd890}
+@media(max-width:1010px) and (min-width:701px){
+ .bar .identity{font-size:31px}
+ .bar nav{gap:18px;font-size:14px}
+ .bar .memory-nav{display:none}
+ .opening{width:59%}
+}
+@media(max-aspect-ratio:6/5){
+ .story{max-height:124vw;min-height:590px}
+ .opening{top:19%;margin:0}
+ .still:first-child img{object-position:80% 46%}
+ .still:nth-child(n+2){background:#034295}
+ .still:nth-child(3){background:#06256c}
+ .still:nth-child(n+2) img{height:72%;object-position:72% 65%;mask-image:linear-gradient(to bottom,transparent,#000 32%)}
+ .still:nth-child(3) img{object-position:76% 64%}
+ .scenery:after{background:linear-gradient(180deg,#00173d7d 0%,transparent 22%,transparent 68%,#011433c7),radial-gradient(ellipse 84% 26% at 30% 30%,#06285e95 0%,#02346f66 60%,transparent)}
+ .episode{margin-bottom:1em}
+ .chapter h1,.chapter h2{font-size:clamp(54px,8.4vw,82px)}
+ :lang(zh-CN) .chapter h1,:lang(zh-CN) .chapter h2{font-size:clamp(42px,6.7vw,69px)}
+ .chapter p,:lang(zh-CN) .chapter p{font-size:clamp(14px,2.35vw,19px);line-height:1.74;margin-top:.9em}
+}
+@media(min-aspect-ratio:9/10) and (max-aspect-ratio:6/5){
+ .opening{top:22%}
+ .still:first-child img{object-position:78% 50%}
+ .story{max-height:87vw}
+ .scenery:after{background:linear-gradient(180deg,#001435aa,transparent 25%,transparent 66%,#021638bb),radial-gradient(ellipse 85% 55% at 18% 40%,#04255dbb,transparent)}
+}
+@media(max-width:699px){
+ .story{max-height:none;min-height:625px}
+ .bar{padding-top:max(17px,env(safe-area-inset-top))}
+ .bar .identity{font-size:30px}
+ .bar nav{gap:18px;font-size:13px}
+ .bar .weekly-nav{display:inline-flex}
+ .opening{top:14.5%;left:7vw;margin:0}
+ .episode{font-size:13px;margin-bottom:16px}
+ .chapter h1,.chapter h2{font-size:clamp(43px,12vw,69px)}
+ :lang(zh-CN) .chapter h1,:lang(zh-CN) .chapter h2{font-size:clamp(35px,9.85vw,55px)}
+ .chapter p,:lang(zh-CN) .chapter p{font-size:clamp(13px,3.7vw,17px);letter-spacing:0;line-height:1.78;margin-top:13px}
+ .story .watch span{width:47px;outline-offset:4px}
+ .story .watch b,.story .ask{font-size:14px}
+ .story .watch{column-gap:12px;row-gap:1px}
+ .story .ask{gap:8px}
+ .story .actions{margin-top:23px;gap:25px}
+ .story .controls{padding-bottom:max(24px,env(safe-area-inset-bottom))}
+}
+@media(max-width:440px){
+ .bar .repo{display:none}
+ .bar nav{gap:22px}
+ .story .controls{padding-bottom:24px}
+}
+@media(max-height:540px) and (min-aspect-ratio:6/5){
+ .story{height:100svh;min-height:400px}
+ .opening{width:72%;margin-top:-1%}
+ .bar{padding-top:12px}.bar .identity{font-size:28px}
+ .bar .weekly-nav{display:flex}
+ .bar nav{gap:20px}
+ .chapter h1,.chapter h2,:lang(zh-CN) .chapter h1,:lang(zh-CN) .chapter h2{font-size:clamp(32px,4.7vw,45px)}
+ .chapter p,:lang(zh-CN) .chapter p{font-size:13px;margin-top:5px}
+ .episode{font-size:12px;margin-bottom:10px}
+ .story .watch span{width:37px}
+ .story .watch b,.story .ask{font-size:13px}
+ .story .actions{margin-top:14px}
+ .story .controls{padding-bottom:12px}
+}
+@media(prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root),::view-transition-group(*){animation:none!important}}

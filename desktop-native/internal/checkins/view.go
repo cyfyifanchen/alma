@@ -118,10 +118,10 @@ func checkInTimeline(c *ui.Context, p *theme.Palette, moment *int) {
 			ink, sub := p.Foreground, p.MutedForeground
 			border := p.Border.Alpha(.65)
 			if active {
-				ink = Accent(p)
-				sub = ink
-				border = ink
-				button.Background(ink.Alpha(.07))
+				border = ui.Hex(scenes[i].color)
+				button.Background(border)
+				ink = ui.Hex("#FFFFFF")
+				sub = ink.Alpha(.92)
 			} else if button.Hovered() {
 				button.Background(p.Muted)
 			}

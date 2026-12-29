@@ -25,6 +25,8 @@ With Chrome and the repository’s Playwright dependency installed, open a secon
 ```bash
 node integrations/everos/showcase/check.mjs http://127.0.0.1:8000/
 node integrations/everos/showcase/check.mjs http://127.0.0.1:8000/ webkit
+node integrations/everos/showcase/check-weekly.mjs http://127.0.0.1:8000/
+node integrations/everos/showcase/check-weekly.mjs http://127.0.0.1:8000/ webkit
 ```
 
 ## Native screenshots
@@ -56,6 +58,8 @@ node integrations/everos/showcase/cards.mjs http://127.0.0.1:8000/ "$RECORDINGS"
 - The 24-second launch film has an [independent motion and audio build](film/). The [published assets](../demo/check-ins/) distinguish the film, recordings, native screenshots and test records.
 
 ## Artwork and fonts
+
+The current morning, noon and evening scenes use the train, conservatory and harbor illustrations in [art](art/). The weekly report has [separate wide and portrait artwork](../demo/weekly/tide/). The films and earlier screen recordings retain their original illustrations. The web replay and Settings use the same sample data.
 
 The original seaside illustrations were generated for this independent fork with OpenAI image generation. The [desktop crops](../../../desktop-native/internal/checkins/scenes/) ship inside the app. [The web artwork](art/) and [font files and notices](type/) are served locally. The browser uses EB Garamond, Manrope and a subset of Noto Serif SC under the SIL Open Font License. Upstream sources are [EB Garamond](https://github.com/google/fonts/tree/main/ofl/ebgaramond), [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope) and [Noto Serif SC](https://github.com/google/fonts/tree/main/ofl/notoserifsc).
 

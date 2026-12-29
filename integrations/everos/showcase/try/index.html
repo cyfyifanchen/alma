@@ -49,7 +49,7 @@ html.embedded.fitted .mygo-window>canvas{touch-action:pan-y pinch-zoom;overscrol
  }
  try{
    const go=new Go();
-   const response=await fetch('demo.wasm.gz?ep05');
+   const response=await fetch('demo.wasm.gz?station');
    if(!response.ok)throw new Error('No build');
    const bytes=new Uint8Array(await response.arrayBuffer());
    const binary=bytes[0]===31&&bytes[1]===139 ?

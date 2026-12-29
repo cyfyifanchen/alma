@@ -32,14 +32,14 @@ func localScene(color, name string, x, y float32) scene {
 }
 
 var scenes = [...]scene{
-	localScene("#144D94", "morning", .74, .40),
-	localScene("#03597C", "noon", .79, .83),
-	localScene("#1C2F65", "dusk", .76, .58),
+	localScene("#073A83", "morning", .85, .57),
+	localScene("#07518B", "noon", .765, .565),
+	localScene("#152E6D", "dusk", .755, .58),
 }
 
 // Keep the face, train and skyline clear when the available height varies.
 func (s scene) crop(r ui.Rect) ui.Rect {
-	const aspect = 864.0 / 412.0
+	const aspect = 1040.0 / 585.0
 	w, h := max(r.W, r.H*aspect), max(r.H, r.W/aspect)
 	return ui.Rect{X: r.X - (w-r.W)*s.focusX, Y: r.Y - (h-r.H)*s.focusY, W: w, H: h}
 }
@@ -72,9 +72,9 @@ func Banner(c *ui.Context, moment int, stamp, label, title, description string, 
 	ink, text := ui.Hex(sc.color), ui.Hex("#FFFFFF")
 	width, _ := c.Size()
 	compact := width < 510
-	height, pad, size := float32(146), float32(21), float32(22)
+	height, pad, size := float32(166), float32(21), float32(23)
 	if compact {
-		height, pad, size = 112, 14, 18
+		height, pad, size = 124, 14, 18
 	} else if width < 680 {
 		// Keep the time with its AM/PM suffix in a narrow portrait view.
 		pad, size = 17, 19
@@ -85,11 +85,11 @@ func Banner(c *ui.Context, moment int, stamp, label, title, description string, 
 		// illustration belongs to the panel background, behind live text.
 		panel.Draw(func(pt *ui.Painter, r ui.Rect) {
 			pt.Clip(r, 12, func() {
-				scene := ui.Rect{X: r.X + .36*r.W, Y: r.Y, W: r.W * .64, H: r.H}
+				scene := ui.Rect{X: r.X + .19*r.W, Y: r.Y, W: r.W * .81, H: r.H}
 				pt.Image(art, sc.crop(scene), ui.Cover)
 				pt.FillGradient(r, ui.LinearGradient{
 					Angle: 90, Stops: []ui.GradientStop{
-						{Color: ink, At: 0}, {Color: ink, At: .4}, {Color: ink.Alpha(.90), At: .53}, {Color: ink.Alpha(0), At: .72},
+						{Color: ink, At: 0}, {Color: ink, At: .25}, {Color: ink.Alpha(.91), At: .48}, {Color: ink.Alpha(.68), At: .58}, {Color: ink.Alpha(0), At: .725},
 					},
 				}, 0)
 			})

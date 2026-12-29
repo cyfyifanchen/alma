@@ -47,6 +47,7 @@ const incoming = times.indexOf(new URL(location.href).searchParams.get('at'));
 
 function show(index) {
     current = index;
+    document.getElementById('local-clock').textContent = times[index].slice(0, 2) + ':' + times[index].slice(2);
     story.dataset.moment = String(index);
     chapters.forEach((chapter, i) => {
         chapter.hidden = moments[i].hidden = index !== i;
@@ -232,6 +233,8 @@ dialog.addEventListener('click', e => {
     if (e.target === dialog) dialog.close();
 });
 dialog.addEventListener('close', () => {
+    // A queued close event must not stop a new playback session.
+    if (dialog.open) return;
     resetLink();
     player.pause();
     player.currentTime = 0;

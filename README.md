@@ -1,9 +1,9 @@
 <p align="right"><strong>简体中文</strong> &nbsp;·&nbsp; <a href="README.en.md">English</a></p>
 
-[![Re:Alma ·「别写环比增长了。」来自这次模拟问候的原话节选。](integrations/everos/demo/weekly/window.jpg)](https://cyfyifanchen.github.io/alma/weekly/#film)
+[![Re:Alma · 那句「以后」，她还记得。下单量涨了 20%，已结算订单却跌了 12%。](integrations/everos/demo/weekly/window.jpg)](https://cyfyifanchen.github.io/alma/weekly/)
 
 <p align="center">
-  <a href="https://cyfyifanchen.github.io/alma/weekly/#film"><b>24 秒短片</b></a>　·　<a href="https://cyfyifanchen.github.io/alma/weekly/#try">在线改一句记忆</a>　·　<a href="integrations/everos/demo/weekly/study/README.md">复现实验</a>　·　<a href="#本地运行">本地运行</a>　·　<a href="https://cyfyifanchen.github.io/alma/zh/#reel">海边的一天</a>　·　<a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep06">下载成片</a>
+  <a href="https://cyfyifanchen.github.io/alma/weekly/#film"><b>24 秒短片</b></a>　·　<a href="https://cyfyifanchen.github.io/alma/weekly/#try">在线改一句记忆</a>　·　<a href="integrations/everos/demo/weekly/study/README.md">复现实验</a>　·　<a href="#本地运行">本地运行</a>　·　<a href="https://cyfyifanchen.github.io/alma/zh/">海边的一天</a>　·　<a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep06">下载成片</a>
 </p>
 
 # 跟 AI 说「以后」，我只想说一次。

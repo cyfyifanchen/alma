@@ -11,19 +11,19 @@
 <meta property="og:description" content="@@description@@">
 <meta property="og:type" content="website">
 <meta property="og:url" content="@@canonical@@">
-<meta property="og:image" content="https://cyfyifanchen.github.io/alma/media/seaside-@@code@@.jpg">
+<meta property="og:image" content="https://cyfyifanchen.github.io/alma/media/seaside-@@code@@.jpg?station">
 <meta property="og:image:alt" content="@@posterAlt@@">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://cyfyifanchen.github.io/alma/media/seaside-@@code@@.jpg">
+<meta name="twitter:image" content="https://cyfyifanchen.github.io/alma/media/seaside-@@code@@.jpg?station">
 <link rel="canonical" href="@@canonical@@">
 <link rel="alternate" hreflang="en" href="https://cyfyifanchen.github.io/alma/">
 <link rel="alternate" hreflang="zh-CN" href="https://cyfyifanchen.github.io/alma/zh/">
 <link rel="icon" href="@@root@@mark.svg?ep06" type="image/svg+xml">
 <link rel="preload" href="@@root@@type/@@font@@.woff2?ep06" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="@@root@@style.css?ep06">
-<script src="@@root@@story.js?ep06" defer></script>
+<link rel="stylesheet" href="@@root@@style.css?station">
+<script src="@@root@@story.js?station" defer></script>
 <noscript><style>.controls,.ask,.watch,#sample,#motion{display:none}.try figure{display:none}</style></noscript>
 </head>
 <body>
@@ -32,23 +32,24 @@
  <section class="story" id="story" data-moment="0" aria-label="@@headline@@">
   <div class="scenery" aria-hidden="true">
    <picture class="still current">
-    <source media="(max-aspect-ratio: 6/5)" srcset="@@root@@art/portrait.webp?ep06">
-    <img fetchpriority="high" src="@@root@@art/morning.webp" alt="">
+    <source media="(max-aspect-ratio: 9/10)" srcset="@@root@@art/train-tall.jpg">
+    <img fetchpriority="high" src="@@root@@art/train.jpg" alt="">
    </picture>
-   <picture class="still"><img loading="lazy" src="@@root@@art/noon.webp" alt=""></picture>
-   <picture class="still"><img loading="lazy" src="@@root@@art/dusk.webp" alt=""></picture>
+   <picture class="still"><img loading="lazy" src="@@root@@art/pool.jpg" alt=""></picture>
+   <picture class="still"><img loading="lazy" src="@@root@@art/evening.jpg" alt=""></picture>
   </div>
   <header class="bar">
-   <a class="identity" href="./"><img src="@@root@@mark.svg?ep06" width="32" height="32" alt="">Alma <span>×</span> EverOS</a>
+   <a class="identity" href="./"><img src="@@root@@mark.svg?ep06" width="32" height="32" alt="">Re:Alma</a>
    <nav aria-label="@@navigation@@">
     <a class="desktop" href="#try">@@experience@@</a>
-    <a class="desktop" href="@@root@@weekly/">@@weeklyFilm@@</a>
-    <a class="desktop" href="#memory">@@memory@@</a>
+    <a class="desktop weekly-nav" href="@@root@@weekly/">@@weeklyFilm@@</a>
+    <a class="desktop memory-nav" href="#memory">@@memory@@</a>
     <a class="language" aria-label="@@otherLabel@@" lang="@@otherCode@@" hreflang="@@otherCode@@" href="@@other@@">@@otherLang@@</a>
     <a class="repo" href="@@repo@@">GitHub <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 13 10-10m-9 0h9v9"/></svg></a>
    </nav>
   </header>
   <div class="opening">
+   <div class="episode"><span>@@coastal@@</span><i></i><time id="local-clock">09:30</time></div>
    <div id="chapters" aria-live="polite" aria-atomic="true">@@chapters@@</div>
    <a href="#compare" class="short-note">@@shortNote@@ <span>·</span> @@siteName@@</a>
    <div class="actions">
@@ -71,11 +72,11 @@
   <div class="prose">
    <div class="notes" aria-live="polite">@@moments@@</div>
    <a class="line watch" aria-haspopup="dialog" href="#film">@@demoWatch@@　00:30 <span>▷</span></a><br>
-   <a class="line expand" href="@@root@@try/?lang=@@code@@&amp;ep=05" target="_blank" rel="noopener">@@expand@@ <span>↗</span></a>
+   <a class="line expand" href="@@root@@try/?lang=@@code@@&amp;scene=coast" target="_blank" rel="noopener">@@expand@@ <span>↗</span></a>
    <p class="small">@@plansNote@@</p>
   </div>
   <figure>
-   <iframe id="sample" data-src="@@root@@try/?lang=@@code@@&amp;ep=05" title="@@sampleTitle@@" referrerpolicy="no-referrer"></iframe>
+   <iframe id="sample" data-src="@@root@@try/?lang=@@code@@&amp;scene=coast" title="@@sampleTitle@@" referrerpolicy="no-referrer"></iframe>
    <figcaption>@@scope@@</figcaption>
   </figure>
  </section>
@@ -117,7 +118,7 @@
   </div>
  </section>
  <section class="page build" id="build">
-  <a class="preview" href="@@root@@media/desktop-@@code@@.png?ep06"><img alt="@@desktopAlt@@" src="@@root@@media/desktop-@@code@@.png?ep06" loading="lazy" width="2000" height="1500"></a>
+  <a class="preview" href="@@root@@media/desktop-@@code@@.png?station"><img alt="@@desktopAlt@@" src="@@root@@media/desktop-@@code@@.png?station" loading="lazy" width="2000" height="1500"></a>
   <div class="prose">
    <h2>@@buildTitle@@</h2>
    <p>@@buildText@@</p>
@@ -127,7 +128,7 @@
  </section>
 </main>
 <footer>
- <img src="@@root@@art/dusk.webp" loading="lazy" alt="">
+ <img src="@@root@@art/evening.jpg" loading="lazy" alt="">
  <div class="page end">
   <div>
    <p class="identity">Alma <span>×</span> EverOS</p>

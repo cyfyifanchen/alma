@@ -1,9 +1,9 @@
 <p align="right"><a href="README.md">简体中文</a> &nbsp;·&nbsp; <strong>English</strong></p>
 
-[![Re:Alma · A second look at the weekly report](integrations/everos/demo/weekly/window.jpg)](https://cyfyifanchen.github.io/alma/weekly/#film)
+[![Re:Alma · She remembered what counts. Orders rose 20%. Settled orders fell 12%.](integrations/everos/demo/weekly/window-en.jpg)](https://cyfyifanchen.github.io/alma/weekly/)
 
 <p align="center">
-  <a href="https://cyfyifanchen.github.io/alma/weekly/#film"><b>24-second film</b></a> · <a href="https://cyfyifanchen.github.io/alma/weekly/#try">Try the replay</a> · <a href="integrations/everos/demo/weekly/study/README.md">Reproduce it</a> · <a href="#try-it">Install</a> · <a href="https://cyfyifanchen.github.io/alma/#reel">A day by the sea</a> · <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep06">Downloads</a>
+  <a href="https://cyfyifanchen.github.io/alma/weekly/#film"><b>24-second film</b></a> · <a href="https://cyfyifanchen.github.io/alma/weekly/#try">Try the replay</a> · <a href="integrations/everos/demo/weekly/study/README.md">Reproduce it</a> · <a href="#try-it">Install</a> · <a href="https://cyfyifanchen.github.io/alma/">A day by the sea</a> · <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep06">Downloads</a>
 </p>
 
 # I only want to say “from now on” once.

@@ -135,5 +135,9 @@ if __name__ == "__main__":
 
     weekly = dest / "weekly"
     weekly.mkdir(exist_ok=True)
+    shutil.copytree(ASSETS.parent / "weekly" / "tide", weekly / "tide", dirs_exist_ok=True)
     for name in ("index.html", "window.jpg", "weekly.jpg", "weekly-9x16.jpg", "weekly.mp4", "weekly-9x16.mp4"):
         shutil.copyfile(ASSETS.parent / "weekly" / name, weekly / name)
+
+    for license_file in (ASSETS.parent / "weekly").glob("*-OFL.txt"):
+        shutil.copyfile(license_file, weekly / license_file.name)
