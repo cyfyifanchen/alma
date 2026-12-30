@@ -319,7 +319,7 @@ h2 {
     height: 6px;
     animation-delay: -0.19s !important;
 }
-#music[aria-pressed='true'] i {
+#music:is(:hover, :focus-visible) i {
     height: 18px;
     animation: waveform 0.62s ease-in-out infinite alternate;
 }
@@ -529,17 +529,6 @@ h1 span {
     padding: 12px 18px;
     border-radius: 28px;
     background: #062958b5;
-}
-#hint {
-    position: absolute;
-    top: 105px;
-    right: var(--edge);
-    background: #072f61;
-    border-radius: 5px;
-    font-size: 14px;
-}
-#hint:not(:empty) {
-    padding: 8px 16px;
 }
 .scene.clean .top,
 .scene.clean .overture,

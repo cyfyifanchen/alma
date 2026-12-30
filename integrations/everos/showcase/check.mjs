@@ -118,7 +118,9 @@ async function check(language, width, height, focus) {
         }
         await page.locator('#close').click();
         await page.waitForFunction(() => !document.querySelector('dialog').open && document.querySelector('#film video').paused);
-        await page.locator('#story .watch').click();
+        const premiere = await page.locator('#story .watch').getAttribute('href');
+        assert.equal(new URL(premiere, page.url()).href, new URL(language === 'zh' ? 'film/' : 'film/en.html', base).href);
+        await page.locator('.end .watch[href="#reel"]').click();
         await page.waitForFunction(() => document.querySelector('#film video').currentTime > 0.1 && location.hash === '#reel');
         await page.locator('#close').click();
         assert.deepEqual(errors, []);

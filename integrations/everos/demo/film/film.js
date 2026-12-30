@@ -1,6 +1,6 @@
 'use strict';
 
-// The movie is a complete local file. The six stops are seek points in the same cut.
+// The film, effects and captions are local. Music stays in the official Suno player.
 (() => {
     const get = id => document.getElementById(id);
     const locale = document.documentElement.lang;
@@ -21,8 +21,6 @@
         frame.toggleAttribute('data-idle', value);
         movie.controls = !value;
         start.hidden = !value;
-        get('startlabel').textContent = movie.ended ? t('再看一次', 'Replay') : t('播放短片', 'Play film');
-        start.setAttribute('aria-label', get('startlabel').textContent);
     }
     function feedback(text = '') {
         message.textContent = text;
@@ -110,16 +108,77 @@
         movie.textTracks.addEventListener('change', subtitle);
         for (const key of ['playing', 'ended', 'seeked']) movie.addEventListener(key, subtitle);
     }
-    start.addEventListener('click', () => {
-        movie.currentTime = 0;
-        play();
-    });
-    movie.addEventListener('click', () => {
-        if (frame.hasAttribute('data-idle')) {
+    // The official frame is cross-origin. Focus can cue the picture once,
+    // but it cannot tell us whether Suno is playing, paused or buffering.
+    const hint = get('score-hint');
+    const invitation = hint.textContent;
+    const reset = get('rewind');
+    let suno = get('suno');
+    let paired = false;
+    let launchTimer, endTimer, focusCheck;
+    reset.hidden = false;
+
+    // Nested previews can move focus straight from the outer page to
+    // Suno, skipping this window's blur. Only watch a visible nested player.
+    function watchPreview() {
+        clearInterval(focusCheck);
+        if (window === window.top || document.hidden || paired) return;
+        focusCheck = setInterval(() => {
+            if (document.activeElement !== suno) return;
+            clearInterval(focusCheck);
+            followSuno();
+        }, 140);
+    }
+    window.addEventListener('pageshow', watchPreview);
+    window.addEventListener('pagehide', () => clearInterval(focusCheck));
+    document.addEventListener('visibilitychange', watchPreview);
+    function resetSong() {
+        clearTimeout(launchTimer);
+        clearTimeout(endTimer);
+        paired = false;
+        // Replacing the frame also stops the embed's automatic repeat.
+        const fresh = suno.cloneNode(false);
+        suno.replaceWith(fresh);
+        suno = fresh;
+        suno.addEventListener('focus', followSuno);
+        hint.textContent = invitation;
+        watchPreview();
+    }
+    function followSuno() {
+        if (paired) return;
+        clearTimeout(launchTimer);
+        launchTimer = setTimeout(() => {
+            if (document.activeElement !== suno || document.hidden || paired) return;
+            clearInterval(focusCheck);
+            paired = true;
+            movie.muted = true;
             movie.currentTime = 0;
             play();
-        }
+            hint.textContent = t('音乐和画面需分别暂停', 'Pause film and song separately');
+            // The 24 s picture ends on a still. Allow the tail of the 25 s
+            // track, even if the viewer pauses or scrubs the video.
+            endTimer = setTimeout(resetSong, 25000);
+        }, 90);
+    }
+    function rewind() {
+        resetSong();
+        movie.pause();
+        movie.muted = false;
+        movie.load();
+        idle(true);
+        feedback();
+        update();
+        subtitle();
+    }
+    window.addEventListener('blur', followSuno);
+    suno.addEventListener('focus', followSuno);
+    reset.addEventListener('click', rewind);
+    start.addEventListener('click', () => {
+        movie.currentTime = 0;
+        movie.muted = paired;
+        play();
     });
+
     movie.addEventListener('playing', () => {
         idle(false);
         feedback();

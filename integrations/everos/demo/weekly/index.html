@@ -49,9 +49,9 @@
     <a href="#record">原始对照</a>
    </nav>
    <div class="tools">
-    <button id="music" type="button" aria-pressed="false" aria-label="播放原声《云开那一刻》">
-     <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="track-label">听原声</span>
-    </button>
+    <a id="music" href="../film/" aria-label="看配乐版《上周那句话》，听 Suno《十点零五的海风》">
+     <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="track-label">听配乐</span>
+    </a>
     <a class="github" href="https://github.com/cyfyifanchen/alma">GitHub <svg><use href="#north"/></svg></a>
     <button class="menu" aria-label="打开导航" aria-expanded="false" aria-controls="nav-mobile"><i></i><i></i></button>
    </div>
@@ -65,9 +65,9 @@
    <h1><span>那句「以后」，</span><span>她还记得。</span></h1>
    <p>她提醒我，上周说好只算已结算的订单。<br>我把<strong>下降 12%</strong> 写成了<em>增长 20%</em>。</p>
    <div class="actions">
-    <a href="#film" id="see-film" aria-haspopup="dialog">
+    <a href="../film/" id="see-film">
      <span class="play-icon"><svg><use href="#play-symbol"/></svg></span>
-     <span>播放短片<small>00:24</small></span>
+     <span>看配乐版<small>00:24</small></span>
     </a>
     <a class="test-link" href="#try">改一句记忆 <svg><use href="#down"/></svg></a>
    </div>
@@ -80,10 +80,8 @@
    </div>
   </div>
   <button type="button" id="leave-art" hidden><svg><use href="#close-symbol"/></svg>退出全景</button>
-  <audio id="score" preload="none" src="tide/clouds.mp3"></audio>
-  <span id="hint" role="status"></span>
  </section>
- <noscript><p class="wrap">短片可直接下载。<a href="weekly.mp4">4:5 视频</a> · <a href="weekly-9x16.mp4">9:16 视频</a>。互动实验需要启用 JavaScript。</p></noscript>
+ <noscript><p class="wrap"><a href="../film/">播放新版短片</a>。互动实验需要启用 JavaScript。</p></noscript>
  <section id="try" class="experiment">
   <div class="wrap">
    <div class="tryTop">
@@ -192,7 +190,7 @@
   </div>
   <div class="screening">
    <div class="weekly-frame">
-    <video id="weekly-player" playsinline preload="metadata" aria-label="周报篇，配乐《云开那一刻》"></video>
+    <video id="weekly-player" playsinline preload="metadata" aria-label="周报篇存档"></video>
     <button type="button" id="start-film" aria-label="播放短片，打开声音">
      <span class="poster-type"><small>Re:Alma</small>差点写反的周报</span>
      <span class="play-icon"><svg><use href="#play-symbol"/></svg></span>
@@ -200,7 +198,7 @@
     </button>
    </div>
    <div class="program" id="program">
-    <p class="track-caption">Re:Alma　/　周报篇</p>
+    <p class="track-caption">Re:Alma　/　周报篇存档</p>
     <h2 id="weekly-title">差点写反的周报</h2>
     <p>上周约定的那句话，能帮今天的我改掉一个错误吗？</p>
     <nav aria-label="跳到片中这一刻" class="cues">
@@ -209,7 +207,7 @@
      <button data-time="8.9"><time>00:09</time><span>两版 Alma 的主动提醒</span><svg><use href="#play-symbol"/></svg></button>
      <button data-time="15.24"><time>00:15</time><span>改写或删除那条记忆</span><svg><use href="#play-symbol"/></svg></button>
     </nav>
-    <p class="credits">模拟回放　·　原声《云开那一刻》</p>
+    <p class="credits">早期回放　·　<a href="../film/">看新版配乐短片 ↗</a></p>
    </div>
   </div>
   <div class="film-base">
@@ -222,7 +220,7 @@
 <script src="tide/check.js"></script>
 <script src="tide/fixtures.js"></script>
 <script src="tide/replay.js"></script>
-<script src="tide/scene.js"></script>
-<script src="tide/screening.js"></script>
+<script src="tide/scene.js?ep07-a"></script>
+<script src="tide/screening.js?ep07-a"></script>
 </body>
 </html>

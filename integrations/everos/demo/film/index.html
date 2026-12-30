@@ -5,6 +5,10 @@
         <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
         <title>上周那句话 · Re:Alma — Alma × EverOS</title>
         <meta name="description" content="上周我说「待付款别算」。换个对话，Alma 还会在交稿前提醒我吗？" />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'self'; frame-src https://suno.com; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+        />
         <meta name="theme-color" content="#081e38" />
         <meta name="color-scheme" content="dark light" />
         <meta property="og:title" content="上周那句话 · Re:Alma" />
@@ -23,11 +27,11 @@
         <link rel="canonical" href="https://cyfyifanchen.github.io/alma/film/" />
         <link rel="alternate" hreflang="en" href="https://cyfyifanchen.github.io/alma/film/en.html" />
         <link rel="alternate" hreflang="zh-CN" href="https://cyfyifanchen.github.io/alma/film/" />
-        <link rel="stylesheet" href="film.css" />
-        <script src="film.js" defer></script>
+        <link rel="stylesheet" href="film.css?suno-a" />
+        <script src="film.js?suno-a" defer></script>
     </head>
     <body>
-        <a class="skip" href="#screen">跳到短片</a>
+        <a class="skip" href="#soundtrack">跳到短片</a>
         <main>
             <section class="theatre" id="film" aria-labelledby="title">
                 <header class="shell">
@@ -97,21 +101,7 @@
                                 <track src="ReAlma.en.vtt" kind="subtitles" srclang="en" label="English" />
                                 <a href="ReAlma-16x9.mp4">下载短片</a>
                             </video>
-                            <button type="button" class="start" id="start" hidden aria-label="播放 24 秒短片">
-                                <span class="playicon"
-                                    ><svg
-                                        class="icon"
-                                        aria-hidden="true"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        stroke-linejoin="round"
-                                        stroke-linecap="round"
-                                        stroke-width="1.85"
-                                    >
-                                        <path d="M6.5 3.8v16.4L20.2 12Z" fill="currentColor" stroke="none" /></svg></span
-                                ><span id="startlabel">播放短片</span><small>00:24</small>
-                            </button>
+                            <span class="runtime" aria-hidden="true">00:24</span>
                         </div>
                         <div id="feedback" role="status" hidden></div>
                         <div id="translation" lang="en" aria-live="off" hidden></div>
@@ -126,7 +116,50 @@
                     <div class="intro">
                         <div class="series" lang="en">Alma <span>×</span> EverOS</div>
                         <h1 id="title">上周那句话</h1>
-                        <p class="hook">上周我说「待付款别算」。<wbr>换了对话，<wbr>Alma 还会在交稿前提醒我吗？</p>
+                        <p class="hook">上周我说「待付款别算」。<br />换个对话，Alma 还会在交稿前提醒我吗？</p>
+                        <section class="soundtrack" id="soundtrack" aria-label="配乐放映">
+                            <div class="score-heading">
+                                <strong id="score-hint" role="status">点 Suno 的播放键，听配乐看短片</strong>
+                                <a
+                                    href="https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label="在 Suno 打开《十点零五的海风》A 版"
+                                    >原曲 ↗</a
+                                >
+                            </div>
+                            <div class="record">
+                                <iframe
+                                    id="suno"
+                                    title="Suno · 十点零五的海风 · A 版"
+                                    src="https://suno.com/embed/1867da43-efb7-4d1a-a315-080f2efc70a1"
+                                    width="760"
+                                    height="240"
+                                    allow="autoplay; encrypted-media; fullscreen"
+                                    allowfullscreen
+                                    loading="lazy"
+                                    referrerpolicy="strict-origin-when-cross-origin"
+                                ></iframe>
+                            </div>
+                            <div class="score-bar">
+                                <span>Suno v6.1 Preview <small>· A 版</small></span>
+                                <button type="button" id="start" hidden>单独看画面</button>
+                                <button type="button" id="rewind" hidden>
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        class="icon"
+                                        aria-hidden="true"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="1.8"
+                                    >
+                                        <path d="M3 4v6h6M3 10a9 9 0 1 1 2.4 8.1" /></svg
+                                    >重置
+                                </button>
+                            </div>
+                        </section>
                         <div class="actions">
                             <a class="try" href="https://cyfyifanchen.github.io/alma/weekly/#try"
                                 >改一句记忆
@@ -155,7 +188,7 @@
                                 >
                                     <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
                                 </svg>
-                                下载 X 版 <small>4:5</small></a
+                                环境音 MP4 <small>4:5</small></a
                             >
                         </div>
                         <div class="credit">
@@ -168,7 +201,7 @@
                         <button type="button" id="wide" aria-pressed="true"><i></i>16:9</button>
                         <button type="button" id="tall" aria-pressed="false"><i></i>4:5</button>
                     </div>
-                    <span>模拟订单回放 · 环境音 · 内嵌中文</span>
+                    <span>模拟订单回放 · 下载版保留环境音</span>
                     <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07"
                         >成片与字幕<svg
                             class="icon"
@@ -311,7 +344,7 @@ integrations/everos/run.sh pnpm dev</code></pre>
             <div class="shell">
                 <a href="#film"><img src="mark.svg" width="26" height="26" alt="" />Re:Alma</a>
                 <a href="ReAlma-16x9.mp4" download
-                    >下载横版
+                    >横版 · 环境音
                     <svg
                         class="icon"
                         aria-hidden="true"

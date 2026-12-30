@@ -1,10 +1,18 @@
 # 上周那句话
 
-[播放 24 秒短片](https://cyfyifanchen.github.io/alma/film/) · [English screening](https://cyfyifanchen.github.io/alma/film/en.html) · [改一句记忆](https://cyfyifanchen.github.io/alma/weekly/#try) · [下载成片和字幕](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07)
+[播放配乐版 · 24 秒](https://cyfyifanchen.github.io/alma/film/) · [English screening](https://cyfyifanchen.github.io/alma/film/en.html) · [改一句记忆](https://cyfyifanchen.github.io/alma/weekly/#try) · [下载成片和字幕](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07)
 
 [![海边车站的翻牌上，下单量上涨 20%，已结算订单下降 12%。](poster-16x9.jpg)](https://cyfyifanchen.github.io/alma/film/)
 
 基于 [@yetone 的 Alma](https://github.com/yetone/alma)，我接入了 [EverOS](https://github.com/EverMind-AI/EverOS)，做了这个独立版本 Re:Alma。上周我只说了一遍「待付款别算」。这周换了对话，我想知道交稿前的那次主动问候还能不能用上这句话。
+
+## 听配乐看短片
+
+在[放映页](https://cyfyifanchen.github.io/alma/film/)点 Suno 播放器里的白色播放键。[《十点零五的海风》](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1) 是用 Suno v6.1 Preview 生成的 A 版，由 Suno 在线播放。画面长 24 秒，音乐约 25 秒，最后一秒留给海边的夜景。
+
+浏览器首次把焦点交给 Suno 播放器时，页面从头播放静音画面。两个播放器独立运行，网络缓冲可能让起点有偏差。暂停需要分别操作。点「重置」可以重新开始。为避免原曲循环，配乐开始约 25 秒后，页面会重新载入播放器。网络受限时可以点「单独看画面」播放带环境音的影片。
+
+仓库和下载包里都没有这首歌的音频文件，代码许可不涵盖歌曲。个人非商业分享可参考 [Suno 的使用说明](https://help.suno.com/en/articles/9601601)。
 
 ## 跟着短片试一次
 
@@ -41,6 +49,8 @@ node weekly-review/check.cjs previews/closed.json orders.csv 2026-12-24
 node --test verify.test.cjs assets.test.cjs ../../film/film.test.cjs
 ```
 
+安装仓库开发依赖后，还可以在当前目录运行 `node --test ../../film/soundtrack.test.cjs`，离线检查联播，重置和重播。
+
 第一条复算已结算订单，结果是 −12%。第二条使用包含待付款的新规则，结果是 +20%。第三条删除选择后返回 `confirm`，第四条在周报已交时返回 `skip`。这些检查由示例程序执行，没有接管默认问候。影片使用模拟数据和离线回放，没有向任何人发送消息。不同模型和配置可能得出不同结论，完整配置在另一次回放里也曾算错百分比。
 
 ## 成片
@@ -50,11 +60,13 @@ node --test verify.test.cjs assets.test.cjs ../../film/film.test.cjs
 | 手机信息流 | [1080 × 1350 · 4:5](ReAlma-X-4x5.mp4) | [封面](poster-4x5.jpg) |
 | 桌面和投屏 | [1920 × 1080 · 16:9](ReAlma-16x9.mp4) | [封面](poster-16x9.jpg) |
 
-两版都是 24 秒，30 fps，H.264 和 AAC 立体声。画面自带中文，公开音轨只有海浪，翻牌，打票和列车等音效。两版共用[中文 SRT](ReAlma.zh-CN.srt) 和 [English SRT](ReAlma.en.srt)。在本目录运行 `python3 -m http.server 8000 --bind 127.0.0.1` 即可从本机预览播放页。[校验文件](SHA256SUMS) 可用 `shasum -a 256 -c SHA256SUMS` 检查。
+两版都是 24 秒，30 fps，H.264 和 AAC 立体声。画面自带中文，MP4 音轨只有海浪，翻牌，打票和列车等音效。两版共用[中文 SRT](ReAlma.zh-CN.srt) 和 [English SRT](ReAlma.en.srt)。在本目录运行 `python3 -m http.server 8000 --bind 127.0.0.1` 即可从本机预览播放页。[校验文件](SHA256SUMS) 可用 `shasum -a 256 -c SHA256SUMS` 检查。
 
 沿用 Re:Alma 海岸插画。界面来自 Alma 原生 MyGo 设置页，加载了上述模拟记录。镜头移动，指针，车票，站牌和数字动画是后期制作。音效由 OpenAI Sound 生成并剪辑。页面使用本地字体，[许可文件](fonts.txt) 随页面一同提供。
 
 ## English
+
+Press play on Suno to watch with [Sea Breeze at 10:05](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1), take A. The MP4 downloads contain ambient sound and effects only. The two players start together on first focus. Pause them separately. Reset starts a fresh session. The embedded player reloads after about 25 seconds to avoid looping. The music stays on Suno and is outside the code license.
 
 [Watch with English subtitles](https://cyfyifanchen.github.io/alma/film/en.html) or [follow the setup guide](../../README.md#run-the-fork). Run `export ALMA_EVEROS_INDEX=0` before the final launcher command to use the Markdown-only configuration. Enable memory, automatic retrieval, summaries and personal check-ins. Save your rule, then open **Settings → Check-ins → My chat → Preview now** before switching chats.
 

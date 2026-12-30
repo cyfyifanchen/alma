@@ -1,19 +1,10 @@
 'use strict';
 (() => {
     const scene = document.querySelector('.scene');
-    const music = document.getElementById('music'),
-        score = document.getElementById('score');
     const menu = document.querySelector('.menu'),
         links = document.getElementById('nav-mobile');
     const enter = document.getElementById('unveil'),
         leave = document.getElementById('leave-art');
-    const hint = document.getElementById('hint');
-    let clear;
-    function message(s) {
-        hint.textContent = s;
-        clearTimeout(clear);
-        clear = setTimeout(() => (hint.textContent = ''), 2700);
-    }
     function toggleMenu(show) {
         links.hidden = !show;
         menu.setAttribute('aria-label', show ? '关闭导航' : '打开导航');
@@ -45,27 +36,6 @@
     window.addEventListener('hashchange', () => {
         if (!leave.hidden) bare(false);
     });
-    function updateSound() {
-        music.setAttribute('aria-pressed', String(!score.paused));
-        music.setAttribute('aria-label', (score.paused ? '播放' : '暂停') + '原声《云开那一刻》');
-        music.querySelector('.track-label').textContent = score.paused ? '听原声' : '暂停原声';
-    }
-    music.onclick = () => {
-        if (!score.paused) {
-            score.pause();
-            return;
-        }
-        score
-            .play()
-            .then(() => message('原声《云开那一刻》'))
-            .catch(() => message('原声暂时无法播放，请稍后重试'));
-    };
-    for (const e of ['play', 'pause', 'ended']) score.addEventListener(e, updateSound);
-    document.addEventListener('visibilitychange', () => {
-        if (document.hidden) score.pause();
-    });
-    window.addEventListener('pagehide', () => score.pause());
-
     // Water glints follow the artwork, even when object-fit crops a narrow viewport.
     const canvas = document.getElementById('air'),
         ctx = canvas.getContext('2d');

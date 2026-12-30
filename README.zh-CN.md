@@ -3,13 +3,15 @@
 <a href="https://cyfyifanchen.github.io/alma/film/">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="integrations/everos/demo/film/poster-16x9.jpg">
-    <img src="integrations/everos/demo/film/teaser.webp" width="100%" alt="上周那句话 · 基于 @yetone 的 Alma，接入 EverOS。点击播放 24 秒短片。">
+    <img src="integrations/everos/demo/film/teaser.webp" width="100%" alt="上周那句话 · 基于 @yetone 的 Alma，接入 EverOS。点击进入 24 秒配乐放映页。">
   </picture>
 </a>
 
 <p align="center">
-  <a href="https://cyfyifanchen.github.io/alma/film/"><b>▶ 看《上周那句话》 · 24 秒</b></a>　·　<a href="https://cyfyifanchen.github.io/alma/weekly/#try">在线改一句记忆</a>　·　<a href="integrations/everos/demo/film/README.md">跟着做一遍</a>　·　<a href="#本地运行">本地运行</a>　·　<a href="https://cyfyifanchen.github.io/alma/zh/">海边的一天</a>　·　<a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07">成片与字幕</a>
+  <a href="https://cyfyifanchen.github.io/alma/film/"><b>▶ 看《上周那句话》配乐版 · 24 秒</b></a>　·　<a href="https://cyfyifanchen.github.io/alma/weekly/#try">在线改一句记忆</a>　·　<a href="integrations/everos/demo/film/README.md">跟着做一遍</a>　·　<a href="#本地运行">本地运行</a>　·　<a href="https://cyfyifanchen.github.io/alma/zh/">海边的一天</a>　·　<a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07">MP4 与字幕</a>
 </p>
+
+在放映页点 Suno 的白色播放键，和短片一起听[《十点零五的海风》](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1) A 版。下载的 MP4 保留海浪和列车声。
 
 # 跟 AI 说「以后」，我只想说一次。
 
@@ -89,13 +91,13 @@
 - **[主动跟进](electron/personal/checkInMemory.ts)**　结合原始消息时间排列优先级，识别改期、完成、取消、拒绝提醒和上次未回复等情况。
 
 <details>
-<summary>海边的一天 · 发布片、操作实录与素材包</summary>
+<summary>EP06 存档 ·《海边的一天》短片，操作实录与素材包</summary>
 
 [![切换三个时刻的无声录屏节选](integrations/everos/demo/check-ins/demo-zh.gif)](https://cyfyifanchen.github.io/alma/zh/#film)
 
 [竖版发布片](integrations/everos/demo/check-ins/ReAlma-Film-zh-9x16.mp4) · [横版发布片](integrations/everos/demo/check-ins/ReAlma-Film-zh-16x9.mp4) · [15 秒竖版故事](integrations/everos/demo/check-ins/ReAlma-Story-zh-9x16.mp4) · [三格对比](integrations/everos/demo/check-ins/compare-zh.jpg) · [竖版实录](integrations/everos/demo/check-ins/ReAlma-Demo-zh-4x5.mp4) · [横版实录](integrations/everos/demo/check-ins/ReAlma-Demo-zh-16x9.mp4) · [离线示例和素材包](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep06)
 
-24 秒的《海边的一天》沿用海岸插画，配上原创音乐《云开那一刻》。列车过桥，天色渐暗，已经取消的复盘没有再出现。30 秒无声实录展示运行中的 Go 组件、模型原文和生成请求数。[制作与复现](integrations/everos/showcase/)
+上一期《海边的一天》沿用海岸插画，保留了当时的配乐。列车过桥，天色渐暗，已经取消的复盘没有再出现。30 秒无声实录展示运行中的 Go 组件，模型原文和生成请求数。[制作与复现](integrations/everos/showcase/)
 
 </details>
 

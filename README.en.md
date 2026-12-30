@@ -8,8 +8,10 @@
 </a>
 
 <p align="center">
-  <a href="https://cyfyifanchen.github.io/alma/film/en.html"><b>▶ Watch the 24-second film</b></a> · <a href="https://cyfyifanchen.github.io/alma/weekly/#try">Try the replay</a> · <a href="integrations/everos/demo/film/README.md#english">Follow along</a> · <a href="#try-it">Install</a> · <a href="https://cyfyifanchen.github.io/alma/">A day by the sea</a> · <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07">Films and captions</a>
+  <a href="https://cyfyifanchen.github.io/alma/film/en.html"><b>▶ Watch with music · 24s</b></a> · <a href="https://cyfyifanchen.github.io/alma/weekly/#try">Try the replay</a> · <a href="integrations/everos/demo/film/README.md#english">Follow along</a> · <a href="#try-it">Install</a> · <a href="https://cyfyifanchen.github.io/alma/">A day by the sea</a> · <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07">MP4s and captions</a>
 </p>
+
+Press play on Suno to watch with [Sea Breeze at 10:05](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1), take A. The MP4 downloads contain ambient sound and effects only.
 
 # I only want to say “from now on” once.
 
@@ -93,7 +95,7 @@ Choose **Sample day** to explore without an account or a model. [Morning](integr
 
 [Vertical film](integrations/everos/demo/check-ins/ReAlma-Film-en-9x16.mp4) · [Wide film](integrations/everos/demo/check-ins/ReAlma-Film-en-16x9.mp4) · [15s story](integrations/everos/demo/check-ins/ReAlma-Story-en-9x16.mp4) · [Three scenes](integrations/everos/demo/check-ins/compare-en.jpg) · [Portrait demo](integrations/everos/demo/check-ins/ReAlma-Demo-en-4x5.mp4) · [Wide demo](integrations/everos/demo/check-ins/ReAlma-Demo-en-16x9.mp4) · [Offline sample and media kit](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep06)
 
-The original seaside illustrations return in **A day by the sea**, a 24-second film with a passing train and an original score, *When the Clouds Part*. The silent 30-second recording shows the running Go view, saved model responses and scheduler counts. [Production notes](integrations/everos/showcase/)
+The earlier 24-second film **A day by the sea** keeps its original score in the EP06 archive. The silent 30-second recording shows the running Go view, saved model responses and scheduler counts. [Production notes](integrations/everos/showcase/)
 
 </details>
 

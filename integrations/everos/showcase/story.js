@@ -220,7 +220,7 @@ function followHash() {
     if (location.hash === '#try') loadSample();
     if (location.hash === '#method') document.getElementById('method').open = true;
 }
-for (const link of [...document.querySelectorAll('.watch'), ...editions]) {
+for (const link of [...document.querySelectorAll('.watch[href^="#"]'), ...editions]) {
     link.addEventListener('click', event => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();

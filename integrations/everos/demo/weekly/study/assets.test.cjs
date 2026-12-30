@@ -36,10 +36,20 @@ test('both browser examples contain the original ledgers, prompts and results', 
 
 test('the page loads the offline verifier and recordings before the replay', () => {
     const html = read('../index.html');
-    const scripts = Array.from(html.matchAll(/<script\s+src="([^"]+)"/g), m => m[1]);
+    const scripts = Array.from(html.matchAll(/<script\s+src="([^"]+)"/g), m => m[1].split('?')[0]);
     assert.deepEqual(scripts.slice(0, 3), ['tide/check.js', 'tide/fixtures.js', 'tide/replay.js']);
-    for (const asset of scripts.concat(['tide/story.css', 'tide/harbor.jpg', 'tide/harbor-tall.jpg', 'tide/clouds.mp3'])) {
-        assert.ok(html.includes('"' + asset + '"'));
+    for (const asset of scripts.concat(['tide/story.css', 'tide/harbor.jpg', 'tide/harbor-tall.jpg'])) {
+        assert.ok(scripts.includes(asset) || html.includes('"' + asset + '"'));
         assert.ok(readFileSync(path.join(__dirname, '..', asset)).length);
     }
+});
+
+test('both weekly premiere links open the scored film and no longer load the old standalone song', () => {
+    const html = read('../index.html');
+    for (const id of ['music', 'see-film']) {
+        const link = html.match(new RegExp('<a [^>]*id="' + id + '"[^>]*>'))?.[0];
+        assert.ok(link?.includes('href="../film/"'), id);
+    }
+    assert.doesNotMatch(html + read('../tide/scene.js') + read('../tide/screening.js'), /<audio|clouds\.mp3|getElementById\('score'\)/i);
+    assert.match(read('../tide/screening.js'), /location\.hash === '#film'/);
 });

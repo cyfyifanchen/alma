@@ -1,6 +1,6 @@
 # Re:Alma
 
-[Launch film](https://cyfyifanchen.github.io/alma/#reel) · [Screen recording](https://cyfyifanchen.github.io/alma/#film) · [Interactive replay](https://cyfyifanchen.github.io/alma/#try) · [中文](https://cyfyifanchen.github.io/alma/zh/) · [Presentation view](https://cyfyifanchen.github.io/alma/?view=focus)
+[Watch with Suno](https://cyfyifanchen.github.io/alma/film/en.html) · [Coastal archive](https://cyfyifanchen.github.io/alma/#reel) · [Screen recording](https://cyfyifanchen.github.io/alma/#film) · [Interactive replay](https://cyfyifanchen.github.io/alma/#try) · [中文](https://cyfyifanchen.github.io/alma/zh/) · [Presentation view](https://cyfyifanchen.github.io/alma/?view=focus)
 
 Select a time, press the left or right arrow keys on the timeline, or swipe across a scene on a phone. The scene and the embedded **Sample day** view stay in sync. A link with `?at=1330` or `?at=1730` opens directly at that check. Each film has its own **Copy link** action. Direct links open quietly, with a poster if autoplay is blocked.
 
@@ -71,10 +71,10 @@ python3 integrations/everos/showcase/subset.py "$NOTO_SERIF_SC_TTF"
 
 ## Weekly report
 
-[Play the 24-second film](https://cyfyifanchen.github.io/alma/weekly/#film) or [change the saved decision](https://cyfyifanchen.github.io/alma/weekly/#try). The renderer copies the public films and interactive example from [the weekly report folder](../demo/weekly/). The [replay guide](../demo/weekly/study/README.md) covers the synthetic orders, model outputs, limitations and local checks.
+[Watch with Suno](https://cyfyifanchen.github.io/alma/film/en.html), [open the earlier film](https://cyfyifanchen.github.io/alma/weekly/#film) or [change the saved decision](https://cyfyifanchen.github.io/alma/weekly/#try). The renderer copies the public films and interactive example from [the weekly report folder](../demo/weekly/). The [replay guide](../demo/weekly/study/README.md) covers the synthetic orders, model outputs, limitations and local checks.
 
 ## Launch film
 
-[What you said last week](https://cyfyifanchen.github.io/alma/film/en.html) follows the Markdown-only run. The desktop and mobile compositions share the same 24-second timeline. [Open the Chinese player](https://cyfyifanchen.github.io/alma/film/) or [check the evidence and MP4s](../demo/film/README.md). The site build copies the public player and both cuts from `../demo/film/` into `film/`. It does not require a local model or an audio service.
+[What you said last week](https://cyfyifanchen.github.io/alma/film/en.html) follows the Markdown-only run. The desktop and mobile compositions share the same 24-second timeline. [Open the Chinese player](https://cyfyifanchen.github.io/alma/film/) or [check the evidence and MP4s](../demo/film/README.md). The site build copies the public player and both cuts from `../demo/film/` into `film/`. Music comes from the official [Suno player](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1). The video files play independently with ambient sound. The site build, chapters, captions and local data checks need no Suno connection.
 
 Run `node --test integrations/everos/demo/film/film.test.cjs` from the repository root to check the media, captions and source claims.

@@ -34,7 +34,6 @@ async function visit(engine, w, h) {
         await page.goto(wk, { waitUntil: 'domcontentloaded' });
         await page.evaluate(() => document.fonts.ready);
         assert.equal(await at('#air-control').getAttribute('aria-pressed'), 'false');
-        assert(await at('#score').evaluate(e => e.paused));
         await tap('#air-control');
         assert.equal(await at('#air-control').getAttribute('aria-pressed'), 'true');
         await tap('#air-control');
@@ -48,14 +47,9 @@ async function visit(engine, w, h) {
             await page.keyboard.press('Escape');
             assert(await at('#nav-mobile').isHidden());
         }
-        step = 'score';
-        await tap('#music');
-        await page.waitForFunction(() => document.getElementById('score').currentTime > 0.05);
-        await tap('#see-film');
-        await filmPlaying(0.25);
-        assert(await at('#score').evaluate(e => e.paused));
-        await tap('#dismiss-film');
-        await page.waitForFunction(() => !location.hash);
+        step = 'current film';
+        for (const id of ['#music', '#see-film']) assert.equal(await at(id).getAttribute('href'), '../film/');
+        assert.equal(await at('audio').count(), 0);
         step = 'direct link';
         await page.goto(wk + '#film');
         await at('#film[open]').waitFor();
@@ -132,7 +126,7 @@ async function visit(engine, w, h) {
         console.log(
             engine,
             w,
-            'PASS audio, film chapter, switch',
+            'PASS soundtrack links, archived film chapter, switch',
             first[1].toFixed(2),
             next[1].toFixed(2),
             'edit, delete, closure, two ledgers, no runtime errors'

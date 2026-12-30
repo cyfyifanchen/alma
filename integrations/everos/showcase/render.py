@@ -143,7 +143,7 @@ if __name__ == "__main__":
     for license_file in (ASSETS.parent / "weekly").glob("*-OFL.txt"):
         shutil.copyfile(license_file, weekly / license_file.name)
 
-    # Publish only the self-contained player and its signed-off media.
+    # Only allow the public player and local film assets. Suno streams its own music.
     # Keep source tests, documentation, and local review artefacts out of Pages.
     film = dest / "film"
     film.mkdir(exist_ok=True)

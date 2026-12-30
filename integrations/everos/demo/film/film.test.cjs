@@ -9,15 +9,15 @@ const bytes = file => readFileSync(join(__dirname, file));
 const read = file => bytes(file).toString('utf8');
 const study = file => read('../weekly/study/' + file);
 
-test('both public players refer to local assets and the same timeline', () => {
+test('both players use the same local film assets and timeline', () => {
     const js = read('film.js');
     const css = read('film.css');
     for (const file of ['index.html', 'en.html']) {
         const html = read(file);
         for (const [, asset] of html.matchAll(/(?:src|poster|href)="([^"]+)"/g)) {
             if (asset.startsWith('#') || asset.startsWith('https://')) continue;
-            assert.match(asset, /^[\w.-]+$/);
-            assert.ok(bytes(asset).length > 0, asset);
+            assert.match(asset, /^[\w.-]+(?:\?suno-a)?$/);
+            assert.ok(bytes(asset.split('?')[0]).length > 0, asset);
         }
         assert.deepEqual(
             [...html.matchAll(/data-at="([\d.]+)"/g)].map(m => Number(m[1])),
@@ -26,13 +26,33 @@ test('both public players refer to local assets and the same timeline', () => {
         assert.match(html, /export ALMA_EVEROS_INDEX=0\nintegrations\/everos\/run\.sh pnpm dev/);
         assert.match(html, /weekly\/#try/);
         assert.match(html, /github\.com\/yetone\/alma/);
-        assert.doesNotMatch(html + css + js, /<iframe|<audio|autoplay|\/Users\/|suno\.com|data:audio|\.mp3|\.wav/i);
+        assert.doesNotMatch(html + css + js, /<audio|<video[^>]*autoplay|\/Users\/|data:audio|\.(?:mp3|wav|ogg|m4a|flac)|suno\.ai/i);
     }
     for (const [, asset] of css.matchAll(/url\(['"]?([\w.-]+)['"]?\)/g)) assert.ok(bytes(asset).length);
     for (const asset of ['ReAlma-16x9.mp4', 'ReAlma-X-4x5.mp4', 'poster-4x5.jpg', 'poster-16x9.jpg']) {
         assert.ok(js.includes(asset));
         assert.ok(bytes(asset).length);
     }
+});
+
+test('the sole external player and the credit refer to the selected Suno take', () => {
+    const take = '1867da43-efb7-4d1a-a315-080f2efc70a1';
+    for (const file of ['index.html', 'en.html']) {
+        const html = read(file);
+        const frames = html.match(/<iframe\b[^>]*>/g);
+        assert.equal(frames.length, 1);
+        assert.ok(frames[0].includes('src="https://suno.com/embed/' + take + '"'));
+        assert.match(frames[0], /title="Suno [^"]+"/);
+        assert.match(frames[0], /loading="lazy"/);
+        assert.match(html, /frame-src https:\/\/suno.com; media-src 'self'/);
+        assert.deepEqual(
+            [...html.matchAll(/src="(https?:[^"]+)"/g)].map(m => m[1]),
+            ['https://suno.com/embed/' + take]
+        );
+        assert.ok(html.includes('href="https://suno.com/song/' + take + '"'));
+        for (const id of ['rewind', 'start', 'score-hint', 'suno']) assert.equal(html.split('id="' + id + '"').length, 2);
+    }
+    assert.doesNotMatch(read('film.js'), /https?:|postMessage|contentWindow|contentDocument|new Audio\(|fetch\(/);
 });
 
 test('both H.264/AAC exports are fast-start MP4s and match the release checksums', () => {
