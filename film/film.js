@@ -7,7 +7,6 @@
     const t = (zh, en) => (locale === 'en' ? en : zh);
     const movie = get('movie');
     const frame = get('screen');
-    const start = get('start');
     const message = get('feedback');
     const stops = Array.from(document.querySelectorAll('[data-at]'));
     const rail = document.querySelector('.lineup');
@@ -17,29 +16,22 @@
     };
     let view = '';
     let version = 0;
-    function idle(value) {
-        frame.toggleAttribute('data-idle', value);
-        movie.controls = !value;
-        start.hidden = !value;
-    }
     function feedback(text = '') {
         message.textContent = text;
         message.hidden = !text;
     }
     async function play() {
         const original = version;
-        idle(false);
         feedback();
         try {
             await movie.play();
-        } catch (error) {
-            if (original !== version || error.name === 'AbortError') return;
-            if (movie.paused) idle(true);
-            feedback(t('无法播放时，可以下载下方的 MP4。', 'If playback fails, download the MP4 below.'));
+        } catch {
+            if (original === version && phase === 'playing') playbackFailed();
         }
     }
     function update() {
         const time = movie.currentTime;
+        get('clock').textContent = '00:' + String(Math.min(24, Math.floor(time || 0))).padStart(2, '0');
         const active = stops.filter(button => time >= Number(button.dataset.at) - 0.01).pop() || stops[0];
         for (const button of stops) {
             if (button === active) button.setAttribute('aria-current', 'step');
@@ -91,7 +83,6 @@
             else track.mode = 'disabled';
         }
         feedback();
-        idle(!resume && !playing);
         if (playing) play();
         update();
     }
@@ -108,93 +99,138 @@
         movie.textTracks.addEventListener('change', subtitle);
         for (const key of ['playing', 'ended', 'seeked']) movie.addEventListener(key, subtitle);
     }
-    // The official frame is cross-origin. Focus can cue the picture once,
-    // but it cannot tell us whether Suno is playing, paused or buffering.
+    // The real Suno button is the only transport. We cannot inspect or control
+    // its cross-origin document. A pointer press transfers focus to the frame.
+    // Release that focus after the gesture so the next press can cue a pause.
     const hint = get('score-hint');
     const invitation = hint.textContent;
     const reset = get('rewind');
     let suno = get('suno');
-    let paired = false;
-    let launchTimer, endTimer, focusCheck;
+    const trackLength = 25000;
+    let phase = 'ready';
+    let spent = 0;
+    let began = 0;
+    let cueTimer, releaseTimer, endTimer, previewWatch;
+    let tabUntil = 0;
+    let handling = false;
     reset.hidden = false;
+    movie.muted = true;
+    state('ready', invitation);
 
-    // Nested previews can move focus straight from the outer page to
-    // Suno, skipping this window's blur. Only watch a visible nested player.
-    function watchPreview() {
-        clearInterval(focusCheck);
-        if (window === window.top || document.hidden || paired) return;
-        focusCheck = setInterval(() => {
-            if (document.activeElement !== suno) return;
-            clearInterval(focusCheck);
-            followSuno();
-        }, 140);
+    function state(next, text) {
+        phase = next;
+        frame.dataset.state = next;
+        hint.textContent = text;
     }
-    window.addEventListener('pageshow', watchPreview);
-    window.addEventListener('pagehide', () => clearInterval(focusCheck));
-    document.addEventListener('visibilitychange', watchPreview);
-    function resetSong() {
-        clearTimeout(launchTimer);
+    function rewindSong() {
+        clearTimeout(cueTimer);
+        clearTimeout(releaseTimer);
         clearTimeout(endTimer);
-        paired = false;
-        // Replacing the frame also stops the embed's automatic repeat.
+        handling = false;
+        spent = 0;
         const fresh = suno.cloneNode(false);
         suno.replaceWith(fresh);
         suno = fresh;
-        suno.addEventListener('focus', followSuno);
-        hint.textContent = invitation;
-        watchPreview();
-    }
-    function followSuno() {
-        if (paired) return;
-        clearTimeout(launchTimer);
-        launchTimer = setTimeout(() => {
-            if (document.activeElement !== suno || document.hidden || paired) return;
-            clearInterval(focusCheck);
-            paired = true;
-            movie.muted = true;
-            movie.currentTime = 0;
-            play();
-            hint.textContent = t('音乐和画面需分别暂停', 'Pause film and song separately');
-            // The 24 s picture ends on a still. Allow the tail of the 25 s
-            // track, even if the viewer pauses or scrubs the video.
-            endTimer = setTimeout(resetSong, 25000);
-        }, 90);
+        suno.addEventListener('focus', scheduleCue);
     }
     function rewind() {
-        resetSong();
+        rewindSong();
         movie.pause();
-        movie.muted = false;
         movie.load();
-        idle(true);
+        state('ready', invitation);
         feedback();
         update();
         subtitle();
     }
-    window.addEventListener('blur', followSuno);
-    suno.addEventListener('focus', followSuno);
+    // Reset only after 25 seconds of play, not 25 seconds of wall time.
+    // Suno otherwise loops over the last frame. Keep that frame for replay.
+    function finish() {
+        if (phase !== 'playing') return;
+        rewindSong();
+        movie.pause();
+        if (movie.readyState && movie.currentTime < 23.95) movie.currentTime = 23.98;
+        state('finished', t('点白色播放键重播', 'Press play to watch again'));
+        update();
+        subtitle();
+    }
+    function togglePicture() {
+        if (phase === 'playing') {
+            clearTimeout(endTimer);
+            spent += performance.now() - began;
+            movie.pause();
+            state('paused', t('已暂停 · 点白色键继续', 'Paused · press play to resume'));
+            return;
+        }
+        if (phase !== 'paused') {
+            spent = 0;
+            movie.currentTime = 0;
+        }
+        began = performance.now();
+        state('playing', t('点同一个键暂停', 'Press the same button to pause'));
+        if (!movie.ended || spent === 0) play();
+        endTimer = setTimeout(finish, Math.max(0, trackLength - spent));
+    }
+    function scheduleCue() {
+        if (handling) return;
+        clearTimeout(cueTimer);
+        cueTimer = setTimeout(() => {
+            if (document.hidden || document.activeElement !== suno || handling || performance.now() < tabUntil) return;
+            handling = true;
+            togglePicture();
+            releaseTimer = setTimeout(() => {
+                if (document.activeElement === suno) suno.blur();
+                handling = false;
+            }, 90);
+        }, 35);
+    }
+    // Tab navigation is not a play request. Never take focus from someone
+    // moving through the controls with the keyboard.
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Tab') tabUntil = performance.now() + 400;
+    });
+    // Inside an embedded preview a click can skip the middle window's blur.
+    // Only check for a change, never toggle again while focus stays put.
+    function watchPreview() {
+        clearInterval(previewWatch);
+        if (window === window.top || document.hidden) return;
+        let previous = null;
+        previewWatch = setInterval(() => {
+            const current = document.activeElement;
+            if (current === suno && current !== previous) scheduleCue();
+            previous = current;
+        }, 95);
+    }
+    window.addEventListener('blur', scheduleCue);
+    suno.addEventListener('focus', scheduleCue);
+    window.addEventListener('pageshow', watchPreview);
+    window.addEventListener('pagehide', () => clearInterval(previewWatch));
+    document.addEventListener('visibilitychange', watchPreview);
     reset.addEventListener('click', rewind);
-    start.addEventListener('click', () => {
-        movie.currentTime = 0;
-        movie.muted = paired;
-        play();
-    });
+    // A chapter is a still preview. Starting an unrelated timeline under a
+    // running song would put the two out of sync. The next play starts at 0.
+    function preview(at) {
+        clearTimeout(cueTimer);
+        if (phase === 'playing' || phase === 'paused') rewindSong();
+        movie.pause();
+        movie.currentTime = at;
+        state('preview', t('分镜预览 · 播放时从头开始', 'Still preview · play from the start'));
+        update();
+        subtitle();
+    }
 
-    movie.addEventListener('playing', () => {
-        idle(false);
-        feedback();
-    });
-    movie.addEventListener('ended', () => idle(true));
-    movie.addEventListener('error', () => {
-        idle(true);
+    function playbackFailed() {
+        // Stop the take as well when the browser cannot play this cut.
+        if (phase === 'playing' || phase === 'paused') rewindSong();
+        movie.pause();
+        state('ready', invitation);
         feedback(t('视频暂时无法载入，请直接下载 MP4。', 'The video could not load. Please download the MP4.'));
-    });
+    }
+    movie.addEventListener('playing', () => feedback());
+    movie.addEventListener('ended', update);
+    movie.addEventListener('error', playbackFailed);
     for (const event of ['timeupdate', 'seeked', 'loadeddata']) movie.addEventListener(event, update);
     for (const mode of Object.keys(formats)) get(mode).addEventListener('click', () => setView(mode));
-    for (const button of stops)
-        button.addEventListener('click', () => {
-            movie.currentTime = Number(button.dataset.at);
-            play();
-        });
+    for (const button of stops) button.addEventListener('click', () => preview(Number(button.dataset.at)));
     window.addEventListener('resize', update, { passive: true });
     const query = new URLSearchParams(location.search).get('view');
     setView(query === '4x5' || (query !== '16x9' && matchMedia('(max-width: 620px)').matches) ? 'tall' : 'wide');
@@ -204,9 +240,7 @@
         const id = version;
         const seek = () => {
             if (version !== id || !movie.paused) return;
-            movie.currentTime = seekTo;
-            idle(false);
-            update();
+            preview(seekTo);
         };
         if (movie.readyState >= 1) seek();
         else movie.addEventListener('loadedmetadata', seek, { once: true });

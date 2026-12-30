@@ -27,8 +27,8 @@
         <link rel="canonical" href="https://cyfyifanchen.github.io/alma/film/" />
         <link rel="alternate" hreflang="en" href="https://cyfyifanchen.github.io/alma/film/en.html" />
         <link rel="alternate" hreflang="zh-CN" href="https://cyfyifanchen.github.io/alma/film/" />
-        <link rel="stylesheet" href="film.css?suno-a" />
-        <script src="film.js?suno-a" defer></script>
+        <link rel="stylesheet" href="film.css?one-a" />
+        <script src="film.js?one-a" defer></script>
     </head>
     <body>
         <a class="skip" href="#soundtrack">跳到短片</a>
@@ -85,81 +85,88 @@
                 </header>
                 <div class="shell stage">
                     <div class="player">
-                        <div class="frame" id="screen" tabindex="-1">
-                            <video
-                                id="movie"
-                                width="1920"
-                                height="1080"
-                                playsinline
-                                controls
-                                preload="none"
-                                poster="poster-16x9.jpg"
-                                aria-label="上周那句话 · Re:Alma"
+                        <div class="projection">
+                            <div class="frame" id="screen" tabindex="-1">
+                                <video
+                                    id="movie"
+                                    width="1920"
+                                    height="1080"
+                                    playsinline
+                                    muted
+                                    preload="none"
+                                    poster="poster-16x9.jpg"
+                                    aria-label="上周那句话 · Re:Alma"
+                                >
+                                    <source src="ReAlma-16x9.mp4" type="video/mp4" />
+                                    <track src="ReAlma.zh-CN.vtt" kind="captions" srclang="zh-CN" label="简体中文" />
+                                    <track src="ReAlma.en.vtt" kind="subtitles" srclang="en" label="English" />
+                                    <a href="ReAlma-16x9.mp4">下载短片</a>
+                                </video>
+                            </div>
+
+                            <section class="soundtrack" id="soundtrack" aria-label="播放或暂停影片和配乐">
+                                <div class="record">
+                                    <iframe
+                                        id="suno"
+                                        title="Suno · 十点零五的海风 · A 版"
+                                        src="https://suno.com/embed/1867da43-efb7-4d1a-a315-080f2efc70a1"
+                                        width="760"
+                                        height="240"
+                                        allow="autoplay; encrypted-media; fullscreen"
+                                        allowfullscreen
+                                        loading="lazy"
+                                        referrerpolicy="strict-origin-when-cross-origin"
+                                    ></iframe>
+                                </div>
+                            </section>
+                        </div>
+                        <div class="score-bar">
+                            <span id="score-hint" role="status">点白色播放键，音乐和画面一起开始</span>
+                            <a
+                                href="https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label="在 Suno 打开《十点零五的海风》A 版"
+                                >原曲 ↗</a
                             >
-                                <source src="ReAlma-16x9.mp4" type="video/mp4" />
-                                <track src="ReAlma.zh-CN.vtt" kind="captions" srclang="zh-CN" label="简体中文" />
-                                <track src="ReAlma.en.vtt" kind="subtitles" srclang="en" label="English" />
-                                <a href="ReAlma-16x9.mp4">下载短片</a>
-                            </video>
-                            <span class="runtime" aria-hidden="true">00:24</span>
+                            <button type="button" id="rewind" hidden>
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    class="icon"
+                                    aria-hidden="true"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="1.8"
+                                >
+                                    <path d="M3 4v6h6M3 10a9 9 0 1 1 2.4 8.1" /></svg
+                                >重置
+                            </button>
                         </div>
                         <div id="feedback" role="status" hidden></div>
                         <div id="translation" lang="en" aria-live="off" hidden></div>
-                        <div class="lineup" role="group" aria-label="跳到章节">
-                            <button type="button" data-at="0"><span>00:00</span>站牌</button><button type="button" data-at="3.1"><span>00:03</span>启动</button
-                            ><button type="button" data-at="6.2"><span>00:06</span>约定</button
-                            ><button type="button" data-at="9.3"><span>00:09</span>预览</button
-                            ><button type="button" data-at="12.4"><span>00:12</span>提醒</button
-                            ><button type="button" data-at="16.533"><span>00:16</span>复算</button>
-                        </div>
+                        <noscript><a href="ReAlma-16x9.mp4">直接观看环境音版</a></noscript>
                     </div>
                     <div class="intro">
                         <div class="series" lang="en">Alma <span>×</span> EverOS</div>
                         <h1 id="title">上周那句话</h1>
                         <p class="hook">上周我说「待付款别算」。<br />换个对话，Alma 还会在交稿前提醒我吗？</p>
-                        <section class="soundtrack" id="soundtrack" aria-label="配乐放映">
-                            <div class="score-heading">
-                                <strong id="score-hint" role="status">点 Suno 的播放键，听配乐看短片</strong>
-                                <a
-                                    href="https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    aria-label="在 Suno 打开《十点零五的海风》A 版"
-                                    >原曲 ↗</a
-                                >
+
+                        <div class="chapters">
+                            <div class="chapter-cap">
+                                <span>分镜预览</span>
+                                <span class="counter"><span id="clock">00:00</span> / 00:24</span>
                             </div>
-                            <div class="record">
-                                <iframe
-                                    id="suno"
-                                    title="Suno · 十点零五的海风 · A 版"
-                                    src="https://suno.com/embed/1867da43-efb7-4d1a-a315-080f2efc70a1"
-                                    width="760"
-                                    height="240"
-                                    allow="autoplay; encrypted-media; fullscreen"
-                                    allowfullscreen
-                                    loading="lazy"
-                                    referrerpolicy="strict-origin-when-cross-origin"
-                                ></iframe>
+                            <div class="lineup" role="group" aria-label="预览章节画面">
+                                <button type="button" data-at="0"><span>00:00</span>站牌</button
+                                ><button type="button" data-at="3.1"><span>00:03</span>启动</button
+                                ><button type="button" data-at="6.2"><span>00:06</span>约定</button
+                                ><button type="button" data-at="9.3"><span>00:09</span>预览</button
+                                ><button type="button" data-at="12.4"><span>00:12</span>提醒</button
+                                ><button type="button" data-at="16.533"><span>00:16</span>复算</button>
                             </div>
-                            <div class="score-bar">
-                                <span>Suno v6.1 Preview <small>· A 版</small></span>
-                                <button type="button" id="start" hidden>单独看画面</button>
-                                <button type="button" id="rewind" hidden>
-                                    <svg
-                                        viewBox="0 0 24 24"
-                                        class="icon"
-                                        aria-hidden="true"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="1.8"
-                                    >
-                                        <path d="M3 4v6h6M3 10a9 9 0 1 1 2.4 8.1" /></svg
-                                    >重置
-                                </button>
-                            </div>
-                        </section>
+                        </div>
                         <div class="actions">
                             <a class="try" href="https://cyfyifanchen.github.io/alma/weekly/#try"
                                 >改一句记忆
