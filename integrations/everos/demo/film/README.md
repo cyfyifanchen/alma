@@ -1,16 +1,18 @@
 # 上周那句话
 
-[播放配乐版 · 24 秒](https://cyfyifanchen.github.io/alma/film/) · [English screening](https://cyfyifanchen.github.io/alma/film/en.html) · [改一句记忆](https://cyfyifanchen.github.io/alma/weekly/#try) · [下载成片和字幕](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07)
+[夏日放映 · 24 秒](https://cyfyifanchen.github.io/alma/film/) · [English screening](https://cyfyifanchen.github.io/alma/film/en.html) · [改一句记忆](https://cyfyifanchen.github.io/alma/weekly/#try) · [下载成片和字幕](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07)
 
-[![海边车站的翻牌上，下单量上涨 20%，已结算订单下降 12%。](poster-16x9.jpg)](https://cyfyifanchen.github.io/alma/film/)
+[![上周那句话，Alma × EverOS。女孩和猫在向日葵花田里望向海面。](summer-zh.jpg)](https://cyfyifanchen.github.io/alma/film/)
 
 基于 [@yetone 的 Alma](https://github.com/yetone/alma)，我接入了 [EverOS](https://github.com/EverMind-AI/EverOS)，做了这个独立版本 Re:Alma。上周我只说了一遍「待付款别算」。这周换了对话，我想知道交稿前的那次主动问候还能不能用上这句话。
 
 ## 听配乐看短片
 
-在[放映页](https://cyfyifanchen.github.io/alma/film/)点画面下方的白色播放键，短片和音乐一起开始。再点一次暂停，再点一次继续。[《十点零五的海风》](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1) 是用 Suno v6.1 Preview 生成的 A 版，由 Suno 在线播放。画面长 24 秒，音乐约 25 秒，最后一秒留给海边的夜景。
+在[放映页](https://cyfyifanchen.github.io/alma/film/)点白色圆键，短片和音乐一起开始。再点可暂停或继续，右下角可全屏。点左下角曲名才会展开完整播放器。[《十点零五的海风》](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1) 是用 Suno v6.1 Preview 生成的 A 版，由 Suno 在线播放。画面长 24 秒，音乐约 25 秒，最后一秒留给海边的夜景。
 
-点「分镜预览」里的章节可以停在那一帧看细节，下一次播放会从片头开始。切换横竖画幅会保留当前位置。
+放映前，向日葵花田，海岸列车，雨后月台，海边花房和日落海湾每 4.6 秒换一景。用左右箭头切换，点图钉可定格。系统开启「减少动态效果」时，风景默认静止。
+
+播放时，片名和导航退场，画面随故事换景。夏日版为手机单独排了 9:16 的构图，横版在 16:9 画面上下多留了天空和海，适配常见电脑屏幕。分镜下方可以手动选择画幅，切换时保留进度。点「分镜预览」可停在一帧看细节，下一次播放会从片头开始。
 
 网页通过 Suno 播放器获得焦点来判断点击，读不到原曲的播放进度。网络缓冲，点歌曲卡片或拖动原曲进度条都可能让声画错位。点「重置」再播放即可从头对齐。为防止原曲循环，页面会在累计播放约 25 秒后重置配乐，暂停时间不计入。若无法访问 Suno，可以直接看下方的 MP4。
 
@@ -59,16 +61,18 @@ node --test verify.test.cjs assets.test.cjs ../../film/film.test.cjs
 
 | 用途 | 视频 | 静帧 |
 | --- | --- | --- |
+| 夏日放映 · 竖版 | [1080 × 1920 · 9:16](ReAlma-Summer-9x16.mp4) | [竖屏插画](sunflowers-tall.webp) |
+| 夏日放映 · 横版 | [1920 × 1440 · 4:3](ReAlma-Summer-4x3.mp4) | [封面](summer-zh.jpg) |
 | 手机信息流 | [1080 × 1350 · 4:5](ReAlma-X-4x5.mp4) | [封面](poster-4x5.jpg) |
 | 桌面和投屏 | [1920 × 1080 · 16:9](ReAlma-16x9.mp4) | [封面](poster-16x9.jpg) |
 
-两版都是 24 秒，30 fps，H.264 和 AAC 立体声。画面自带中文，MP4 音轨只有海浪，翻牌，打票和列车等音效。两版共用[中文 SRT](ReAlma.zh-CN.srt) 和 [English SRT](ReAlma.en.srt)。在本目录运行 `python3 -m http.server 8000 --bind 127.0.0.1` 即可从本机预览播放页。[校验文件](SHA256SUMS) 可用 `shasum -a 256 -c SHA256SUMS` 检查。
+四版都是 24 秒，30 fps，H.264 和 AAC 立体声。画面自带中文，MP4 音轨只有海浪，翻牌，打票和列车等音效。四版共用[中文 SRT](ReAlma.zh-CN.srt) 和 [English SRT](ReAlma.en.srt)。在本目录运行 `python3 -m http.server 8000 --bind 127.0.0.1` 即可从本机预览播放页。[校验文件](SHA256SUMS) 可用 `shasum -a 256 -c SHA256SUMS` 检查。
 
 沿用 Re:Alma 海岸插画。界面来自 Alma 原生 MyGo 设置页，加载了上述模拟记录。镜头移动，指针，车票，站牌和数字动画是后期制作。音效由 OpenAI Sound 生成并剪辑。页面使用本地字体，[许可文件](fonts.txt) 随页面一同提供。
 
 ## English
 
-Press the white play button below the film to watch with [Sea Breeze at 10:05](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1), take A. Use the same button to pause or resume. The MP4 downloads contain ambient sound and effects only. The music streams from Suno and is outside the code license.
+Press the white button to play, pause or resume the film with [Sea Breeze at 10:05](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1). Use the bottom-right control for full screen. The song title opens the Suno player. MP4 downloads include the waves and train sounds only. Five scenes rotate before playback. Use the pin to hold a view, or either arrow to change it. The summer film uses a dedicated 9:16 portrait layout and an expanded landscape frame. The original 16:9 and 4:5 cuts are still available.
 
 The page follows focus changes in the Suno player and cannot read its playback position. If buffering, clicking the song card or scrubbing the track puts them out of sync, press **Reset** and play again. The player resets after about 25 seconds of playback, excluding pauses. Selecting a chapter shows a still. The next play starts from the beginning.
 

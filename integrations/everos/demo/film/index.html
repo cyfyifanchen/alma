@@ -3,18 +3,19 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-        <title>上周那句话 · Re:Alma — Alma × EverOS</title>
+        <title>上周那句话 · Re:Alma · Alma × EverOS</title>
         <meta name="description" content="上周我说「待付款别算」。换个对话，Alma 还会在交稿前提醒我吗？" />
         <meta
             http-equiv="Content-Security-Policy"
             content="default-src 'self'; frame-src https://suno.com; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
         />
-        <meta name="theme-color" content="#081e38" />
+        <meta name="theme-color" content="#0a62b7" />
         <meta name="color-scheme" content="dark light" />
         <meta property="og:title" content="上周那句话 · Re:Alma" />
         <meta property="og:description" content="上周我说「待付款别算」。换个对话，Alma 还会在交稿前提醒我吗？" />
-        <meta property="og:image" content="https://cyfyifanchen.github.io/alma/film/poster-16x9.jpg" />
-        <meta property="og:image:alt" content="海边车站的翻牌上，下单量涨了 20%，已结算订单却跌了 12%。" />
+        <meta property="og:image" content="https://cyfyifanchen.github.io/alma/film/summer-zh.jpg" />
+        <meta property="og:image:alt" content="《上周那句话》夏日放映。向日葵盛开的海边，女孩和猫望向大海。" />
+        <meta name="twitter:image:alt" content="《上周那句话》夏日放映。向日葵盛开的海边，女孩和猫望向大海。" />
         <meta property="og:image:width" content="1920" />
         <meta property="og:image:height" content="1080" />
         <meta property="og:url" content="https://cyfyifanchen.github.io/alma/film/" />
@@ -22,18 +23,50 @@
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="上周那句话 · Alma × EverOS" />
         <meta name="twitter:description" content="上周我说「待付款别算」。换个对话，Alma 还会在交稿前提醒我吗？" />
-        <meta name="twitter:image" content="https://cyfyifanchen.github.io/alma/film/poster-16x9.jpg" />
+        <meta name="twitter:image" content="https://cyfyifanchen.github.io/alma/film/summer-zh.jpg" />
         <link rel="icon" type="image/svg+xml" href="mark.svg" />
         <link rel="canonical" href="https://cyfyifanchen.github.io/alma/film/" />
         <link rel="alternate" hreflang="en" href="https://cyfyifanchen.github.io/alma/film/en.html" />
         <link rel="alternate" hreflang="zh-CN" href="https://cyfyifanchen.github.io/alma/film/" />
-        <link rel="stylesheet" href="film.css?one-a" />
-        <script src="film.js?one-a" defer></script>
+        <link rel="stylesheet" href="film.css?summer-sky" />
+        <script src="film.js?summer-sky" defer></script>
     </head>
     <body>
         <a class="skip" href="#soundtrack">跳到短片</a>
         <main>
-            <section class="theatre" id="film" aria-labelledby="title">
+            <section class="theatre" id="film" aria-labelledby="title" data-state="ready">
+                <div class="season" aria-hidden="true">
+                    <picture data-name="向日葵花田" class="view view-0 present"
+                        ><source media="(max-aspect-ratio: 4/5)" srcset="sunflowers-tall.webp" />
+                        <img src="sunflowers.webp" fetchpriority="high" alt="" decoding="async"
+                    /></picture>
+                    <picture data-name="海岸列车" class="view view-1"
+                        ><source media="(max-aspect-ratio: 4/5)" data-srcset="train-tall.jpg" />
+                        <img data-src="train.jpg" fetchpriority="low" alt="" decoding="async"
+                    /></picture>
+                    <picture data-name="雨后月台" class="view view-2"
+                        ><source media="(max-aspect-ratio: 4/5)" data-srcset="harbor-tall.jpg" />
+                        <img data-src="harbor.jpg" fetchpriority="low" alt="" decoding="async"
+                    /></picture>
+                    <picture data-name="海边花房" class="view view-3"
+                        ><source media="(max-aspect-ratio: 4/5)" data-srcset="pool-tall.webp" />
+                        <img data-src="pool.jpg" fetchpriority="low" alt="" decoding="async"
+                    /></picture>
+                    <picture data-name="日落时分" class="view view-4"
+                        ><source media="(max-aspect-ratio: 4/5)" data-srcset="coast-tall.webp" />
+                        <img data-src="coast.jpg" fetchpriority="low" alt="" decoding="async"
+                    /></picture>
+                </div>
+                <canvas id="breeze" aria-hidden="true"></canvas>
+                <div class="frame" id="screen" tabindex="-1">
+                    <video id="movie" width="1920" height="1080" playsinline muted preload="none" poster="harbor.jpg" aria-label="上周那句话 · Re:Alma">
+                        <source src="ReAlma-16x9.mp4" type="video/mp4" />
+                        <track src="ReAlma.zh-CN.vtt" kind="captions" srclang="zh-CN" label="简体中文" />
+                        <track src="ReAlma.en.vtt" kind="subtitles" srclang="en" label="English" />
+                        <a href="ReAlma-16x9.mp4">下载短片</a>
+                    </video>
+                </div>
+                <div class="shading" aria-hidden="true"></div>
                 <header class="shell">
                     <a class="brand" aria-label="Re:Alma" href="https://cyfyifanchen.github.io/alma/zh/"
                         ><img src="mark.svg" width="36" height="36" alt="" /><svg
@@ -83,89 +116,248 @@
                         ></a>
                     </nav>
                 </header>
-                <div class="shell stage">
-                    <div class="player">
-                        <div class="projection">
-                            <div class="frame" id="screen" tabindex="-1">
-                                <video
-                                    id="movie"
-                                    width="1920"
-                                    height="1080"
-                                    playsinline
-                                    muted
-                                    preload="none"
-                                    poster="poster-16x9.jpg"
-                                    aria-label="上周那句话 · Re:Alma"
-                                >
-                                    <source src="ReAlma-16x9.mp4" type="video/mp4" />
-                                    <track src="ReAlma.zh-CN.vtt" kind="captions" srclang="zh-CN" label="简体中文" />
-                                    <track src="ReAlma.en.vtt" kind="subtitles" srclang="en" label="English" />
-                                    <a href="ReAlma-16x9.mp4">下载短片</a>
-                                </video>
+                <div class="intro">
+                    <div class="series" lang="en">Alma <span>×</span> EverOS</div>
+                    <h1 id="title">上周那句话</h1>
+                    <p class="hook">上周我说「待付款别算」。<br />换个对话，Alma 还会在交稿前提醒我吗？</p>
+                </div>
+                <div id="translation" lang="en" aria-live="off" hidden></div>
+                <div id="feedback" role="status" hidden></div>
+                <div class="control-bed">
+                    <section class="soundtrack" id="soundtrack" aria-label="播放或暂停影片和配乐">
+                        <div class="pivot">
+                            <div class="record" id="record">
+                                <iframe
+                                    id="suno"
+                                    title="Suno · 十点零五的海风 · A 版"
+                                    src="https://suno.com/embed/1867da43-efb7-4d1a-a315-080f2efc70a1"
+                                    width="284"
+                                    height="112"
+                                    allow="autoplay; encrypted-media; fullscreen"
+                                    allowfullscreen
+                                    loading="lazy"
+                                    referrerpolicy="strict-origin-when-cross-origin"
+                                ></iframe>
                             </div>
-
-                            <section class="soundtrack" id="soundtrack" aria-label="播放或暂停影片和配乐">
-                                <div class="record">
-                                    <iframe
-                                        id="suno"
-                                        title="Suno · 十点零五的海风 · A 版"
-                                        src="https://suno.com/embed/1867da43-efb7-4d1a-a315-080f2efc70a1"
-                                        width="760"
-                                        height="240"
-                                        allow="autoplay; encrypted-media; fullscreen"
-                                        allowfullscreen
-                                        loading="lazy"
-                                        referrerpolicy="strict-origin-when-cross-origin"
-                                    ></iframe>
-                                </div>
-                            </section>
                         </div>
-                        <div class="score-bar">
-                            <span id="score-hint" role="status">点白色播放键，音乐和画面一起开始</span>
-                            <a
-                                href="https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                aria-label="在 Suno 打开《十点零五的海风》A 版"
-                                >原曲 ↗</a
+                        <span class="watch"
+                            ><span id="score-hint" role="status">播放短片</span
+                            ><span class="counter"><span id="clock">00:00</span><span class="slash"> / </span>00:24</span></span
+                        >
+                    </section>
+                    <div class="track" aria-hidden="true"><div id="line-time"></div></div>
+                    <div class="buttons">
+                        <button type="button" id="rewind" aria-label="重置" title="重置" hidden>
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
                             >
-                            <button type="button" id="rewind" hidden>
-                                <svg
-                                    viewBox="0 0 24 24"
-                                    class="icon"
-                                    aria-hidden="true"
+                                <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+                                    <path d="M3 12a9 9 0 1 0 9-9a9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                                    <path d="M3 3v5h5" />
+                                </g>
+                            </svg></button
+                        ><button type="button" id="expand" aria-label="全屏放映" title="全屏放映" aria-pressed="false">
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path
                                     fill="none"
                                     stroke="currentColor"
                                     stroke-linecap="round"
                                     stroke-linejoin="round"
-                                    stroke-width="1.8"
-                                >
-                                    <path d="M3 4v6h6M3 10a9 9 0 1 1 2.4 8.1" /></svg
-                                >重置
-                            </button>
-                        </div>
-                        <div id="feedback" role="status" hidden></div>
-                        <div id="translation" lang="en" aria-live="off" hidden></div>
-                        <noscript><a href="ReAlma-16x9.mp4">直接观看环境音版</a></noscript>
+                                    stroke-width="2"
+                                    d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"
+                                /></svg
+                            ><svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3m8 0v-3a2 2 0 0 1 2-2h3"
+                                />
+                            </svg>
+                        </button>
                     </div>
-                    <div class="intro">
-                        <div class="series" lang="en">Alma <span>×</span> EverOS</div>
-                        <h1 id="title">上周那句话</h1>
-                        <p class="hook">上周我说「待付款别算」。<br />换个对话，Alma 还会在交稿前提醒我吗？</p>
-
-                        <div class="chapters">
-                            <div class="chapter-cap">
-                                <span>分镜预览</span>
-                                <span class="counter"><span id="clock">00:00</span> / 00:24</span>
-                            </div>
-                            <div class="lineup" role="group" aria-label="预览章节画面">
-                                <button type="button" data-at="0"><span>00:00</span>站牌</button
-                                ><button type="button" data-at="3.1"><span>00:03</span>启动</button
-                                ><button type="button" data-at="6.2"><span>00:06</span>约定</button
-                                ><button type="button" data-at="9.3"><span>00:09</span>预览</button
-                                ><button type="button" data-at="12.4"><span>00:12</span>提醒</button
-                                ><button type="button" data-at="16.533"><span>00:16</span>复算</button>
-                            </div>
+                </div>
+                <div class="edge">
+                    <div class="score-credit">
+                        <button
+                            id="song-panel"
+                            type="button"
+                            aria-expanded="false"
+                            aria-controls="record"
+                            title="展开 Suno 播放器"
+                            aria-label="展开 Suno 播放器"
+                        >
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+                                    <circle cx="8" cy="18" r="4" />
+                                    <path d="M12 18V2l7 4" />
+                                </g></svg
+                            ><span>十点零五的海风</span><span class="byline" lang="en">Suno</span
+                            ><svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m18 15l-6-6l-6 6" />
+                            </svg>
+                        </button>
+                        <a
+                            class="original"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            href="https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1"
+                            aria-label="在 Suno 打开原曲"
+                            title="在 Suno 打开原曲"
+                            ><svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M7 7h10v10M7 17L17 7"
+                                /></svg
+                        ></a>
+                    </div>
+                    <div class="views" role="group" aria-label="夏日风景">
+                        <span id="view-name">向日葵花田</span>
+                        <span class="slides" aria-hidden="true"><b id="view-id">01</b><i></i>05</span>
+                        <button type="button" id="prev" aria-label="上一幅风景" title="上一幅风景">
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m15 18l-6-6l6-6" />
+                            </svg>
+                        </button>
+                        <button type="button" id="next" aria-label="下一幅风景" title="下一幅风景">
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 18l6-6l-6-6" />
+                            </svg>
+                        </button>
+                        <button type="button" id="still" aria-label="定格风景" title="定格风景" aria-pressed="false">
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4a1 1 0 0 1 1 1z"
+                                />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <noscript><a href="ReAlma-16x9.mp4">直接观看环境音版</a></noscript>
+            </section>
+            <section class="extras" aria-label="短片分镜和资料">
+                <div class="shell">
+                    <div class="chapters">
+                        <div class="chapter-cap">分镜预览</div>
+                        <div class="lineup" role="group" aria-label="预览章节画面">
+                            <button type="button" data-at="0"><span>00:00</span>站牌</button><button type="button" data-at="3.1"><span>00:03</span>启动</button
+                            ><button type="button" data-at="6.2"><span>00:06</span>约定</button
+                            ><button type="button" data-at="9.3"><span>00:09</span>预览</button
+                            ><button type="button" data-at="12.4"><span>00:12</span>提醒</button
+                            ><button type="button" data-at="16.533"><span>00:16</span>复算</button>
+                        </div>
+                    </div>
+                    <div class="appendix">
+                        <div class="credit">
+                            基于 <a href="https://github.com/yetone/alma">@yetone 的 Alma</a>，接入 <a href="https://github.com/EverMind-AI/EverOS">EverOS</a>。
                         </div>
                         <div class="actions">
                             <a class="try" href="https://cyfyifanchen.github.io/alma/weekly/#try"
@@ -182,7 +374,7 @@
                                 >
                                     <path d="M5 12h14m-6-6 6 6-6 6" /></svg
                             ></a>
-                            <a class="save" download href="ReAlma-X-4x5.mp4"
+                            <a class="save" download href="ReAlma-Summer-9x16.mp4"
                                 ><svg
                                     class="icon"
                                     aria-hidden="true"
@@ -195,18 +387,38 @@
                                 >
                                     <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
                                 </svg>
-                                环境音 MP4 <small>4:5</small></a
+                                环境音 MP4 <small>9:16</small></a
                             >
-                        </div>
-                        <div class="credit">
-                            基于 <a href="https://github.com/yetone/alma">@yetone 的 Alma</a>，接入 <a href="https://github.com/EverMind-AI/EverOS">EverOS</a>。
                         </div>
                     </div>
                 </div>
                 <div class="shell tools">
                     <div class="format" role="group" aria-label="画幅">
-                        <button type="button" id="wide" aria-pressed="true"><i></i>16:9</button>
-                        <button type="button" id="tall" aria-pressed="false"><i></i>4:5</button>
+                        <button type="button" id="fit" aria-pressed="true">
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M3 7V5a2 2 0 0 1 2-2h2m10 0h2a2 2 0 0 1 2 2v2m0 10v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"
+                                /></svg
+                            >自动</button
+                        ><button type="button" id="wide" aria-pressed="false"><i></i>16:9</button>
+                        <button type="button" id="tall" aria-pressed="false"><i></i>4:5</button
+                        ><button type="button" id="portrait" aria-pressed="false"><i></i>9:16</button>
                     </div>
                     <span>模拟订单回放 · 下载版保留环境音</span>
                     <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07"
@@ -350,8 +562,42 @@ integrations/everos/run.sh pnpm dev</code></pre>
         <footer>
             <div class="shell">
                 <a href="#film"><img src="mark.svg" width="26" height="26" alt="" />Re:Alma</a>
-                <a href="ReAlma-16x9.mp4" download
-                    >横版 · 环境音
+                <a href="ReAlma-Summer-4x3.mp4" download
+                    >夏日横版 · 4:3<svg
+                        class="icon"
+                        aria-hidden="true"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.75"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+                            <path d="M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <path d="m7 10l5 5l5-5" />
+                        </g></svg></a
+                ><a href="ReAlma-X-4x5.mp4" download
+                    >4:5 · 环境音<svg
+                        class="icon"
+                        aria-hidden="true"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.75"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+                            <path d="M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <path d="m7 10l5 5l5-5" />
+                        </g></svg></a
+                ><a href="ReAlma-16x9.mp4" download
+                    >16:9 · 环境音
                     <svg
                         class="icon"
                         aria-hidden="true"

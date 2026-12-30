@@ -14,9 +14,9 @@ test('both players use the same local film assets and timeline', () => {
     const css = read('film.css');
     for (const file of ['index.html', 'en.html']) {
         const html = read(file);
-        for (const [, asset] of html.matchAll(/(?:src|poster|href)="([^"]+)"/g)) {
+        for (const [, asset] of html.matchAll(/(?:src|srcset|poster|href)="([^"]+)"/g)) {
             if (asset.startsWith('#') || asset.startsWith('https://')) continue;
-            assert.match(asset, /^[\w.-]+(?:\?one-a)?$/);
+            assert.match(asset, /^[\w.-]+(?:\?summer-sky)?$/);
             assert.ok(bytes(asset.split('?')[0]).length > 0, asset);
         }
         assert.deepEqual(
@@ -24,12 +24,15 @@ test('both players use the same local film assets and timeline', () => {
             [0, 3.1, 6.2, 9.3, 12.4, 16.533]
         );
         assert.match(html, /export ALMA_EVEROS_INDEX=0\nintegrations\/everos\/run\.sh pnpm dev/);
+        assert.equal((html.match(/<picture\b/g) || []).length, 5);
+        assert.equal((html.match(/(?:data-)?srcset="[^"]+-tall\.(?:jpg|webp)"/g) || []).length, 5);
+        assert.match(html, /id="song-panel"[^>]+aria-expanded="false"/);
         assert.match(html, /weekly\/#try/);
         assert.match(html, /github\.com\/yetone\/alma/);
         assert.doesNotMatch(html + css + js, /<audio|<video[^>]*autoplay|\/Users\/|data:audio|\.(?:mp3|wav|ogg|m4a|flac)|suno\.ai/i);
     }
     for (const [, asset] of css.matchAll(/url\(['"]?([\w.-]+)['"]?\)/g)) assert.ok(bytes(asset).length);
-    for (const asset of ['ReAlma-16x9.mp4', 'ReAlma-X-4x5.mp4', 'poster-4x5.jpg', 'poster-16x9.jpg']) {
+    for (const asset of ['ReAlma-Summer-4x3.mp4', 'ReAlma-Summer-9x16.mp4', 'ReAlma-16x9.mp4', 'ReAlma-X-4x5.mp4', 'poster-4x5.jpg', 'poster-16x9.jpg']) {
         assert.ok(js.includes(asset));
         assert.ok(bytes(asset).length);
     }
@@ -57,7 +60,22 @@ test('the sole external player and the credit refer to the selected Suno take', 
     assert.doesNotMatch(read('film.js'), /https?:|postMessage|contentWindow|contentDocument|new Audio\(|fetch\(/);
 });
 
-test('both H.264/AAC exports are fast-start MP4s and match the release checksums', () => {
+test('summer masters support streaming and match the 24 second timeline', () => {
+    for (const [file, w, h] of [
+        ['ReAlma-Summer-4x3.mp4', 1920, 1440],
+        ['ReAlma-Summer-9x16.mp4', 1080, 1920],
+    ]) {
+        const data = bytes(file);
+        assert.ok(data.length < 32 * 1024 * 1024);
+        const metadata = checkMedia(data);
+        const avc = metadata.indexOf('avc1');
+        assert.ok(avc > 0);
+        assert.equal(metadata.readUInt16BE(avc + 28), w);
+        assert.equal(metadata.readUInt16BE(avc + 30), h);
+    }
+});
+
+test('the original releases remain fast-start H.264/AAC and match the release checksums', () => {
     const entries = read('SHA256SUMS')
         .trim()
         .split('\n')
@@ -80,18 +98,22 @@ test('both H.264/AAC exports are fast-start MP4s and match the release checksums
         const data = bytes(file);
         assert.equal(createHash('sha256').update(data).digest('hex'), digest, file);
         if (!file.endsWith('.mp4')) continue;
-        assert.equal(data.toString('ascii', 4, 8), 'ftyp');
-        const moov = data.indexOf('moov');
-        const mdat = data.indexOf('mdat');
-        assert.ok(moov > 0 && mdat > moov);
-        const metadata = data.subarray(moov, mdat);
-        assert.ok(metadata.includes('avc1') && metadata.includes('mp4a'));
-        const header = metadata.indexOf('mvhd');
-        assert.ok(header > 0);
-        assert.equal(metadata[header + 4], 0);
-        assert.equal(metadata.readUInt32BE(header + 20) / metadata.readUInt32BE(header + 16), 24);
+        checkMedia(data);
     }
 });
+function checkMedia(data) {
+    assert.equal(data.toString('ascii', 4, 8), 'ftyp');
+    const moov = data.indexOf('moov');
+    const mdat = data.indexOf('mdat');
+    assert.ok(moov > 0 && mdat > moov);
+    const metadata = data.subarray(moov, mdat);
+    assert.ok(metadata.includes('avc1') && metadata.includes('mp4a'));
+    const header = metadata.indexOf('mvhd');
+    assert.ok(header > 0);
+    assert.equal(metadata[header + 4], 0);
+    assert.equal(metadata.readUInt32BE(header + 20) / metadata.readUInt32BE(header + 16), 24);
+    return metadata;
+}
 
 test('Chinese and English subtitles are continuous, start at zero and end at 24 seconds', () => {
     const tracks = ['zh-CN', 'en'].map(lang => {

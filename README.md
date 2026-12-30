@@ -2,16 +2,16 @@
 
 <a href="https://cyfyifanchen.github.io/alma/film/">
   <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="integrations/everos/demo/film/poster-16x9.jpg">
-    <img src="integrations/everos/demo/film/teaser.webp" width="100%" alt="上周那句话 · 基于 @yetone 的 Alma，接入 EverOS。点击进入 24 秒配乐放映页。">
+    <source media="(prefers-reduced-motion: reduce)" srcset="integrations/everos/demo/film/summer-zh.jpg">
+    <img src="integrations/everos/demo/film/summer-teaser.webp" width="100%" alt="上周那句话 · 基于 @yetone 的 Alma，接入 EverOS。点击进入 24 秒配乐放映页。">
   </picture>
 </a>
 
 <p align="center">
-  <a href="https://cyfyifanchen.github.io/alma/film/"><b>▶ 看《上周那句话》配乐版 · 24 秒</b></a>　·　<a href="https://cyfyifanchen.github.io/alma/weekly/#try">在线改一句记忆</a>　·　<a href="integrations/everos/demo/film/README.md">跟着做一遍</a>　·　<a href="#本地运行">本地运行</a>　·　<a href="https://cyfyifanchen.github.io/alma/zh/">海边的一天</a>　·　<a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07">MP4 与字幕</a>
+  <a href="https://cyfyifanchen.github.io/alma/film/"><b>▶ 夏日放映 · 看《上周那句话》配乐版 · 24 秒</b></a>　·　<a href="https://cyfyifanchen.github.io/alma/weekly/#try">在线改一句记忆</a>　·　<a href="integrations/everos/demo/film/README.md">跟着做一遍</a>　·　<a href="#本地运行">本地运行</a>　·　<a href="https://cyfyifanchen.github.io/alma/zh/">海边的一天</a>　·　<a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07">MP4 与字幕</a>
 </p>
 
-点画面下方的白色播放键，短片和 Suno 配乐[《十点零五的海风》](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1) A 版一起开始。再点同一个键就能暂停或继续。下载的 MP4 保留海浪和列车声。
+点白色圆键，画面和[《十点零五的海风》](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1)一起播放，再点就能暂停或继续。右下角可全屏，点左下角曲名可展开 Suno 播放器。下载版保留海浪和列车声。
 
 # 跟 AI 说「以后」，我只想说一次。
 

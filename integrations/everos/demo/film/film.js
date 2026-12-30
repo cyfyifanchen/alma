@@ -11,6 +11,8 @@
     const stops = Array.from(document.querySelectorAll('[data-at]'));
     const rail = document.querySelector('.lineup');
     const formats = {
+        vista: ['ReAlma-Summer-4x3.mp4', 'harbor.jpg', 1920, 1440],
+        portrait: ['ReAlma-Summer-9x16.mp4', 'harbor-tall.jpg', 1080, 1920],
         wide: ['ReAlma-16x9.mp4', 'poster-16x9.jpg', 1920, 1080],
         tall: ['ReAlma-X-4x5.mp4', 'poster-4x5.jpg', 1080, 1350],
     };
@@ -31,6 +33,7 @@
     }
     function update() {
         const time = movie.currentTime;
+        filmLight(time);
         get('clock').textContent = '00:' + String(Math.min(24, Math.floor(time || 0))).padStart(2, '0');
         const active = stops.filter(button => time >= Number(button.dataset.at) - 0.01).pop() || stops[0];
         for (const button of stops) {
@@ -50,7 +53,7 @@
     }
     function setView(mode) {
         if (mode === view || !Object.hasOwn(formats, mode)) return;
-        const at = movie.ended ? 0 : movie.currentTime;
+        const at = movie.ended ? 23.95 : movie.currentTime;
         const playing = !movie.paused && !movie.ended;
         const resume = Math.min(23.95, at);
         const textTrack = [...movie.textTracks].find(track => track.mode === 'showing');
@@ -58,7 +61,6 @@
         const id = ++version;
         view = mode;
         document.documentElement.dataset.view = mode;
-        for (const key of Object.keys(formats)) get(key).setAttribute('aria-pressed', String(mode === key));
         const [src, poster, width, height] = formats[mode];
         movie.pause();
         movie.poster = poster;
@@ -99,6 +101,208 @@
         movie.textTracks.addEventListener('change', subtitle);
         for (const key of ['playing', 'ended', 'seeked']) movie.addEventListener(key, subtitle);
     }
+
+    const theatre = get('film');
+    const allViews = Array.from(theatre.querySelectorAll('.view'));
+    const viewCount = allViews.length;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const keep = get('still');
+    const full = get('expand');
+    const credits = get('song-panel');
+    let current = 0;
+    let cover = 0;
+    let pinned = reduce.matches;
+    let onScreen = true;
+    let visit, quietTimer;
+    const titleButton = (element, label) => {
+        element.title = label;
+        element.setAttribute('aria-label', label);
+    };
+
+    function populate(index) {
+        const picture = allViews[index];
+        const source = picture.querySelector('source[data-srcset]');
+        const image = picture.querySelector('img');
+        if (source && !source.srcset) source.srcset = source.dataset.srcset;
+        if (!image.hasAttribute('src') && image.dataset.src) image.src = image.dataset.src;
+        return image;
+    }
+    function reveal(index) {
+        const image = populate(index);
+        current = index;
+        const show = () => {
+            if (index !== current) return;
+            for (const picture of allViews) picture.classList.toggle('present', picture === allViews[index]);
+            theatre.dataset.sky = String(index);
+            get('view-id').textContent = String(index + 1).padStart(2, '0');
+            get('view-name').textContent = allViews[index].dataset.name;
+            theatre.style.setProperty('--through', String((index + 1) / viewCount));
+        };
+        // Never dissolve the last visible scene into an unloaded image.
+        if (image.complete && image.naturalWidth) show();
+        else image.addEventListener('load', show, { once: true });
+    }
+    function rotateCover(next) {
+        clearTimeout(visit);
+        if (theatre.dataset.state !== 'ready') return;
+        cover = (next + viewCount) % viewCount;
+        reveal(cover);
+        if (pinned || !onScreen || document.hidden) return;
+        populate((cover + 1) % viewCount);
+        visit = setTimeout(() => rotateCover(cover + 1), 4600);
+    }
+    function setPinned(value) {
+        pinned = value;
+        keep.setAttribute('aria-pressed', String(pinned));
+        titleButton(keep, pinned ? t('恢复自动换景', 'Resume scene changes') : t('定格风景', 'Hold this view'));
+        rotateCover(cover);
+        wind();
+    }
+    get('prev').addEventListener('click', () => rotateCover(cover - 1));
+    get('next').addEventListener('click', () => rotateCover(cover + 1));
+    keep.addEventListener('click', () => setPinned(!pinned));
+    reduce.addEventListener?.('change', () => setPinned(reduce.matches));
+
+    // Outside the safe crop range, fill any unused space with the matching scene.
+    function sceneAt(time) {
+        if (time < 3.1) return 2;
+        if (time < 6.2) return 1;
+        if (time < 9.3) return 3;
+        if (time < 12.4) return 1;
+        if (time < 16.533) return 0;
+        return 4;
+    }
+    function filmLight(time) {
+        get('line-time').style.setProperty('--time', String(Math.min(1, time / 24)));
+        if (theatre.dataset.state === 'ready') return;
+        const index = sceneAt(time);
+        if (current !== index) reveal(index);
+    }
+    function expanded(value) {
+        theatre.toggleAttribute('data-expanded', value);
+        credits.setAttribute('aria-expanded', String(value));
+        titleButton(credits, value ? t('收起 Suno 播放器', 'Collapse Suno player') : t('展开 Suno 播放器', 'Expand Suno player'));
+    }
+    credits.addEventListener('click', () => expanded(!theatre.hasAttribute('data-expanded')));
+    document.addEventListener('pointerdown', event => {
+        if (theatre.hasAttribute('data-expanded') && !credits.contains(event.target) && !get('record').contains(event.target)) expanded(false);
+    });
+    function wake() {
+        if (!theatre.hasAttribute('data-quiet') && theatre.dataset.state !== 'playing') return;
+        clearTimeout(quietTimer);
+        theatre.removeAttribute('data-quiet');
+        if (theatre.dataset.state === 'playing')
+            quietTimer = setTimeout(() => {
+                if (theatre.dataset.state === 'playing') theatre.setAttribute('data-quiet', '');
+            }, 1850);
+    }
+    for (const kind of ['pointerdown', 'pointermove', 'focusin', 'keydown']) theatre.addEventListener(kind, wake, { passive: true });
+
+    function focusScreen() {
+        // A partially scrolled page should still open on the complete picture.
+        if (!document.fullscreenElement && Math.abs(theatre.getBoundingClientRect().top) > 1) theatre.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+    }
+    function fullscreenLabel() {
+        const active = document.fullscreenElement === theatre || theatre.classList.contains('wide-open');
+        full.setAttribute('aria-pressed', String(active));
+        titleButton(full, active ? t('退出全屏', 'Exit full screen') : t('全屏放映', 'Full screen'));
+    }
+    full.addEventListener('click', async () => {
+        if (document.fullscreenElement === theatre) {
+            await document.exitFullscreen();
+        } else if (theatre.classList.contains('wide-open')) {
+            theatre.classList.remove('wide-open');
+        } else {
+            try {
+                await theatre.requestFullscreen();
+            } catch {
+                // iPhone browsers and embedded previews may not expose the API.
+                theatre.classList.add('wide-open');
+            }
+        }
+        fullscreenLabel();
+    });
+    document.addEventListener('fullscreenchange', () => {
+        fullscreenLabel();
+        if (!document.fullscreenElement) focusScreen();
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        if (theatre.hasAttribute('data-expanded')) {
+            expanded(false);
+            credits.focus();
+            return;
+        }
+        theatre.classList.remove('wide-open');
+        fullscreenLabel();
+    });
+
+    function refreshView() {
+        clearTimeout(visit);
+        if (theatre.dataset.state === 'ready' && onScreen && !document.hidden) rotateCover(cover);
+        wind();
+    }
+    document.addEventListener('visibilitychange', refreshView);
+    if ('IntersectionObserver' in window) {
+        const inView = new IntersectionObserver(entries => {
+            onScreen = entries[0].isIntersecting;
+            refreshView();
+        });
+        inView.observe(theatre);
+    }
+
+    // Sparse wind-blown petals on the title screen only. Draw at half the
+    // refresh rate and stop the canvas completely while the film runs.
+    const breeze = get('breeze');
+    const ctx = window.CanvasRenderingContext2D ? breeze.getContext('2d') : null;
+    const petals = Array.from({ length: 14 }, (_, i) => ({
+        seed: (i * 0.618) % 1,
+        depth: (i * 0.414 + 0.3) % 1,
+        phase: i * 2.77,
+    }));
+    let animation,
+        last = 0;
+    function gust(time) {
+        animation = requestAnimationFrame(gust);
+        if (time - last < 32) return;
+        last = time;
+        const w = breeze.width,
+            h = breeze.height,
+            seconds = time * 0.001;
+        ctx.clearRect(0, 0, w, h);
+        for (const p of petals) {
+            if (w < h && p.depth > 0.66) continue;
+            const cycle = (seconds * (0.034 + 0.044 * p.depth) + p.seed) % 1;
+            const x = w * (1.08 - 1.18 * cycle);
+            const y = h * (0.38 + 0.46 * p.seed + 0.13 * cycle) + Math.cos(seconds * 1.23 + p.phase) * 19 + Math.sin(cycle * 11) * h * 0.065;
+            const size = Math.min(w, h) * (0.0034 + Math.pow(p.depth, 2) * 0.0081);
+            const twist = p.phase + seconds * (0.9 + p.depth * 1.3);
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(0.21 + Math.sin(twist) * 0.85);
+            ctx.scale(size, size * (0.12 + Math.abs(Math.cos(twist * 0.83)) * 0.88));
+            ctx.globalAlpha = (0.49 + 0.48 * p.depth) * Math.min(1, cycle * 9, (1 - cycle) * 9);
+            ctx.fillStyle = p.depth > 0.28 ? '#ffdf5f' : '#fffbe0';
+            ctx.beginPath();
+            ctx.moveTo(-1, 0);
+            ctx.quadraticCurveTo(0.1, -0.82, 1.2, 0.26);
+            ctx.quadraticCurveTo(0.05, 0.5, -1, 0);
+            ctx.fill();
+            ctx.restore();
+        }
+    }
+    function wind() {
+        if (!ctx) return;
+        cancelAnimationFrame(animation);
+        if (theatre.dataset.state !== 'ready' || document.hidden || !onScreen || pinned || reduce.matches) return;
+        const scale = Math.min(1.5, window.devicePixelRatio || 1);
+        breeze.width = theatre.clientWidth * scale;
+        breeze.height = theatre.clientHeight * scale;
+        animation = requestAnimationFrame(gust);
+    }
+    window.addEventListener('resize', wind, { passive: true });
+    setPinned(pinned);
+
     // The real Suno button is the only transport. We cannot inspect or control
     // its cross-origin document. A pointer press transfers focus to the frame.
     // Release that focus after the gesture so the next press can cue a pause.
@@ -120,7 +324,12 @@
     function state(next, text) {
         phase = next;
         frame.dataset.state = next;
+        theatre.dataset.state = next;
         hint.textContent = text;
+        if (next !== 'ready') expanded(false);
+        wake();
+        refreshView();
+        if (next !== 'ready') filmLight(movie.currentTime);
     }
     function rewindSong() {
         clearTimeout(cueTimer);
@@ -134,6 +343,7 @@
         suno.addEventListener('focus', scheduleCue);
     }
     function rewind() {
+        focusScreen();
         rewindSong();
         movie.pause();
         movie.load();
@@ -149,7 +359,7 @@
         rewindSong();
         movie.pause();
         if (movie.readyState && movie.currentTime < 23.95) movie.currentTime = 23.98;
-        state('finished', t('点白色播放键重播', 'Press play to watch again'));
+        state('finished', t('重播', 'Replay'));
         update();
         subtitle();
     }
@@ -158,15 +368,16 @@
             clearTimeout(endTimer);
             spent += performance.now() - began;
             movie.pause();
-            state('paused', t('已暂停 · 点白色键继续', 'Paused · press play to resume'));
+            state('paused', t('继续播放', 'Resume'));
             return;
         }
         if (phase !== 'paused') {
             spent = 0;
             movie.currentTime = 0;
         }
+        focusScreen();
         began = performance.now();
-        state('playing', t('点同一个键暂停', 'Press the same button to pause'));
+        state('playing', t('暂停', 'Pause'));
         if (!movie.ended || spent === 0) play();
         endTimer = setTimeout(finish, Math.max(0, trackLength - spent));
     }
@@ -174,7 +385,11 @@
         if (handling) return;
         clearTimeout(cueTimer);
         cueTimer = setTimeout(() => {
-            if (document.hidden || document.activeElement !== suno || handling || performance.now() < tabUntil) return;
+            if (document.hidden || document.activeElement !== suno || handling) return;
+            if (performance.now() < tabUntil) {
+                if (phase === 'ready') expanded(true);
+                return;
+            }
             handling = true;
             togglePicture();
             releaseTimer = setTimeout(() => {
@@ -213,7 +428,7 @@
         if (phase === 'playing' || phase === 'paused') rewindSong();
         movie.pause();
         movie.currentTime = at;
-        state('preview', t('分镜预览 · 播放时从头开始', 'Still preview · play from the start'));
+        state('preview', t('从头播放', 'Play from start'));
         update();
         subtitle();
     }
@@ -229,11 +444,31 @@
     movie.addEventListener('ended', update);
     movie.addEventListener('error', playbackFailed);
     for (const event of ['timeupdate', 'seeked', 'loadeddata']) movie.addEventListener(event, update);
-    for (const mode of Object.keys(formats)) get(mode).addEventListener('click', () => setView(mode));
-    for (const button of stops) button.addEventListener('click', () => preview(Number(button.dataset.at)));
+    const phone = matchMedia('(max-aspect-ratio: 4/5)');
+    const tablet = matchMedia('(max-aspect-ratio: 1/1)');
+    const modes = ['fit', 'wide', 'tall', 'portrait'];
+    let chosen = 'fit';
+    function select(mode) {
+        chosen = mode;
+        for (const id of modes) get(id).setAttribute('aria-pressed', String(id === chosen));
+        const automatic = phone.matches ? 'portrait' : tablet.matches ? 'tall' : 'vista';
+        setView(chosen === 'fit' ? automatic : chosen);
+    }
+    // Coalesce media-query changes during rotation into one source change.
+    function autoFit() {
+        if (chosen === 'fit') select('fit');
+    }
+    for (const media of [phone, tablet]) media.addEventListener?.('change', autoFit);
+    for (const id of modes) get(id).addEventListener('click', () => select(id));
+    for (const button of stops)
+        button.addEventListener('click', () => {
+            preview(Number(button.dataset.at));
+            theatre.scrollIntoView?.({ block: 'start', behavior: reduce.matches ? 'instant' : 'smooth' });
+        });
     window.addEventListener('resize', update, { passive: true });
     const query = new URLSearchParams(location.search).get('view');
-    setView(query === '4x5' || (query !== '16x9' && matchMedia('(max-width: 620px)').matches) ? 'tall' : 'wide');
+    const views = { '16x9': 'wide', '4x5': 'tall', '9x16': 'portrait' };
+    select(Object.hasOwn(views, query) ? views[query] : 'fit');
     // A shared timestamp opens on a paused frame. Audio always starts with a click.
     const seekTo = Number(new URLSearchParams(location.search).get('t'));
     if (Number.isFinite(seekTo) && seekTo > 0 && seekTo < 24) {

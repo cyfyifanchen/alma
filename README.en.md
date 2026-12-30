@@ -1,17 +1,14 @@
 <p align="right"><a href="README.md">简体中文</a> &nbsp;·&nbsp; <strong>English</strong></p>
 
 <a href="https://cyfyifanchen.github.io/alma/film/en.html">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="integrations/everos/demo/film/poster-16x9.jpg">
-    <img src="integrations/everos/demo/film/teaser.webp" width="100%" alt="What you said last week. Watch Re:Alma, built on @yetone’s Alma with EverOS. English subtitles available.">
-  </picture>
+  <img src="integrations/everos/demo/film/summer-en.jpg" width="100%" alt="What you said last week. Watch Re:Alma, built on @yetone’s Alma with EverOS. English subtitles available.">
 </a>
 
 <p align="center">
-  <a href="https://cyfyifanchen.github.io/alma/film/en.html"><b>▶ Watch with music · 24s</b></a> · <a href="https://cyfyifanchen.github.io/alma/weekly/#try">Try the replay</a> · <a href="integrations/everos/demo/film/README.md#english">Follow along</a> · <a href="#try-it">Install</a> · <a href="https://cyfyifanchen.github.io/alma/">A day by the sea</a> · <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07">MP4s and captions</a>
+  <a href="https://cyfyifanchen.github.io/alma/film/en.html"><b>▶ Summer screening · Watch with music · 24s</b></a> · <a href="https://cyfyifanchen.github.io/alma/weekly/#try">Try the replay</a> · <a href="integrations/everos/demo/film/README.md#english">Follow along</a> · <a href="#try-it">Install</a> · <a href="https://cyfyifanchen.github.io/alma/">A day by the sea</a> · <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07">MP4s and captions</a>
 </p>
 
-Press the white play button below the film to watch with [Sea Breeze at 10:05](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1), take A. Use the same button to pause or resume. The MP4 downloads contain ambient sound and effects only.
+Press the white button to play, pause or resume the film with [Sea Breeze at 10:05](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1). Use the bottom-right control for full screen. The song title opens the Suno player. MP4 downloads include the waves and train sounds only.
 
 # I only want to say “from now on” once.
 

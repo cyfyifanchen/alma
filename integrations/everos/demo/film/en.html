@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-        <title>What you said last week · Re:Alma — Alma × EverOS</title>
+        <title>What you said last week · Re:Alma · Alma × EverOS</title>
         <meta
             name="description"
             content="Last week I told Alma to leave out unpaid orders. Would it catch my mistake in a new chat before the report was due?"
@@ -12,15 +12,16 @@
             http-equiv="Content-Security-Policy"
             content="default-src 'self'; frame-src https://suno.com; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
         />
-        <meta name="theme-color" content="#081e38" />
+        <meta name="theme-color" content="#0a62b7" />
         <meta name="color-scheme" content="dark light" />
         <meta property="og:title" content="What you said last week · Re:Alma" />
         <meta
             property="og:description"
             content="Last week I told Alma to leave out unpaid orders. Would it catch my mistake in a new chat before the report was due?"
         />
-        <meta property="og:image" content="https://cyfyifanchen.github.io/alma/film/poster-16x9.jpg" />
-        <meta property="og:image:alt" content="A station sign by the sea. Orders up 20%, settled orders down 12%." />
+        <meta property="og:image" content="https://cyfyifanchen.github.io/alma/film/summer-en.jpg" />
+        <meta property="og:image:alt" content="What you said last week. A girl and her cat look out to sea from a field of sunflowers." />
+        <meta name="twitter:image:alt" content="What you said last week. A girl and her cat look out to sea from a field of sunflowers." />
         <meta property="og:image:width" content="1920" />
         <meta property="og:image:height" content="1080" />
         <meta property="og:url" content="https://cyfyifanchen.github.io/alma/film/en.html" />
@@ -31,18 +32,59 @@
             name="twitter:description"
             content="Last week I told Alma to leave out unpaid orders. Would it catch my mistake in a new chat before the report was due?"
         />
-        <meta name="twitter:image" content="https://cyfyifanchen.github.io/alma/film/poster-16x9.jpg" />
+        <meta name="twitter:image" content="https://cyfyifanchen.github.io/alma/film/summer-en.jpg" />
         <link rel="icon" type="image/svg+xml" href="mark.svg" />
         <link rel="canonical" href="https://cyfyifanchen.github.io/alma/film/en.html" />
         <link rel="alternate" hreflang="en" href="https://cyfyifanchen.github.io/alma/film/en.html" />
         <link rel="alternate" hreflang="zh-CN" href="https://cyfyifanchen.github.io/alma/film/" />
-        <link rel="stylesheet" href="film.css?one-a" />
-        <script src="film.js?one-a" defer></script>
+        <link rel="stylesheet" href="film.css?summer-sky" />
+        <script src="film.js?summer-sky" defer></script>
     </head>
     <body>
         <a class="skip" href="#soundtrack">Skip to the film</a>
         <main>
-            <section class="theatre" id="film" aria-labelledby="title">
+            <section class="theatre" id="film" aria-labelledby="title" data-state="ready">
+                <div class="season" aria-hidden="true">
+                    <picture data-name="Sunflower field" class="view view-0 present"
+                        ><source media="(max-aspect-ratio: 4/5)" srcset="sunflowers-tall.webp" />
+                        <img src="sunflowers.webp" fetchpriority="high" alt="" decoding="async"
+                    /></picture>
+                    <picture data-name="Coastal train" class="view view-1"
+                        ><source media="(max-aspect-ratio: 4/5)" data-srcset="train-tall.jpg" />
+                        <img data-src="train.jpg" fetchpriority="low" alt="" decoding="async"
+                    /></picture>
+                    <picture data-name="After the rain" class="view view-2"
+                        ><source media="(max-aspect-ratio: 4/5)" data-srcset="harbor-tall.jpg" />
+                        <img data-src="harbor.jpg" fetchpriority="low" alt="" decoding="async"
+                    /></picture>
+                    <picture data-name="Glasshouse" class="view view-3"
+                        ><source media="(max-aspect-ratio: 4/5)" data-srcset="pool-tall.webp" />
+                        <img data-src="pool.jpg" fetchpriority="low" alt="" decoding="async"
+                    /></picture>
+                    <picture data-name="Twilight" class="view view-4"
+                        ><source media="(max-aspect-ratio: 4/5)" data-srcset="coast-tall.webp" />
+                        <img data-src="coast.jpg" fetchpriority="low" alt="" decoding="async"
+                    /></picture>
+                </div>
+                <canvas id="breeze" aria-hidden="true"></canvas>
+                <div class="frame" id="screen" tabindex="-1">
+                    <video
+                        id="movie"
+                        width="1920"
+                        height="1080"
+                        playsinline
+                        muted
+                        preload="none"
+                        poster="harbor.jpg"
+                        aria-label="What you said last week · Re:Alma"
+                    >
+                        <source src="ReAlma-16x9.mp4" type="video/mp4" />
+                        <track src="ReAlma.zh-CN.vtt" kind="captions" srclang="zh-CN" label="简体中文" />
+                        <track src="ReAlma.en.vtt" kind="subtitles" srclang="en" label="English" />
+                        <a href="ReAlma-16x9.mp4">Download MP4</a>
+                    </video>
+                </div>
+                <div class="shading" aria-hidden="true"></div>
                 <header class="shell">
                     <a class="brand" aria-label="Re:Alma" href="https://cyfyifanchen.github.io/alma/"
                         ><img src="mark.svg" width="36" height="36" alt="" /><svg
@@ -92,92 +134,253 @@
                         ></a>
                     </nav>
                 </header>
-                <div class="shell stage">
-                    <div class="player">
-                        <div class="projection">
-                            <div class="frame" id="screen" tabindex="-1">
-                                <video
-                                    id="movie"
-                                    width="1920"
-                                    height="1080"
-                                    playsinline
-                                    muted
-                                    preload="none"
-                                    poster="poster-16x9.jpg"
-                                    aria-label="What you said last week · Re:Alma"
-                                >
-                                    <source src="ReAlma-16x9.mp4" type="video/mp4" />
-                                    <track src="ReAlma.zh-CN.vtt" kind="captions" srclang="zh-CN" label="简体中文" />
-                                    <track src="ReAlma.en.vtt" kind="subtitles" srclang="en" label="English" />
-                                    <a href="ReAlma-16x9.mp4">Download MP4</a>
-                                </video>
+                <div class="intro">
+                    <div class="series" lang="en">Alma <span>×</span> EverOS</div>
+                    <h1 id="title">
+                        What you said<br />
+                        last week
+                    </h1>
+                    <p class="hook">“Leave out unpaid orders.”<br />A week later, would Alma remember in a new chat?</p>
+                </div>
+                <div id="translation" lang="en" aria-live="off" hidden></div>
+                <div id="feedback" role="status" hidden></div>
+                <div class="control-bed">
+                    <section class="soundtrack" id="soundtrack" aria-label="Play or pause the film with music">
+                        <div class="pivot">
+                            <div class="record" id="record">
+                                <iframe
+                                    id="suno"
+                                    title="Suno · Sea Breeze at 10:05 · Take A"
+                                    src="https://suno.com/embed/1867da43-efb7-4d1a-a315-080f2efc70a1"
+                                    width="284"
+                                    height="112"
+                                    allow="autoplay; encrypted-media; fullscreen"
+                                    allowfullscreen
+                                    loading="lazy"
+                                    referrerpolicy="strict-origin-when-cross-origin"
+                                ></iframe>
                             </div>
-
-                            <section class="soundtrack" id="soundtrack" aria-label="Play or pause the film with music">
-                                <div class="record">
-                                    <iframe
-                                        id="suno"
-                                        title="Suno · Sea Breeze at 10:05 · Take A"
-                                        src="https://suno.com/embed/1867da43-efb7-4d1a-a315-080f2efc70a1"
-                                        width="760"
-                                        height="240"
-                                        allow="autoplay; encrypted-media; fullscreen"
-                                        allowfullscreen
-                                        loading="lazy"
-                                        referrerpolicy="strict-origin-when-cross-origin"
-                                    ></iframe>
-                                </div>
-                            </section>
                         </div>
-                        <div class="score-bar">
-                            <span id="score-hint" role="status">Press play for picture and sound</span>
-                            <a
-                                href="https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                aria-label="Open Sea Breeze at 10:05, take A on Suno"
-                                >Song ↗</a
+                        <span class="watch"
+                            ><span id="score-hint" role="status">Play film</span
+                            ><span class="counter"><span id="clock">00:00</span><span class="slash"> / </span>00:24</span></span
+                        >
+                    </section>
+                    <div class="track" aria-hidden="true"><div id="line-time"></div></div>
+                    <div class="buttons">
+                        <button type="button" id="rewind" aria-label="Reset" title="Reset" hidden>
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
                             >
-                            <button type="button" id="rewind" hidden>
-                                <svg
-                                    viewBox="0 0 24 24"
-                                    class="icon"
-                                    aria-hidden="true"
+                                <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+                                    <path d="M3 12a9 9 0 1 0 9-9a9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                                    <path d="M3 3v5h5" />
+                                </g>
+                            </svg></button
+                        ><button type="button" id="expand" aria-label="Full screen" title="Full screen" aria-pressed="false">
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path
                                     fill="none"
                                     stroke="currentColor"
                                     stroke-linecap="round"
                                     stroke-linejoin="round"
-                                    stroke-width="1.8"
-                                >
-                                    <path d="M3 4v6h6M3 10a9 9 0 1 1 2.4 8.1" /></svg
-                                >Reset
-                            </button>
-                        </div>
-                        <div id="feedback" role="status" hidden></div>
-                        <div id="translation" lang="en" aria-live="off" hidden></div>
-                        <noscript><a href="ReAlma-16x9.mp4">Open the MP4 with ambient sound</a></noscript>
+                                    stroke-width="2"
+                                    d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"
+                                /></svg
+                            ><svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3m8 0v-3a2 2 0 0 1 2-2h3"
+                                />
+                            </svg>
+                        </button>
                     </div>
-                    <div class="intro">
-                        <div class="series" lang="en">Alma <span>×</span> EverOS</div>
-                        <h1 id="title">
-                            What you said<br />
-                            last week
-                        </h1>
-                        <p class="hook">Last week I told Alma to leave out unpaid orders. Would it catch my mistake in a new chat before the report was due?</p>
-
-                        <div class="chapters">
-                            <div class="chapter-cap">
-                                <span>Preview frames</span>
-                                <span class="counter"><span id="clock">00:00</span> / 00:24</span>
-                            </div>
-                            <div class="lineup" role="group" aria-label="Preview a still from a chapter">
-                                <button type="button" data-at="0"><span>00:00</span>Report</button
-                                ><button type="button" data-at="3.1"><span>00:03</span>Setup</button
-                                ><button type="button" data-at="6.2"><span>00:06</span>Rule</button
-                                ><button type="button" data-at="9.3"><span>00:09</span>Preview</button
-                                ><button type="button" data-at="12.4"><span>00:12</span>Check-in</button
-                                ><button type="button" data-at="16.533"><span>00:16</span>Recount</button>
-                            </div>
+                </div>
+                <div class="edge">
+                    <div class="score-credit">
+                        <button
+                            id="song-panel"
+                            type="button"
+                            aria-expanded="false"
+                            aria-controls="record"
+                            title="Expand Suno player"
+                            aria-label="Expand Suno player"
+                        >
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+                                    <circle cx="8" cy="18" r="4" />
+                                    <path d="M12 18V2l7 4" />
+                                </g></svg
+                            ><span>Sea Breeze at 10:05</span><span class="byline" lang="en">Suno</span
+                            ><svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m18 15l-6-6l-6 6" />
+                            </svg>
+                        </button>
+                        <a
+                            class="original"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            href="https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1"
+                            aria-label="Open the track on Suno"
+                            title="Open the track on Suno"
+                            ><svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M7 7h10v10M7 17L17 7"
+                                /></svg
+                        ></a>
+                    </div>
+                    <div class="views" role="group" aria-label="Summer views">
+                        <span id="view-name">Sunflower field</span>
+                        <span class="slides" aria-hidden="true"><b id="view-id">01</b><i></i>05</span>
+                        <button type="button" id="prev" aria-label="Previous view" title="Previous view">
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m15 18l-6-6l6-6" />
+                            </svg>
+                        </button>
+                        <button type="button" id="next" aria-label="Next view" title="Next view">
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 18l6-6l-6-6" />
+                            </svg>
+                        </button>
+                        <button type="button" id="still" aria-label="Hold this view" title="Hold this view" aria-pressed="false">
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4a1 1 0 0 1 1 1z"
+                                />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <noscript><a href="ReAlma-16x9.mp4">Watch with ambient sound</a></noscript>
+            </section>
+            <section class="extras" aria-label="Film chapters and resources">
+                <div class="shell">
+                    <div class="chapters">
+                        <div class="chapter-cap">Preview frames</div>
+                        <div class="lineup" role="group" aria-label="Preview a still from a chapter">
+                            <button type="button" data-at="0"><span>00:00</span>Report</button
+                            ><button type="button" data-at="3.1"><span>00:03</span>Setup</button
+                            ><button type="button" data-at="6.2"><span>00:06</span>Rule</button
+                            ><button type="button" data-at="9.3"><span>00:09</span>Preview</button
+                            ><button type="button" data-at="12.4"><span>00:12</span>Check-in</button
+                            ><button type="button" data-at="16.533"><span>00:16</span>Recount</button>
+                        </div>
+                    </div>
+                    <div class="appendix">
+                        <div class="credit">
+                            Built on <a href="https://github.com/yetone/alma">@yetone’s Alma</a> with
+                            <a href="https://github.com/EverMind-AI/EverOS">EverOS</a>.
                         </div>
                         <div class="actions">
                             <a class="try" href="https://cyfyifanchen.github.io/alma/weekly/#try"
@@ -194,7 +397,7 @@
                                 >
                                     <path d="M5 12h14m-6-6 6 6-6 6" /></svg
                             ></a>
-                            <a class="save" download href="ReAlma-X-4x5.mp4"
+                            <a class="save" download href="ReAlma-Summer-9x16.mp4"
                                 ><svg
                                     class="icon"
                                     aria-hidden="true"
@@ -207,19 +410,38 @@
                                 >
                                     <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
                                 </svg>
-                                SFX only <small>4:5</small></a
+                                SFX only <small>9:16</small></a
                             >
-                        </div>
-                        <div class="credit">
-                            Built on <a href="https://github.com/yetone/alma">@yetone’s Alma</a> with
-                            <a href="https://github.com/EverMind-AI/EverOS">EverOS</a>.
                         </div>
                     </div>
                 </div>
                 <div class="shell tools">
                     <div class="format" role="group" aria-label="Aspect ratio">
-                        <button type="button" id="wide" aria-pressed="true"><i></i>16:9</button>
-                        <button type="button" id="tall" aria-pressed="false"><i></i>4:5</button>
+                        <button type="button" id="fit" aria-pressed="true">
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M3 7V5a2 2 0 0 1 2-2h2m10 0h2a2 2 0 0 1 2 2v2m0 10v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"
+                                /></svg
+                            >Auto</button
+                        ><button type="button" id="wide" aria-pressed="false"><i></i>16:9</button>
+                        <button type="button" id="tall" aria-pressed="false"><i></i>4:5</button
+                        ><button type="button" id="portrait" aria-pressed="false"><i></i>9:16</button>
                     </div>
                     <span>Sample data · MP4 downloads include sound effects only</span>
                     <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07"
@@ -368,8 +590,42 @@ integrations/everos/run.sh pnpm dev</code></pre>
         <footer>
             <div class="shell">
                 <a href="#film"><img src="mark.svg" width="26" height="26" alt="" />Re:Alma</a>
-                <a href="ReAlma-16x9.mp4" download
-                    >Landscape MP4 · SFX
+                <a href="ReAlma-Summer-4x3.mp4" download
+                    >Summer · 4:3<svg
+                        class="icon"
+                        aria-hidden="true"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.75"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+                            <path d="M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <path d="m7 10l5 5l5-5" />
+                        </g></svg></a
+                ><a href="ReAlma-X-4x5.mp4" download
+                    >4:5 · SFX<svg
+                        class="icon"
+                        aria-hidden="true"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.75"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+                            <path d="M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <path d="m7 10l5 5l5-5" />
+                        </g></svg></a
+                ><a href="ReAlma-16x9.mp4" download
+                    >16:9 · SFX
                     <svg
                         class="icon"
                         aria-hidden="true"
