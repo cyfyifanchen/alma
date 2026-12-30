@@ -13,8 +13,8 @@
     const formats = {
         vista: ['ReAlma-Summer-4x3.mp4', 'harbor.jpg', 1920, 1440],
         portrait: ['ReAlma-Summer-9x16.mp4', 'harbor-tall.jpg', 1080, 1920],
-        wide: ['ReAlma-16x9.mp4', 'poster-16x9.jpg', 1920, 1080],
-        tall: ['ReAlma-X-4x5.mp4', 'poster-4x5.jpg', 1080, 1350],
+        wide: ['ReAlma-Summer-16x9.mp4', 'harbor.jpg', 1920, 1080],
+        tall: ['ReAlma-Summer-4x5.mp4', 'harbor-tall.jpg', 1080, 1350],
     };
     let view = '';
     let version = 0;
