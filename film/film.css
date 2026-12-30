@@ -137,7 +137,6 @@ nav,
 .github,
 .actions,
 .credit,
-.start,
 .tools,
 .format,
 .format button,
@@ -200,7 +199,7 @@ footer a:hover {
     align-items: center;
     grid-template-columns: minmax(0, 1.95fr) minmax(340px, 1fr);
     column-gap: clamp(44px, 5.1vw, 92px);
-    padding-block: clamp(38px, 6.2vh, 90px);
+    padding-block: clamp(25px, 4.2vh, 76px);
 }
 .player {
     min-width: 0;
@@ -235,47 +234,99 @@ video::cue {
     color: white;
 }
 .frame[data-idle] video {
-    cursor: pointer;
+    pointer-events: none;
 }
-.start {
+.runtime {
+    display: none;
     position: absolute;
-    left: 4.2%;
-    bottom: 7%;
-    gap: 11px;
-    background: var(--paper);
-    box-shadow: 0 4px 27px #001b476b;
-    color: var(--ink);
-    padding: 9px 20px 9px 10px;
-    border-radius: 99px;
-    font-weight: 760;
-    transition:
-        transform 0.23s,
-        box-shadow 0.23s;
-}
-.start:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 10px 24px #00153875;
-}
-.start small {
-    font-size: 0.83em;
-    font-weight: 600;
-    color: #45596c;
-    letter-spacing: 0.02em;
+    right: 15px;
+    bottom: 14px;
+    padding: 5px 9px;
+    font: 680 12px/1.2 var(--sans);
     font-variant-numeric: tabular-nums;
+    letter-spacing: 0.06em;
+    color: white;
+    border-radius: 5px;
+    background: #041832bf;
 }
-.playicon {
-    display: grid;
-    place-items: center;
-    background: var(--coral);
-    color: #fff;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
+.frame[data-idle] .runtime {
+    display: block;
 }
-.playicon svg {
-    width: 22px;
-    height: 22px;
+.soundtrack {
+    min-width: 0;
+    margin-top: clamp(14px, 1.4vw, 28px);
+    scroll-margin-top: 28px;
+    font-size: clamp(13px, 1vw, 16px);
 }
+.score-heading,
+.score-bar,
+.score-bar button {
+    display: flex;
+    gap: 0.4em;
+    align-items: center;
+}
+.score-heading,
+.score-bar {
+    justify-content: space-between;
+    line-height: 1.5;
+    font-weight: 540;
+    color: var(--faded);
+    gap: 12px;
+}
+.score-heading {
+    padding-bottom: 6px;
+}
+.score-heading strong {
+    font-weight: 680;
+    color: var(--sun);
+}
+.score-heading a,
+.score-bar button {
+    white-space: nowrap;
+    min-height: 34px;
+    font-weight: 650;
+}
+.score-heading a:hover,
+.score-bar button:hover {
+    color: var(--sun);
+}
+.score-bar {
+    gap: 18px;
+    min-height: 42px;
+}
+.score-bar span {
+    flex: 1;
+    color: var(--paper);
+    font-weight: 610;
+}
+.score-bar small {
+    font: inherit;
+    color: var(--sun);
+}
+.score-bar button {
+    min-height: 42px;
+}
+.record {
+    height: clamp(150px, 17vh, 181px);
+    border-radius: 12px;
+    width: 100%;
+    overflow: hidden;
+    background: #132e45;
+    box-shadow:
+        0 0 0 1px #ffde923d,
+        0 10px 28px #06182e47;
+}
+.record:focus-within {
+    outline: 2px solid var(--sun);
+    outline-offset: 2px;
+}
+.record iframe {
+    display: block;
+    border: 0;
+    width: 100%;
+    height: 100%;
+}
+
 #feedback {
     margin: 0.7em 0;
     font-size: 15px;
@@ -351,7 +402,7 @@ video::cue {
     letter-spacing: 0.02em;
 }
 .intro {
-    padding-bottom: clamp(24px, 4.7vw, 68px);
+    min-width: 0;
 }
 .series {
     font: 500 clamp(24px, 2vw, 35px) / 1.2 var(--serif);
@@ -402,7 +453,7 @@ h1 {
 .actions {
     flex-wrap: wrap;
     gap: 16px clamp(17px, 1.7vw, 37px);
-    margin: clamp(24px, 2.4vw, 41px) 0 23px;
+    margin: clamp(12px, 1.1vw, 21px) 0 17px;
 }
 .try {
     color: #0a2744;
@@ -494,11 +545,6 @@ h1 {
 }
 [data-view='tall'] .stage {
     padding-block: 28px;
-}
-[data-view='tall'] .start {
-    bottom: 7%;
-    left: 6%;
-    font-size: 15px;
 }
 .how {
     background: #fffaf0;
@@ -688,9 +734,6 @@ footer a:first-child {
     .actions {
         gap: 10px 18px;
     }
-    .intro {
-        padding-bottom: 35px;
-    }
     .try {
         padding: 0.82em 1em;
     }
@@ -721,8 +764,11 @@ footer a:first-child {
     .tools {
         min-height: 66px;
     }
-    .intro {
-        padding-bottom: 18px;
+    .soundtrack {
+        margin-top: 11px;
+    }
+    .actions {
+        margin-block: 8px 11px;
     }
     h1 {
         font-size: clamp(48px, 4.7vw, 75px);
@@ -774,7 +820,37 @@ footer a:first-child {
         display: none;
     }
     .player {
+        display: contents;
+    }
+    .frame {
         grid-row: 3;
+    }
+    .hook {
+        grid-row: 8;
+    }
+    .actions {
+        grid-row: 9;
+    }
+    .credit {
+        grid-row: 10;
+    }
+    #feedback {
+        grid-row: 4;
+    }
+    #translation {
+        grid-row: 5;
+    }
+    .soundtrack {
+        grid-row: 6;
+        margin: 16px auto 0;
+        width: 100%;
+    }
+    .lineup {
+        grid-row: 7;
+        width: 100%;
+    }
+    .record {
+        height: 158px;
     }
     .lineup {
         margin-top: 27px;
@@ -857,17 +933,27 @@ footer a:first-child {
         padding-top: 20px;
         padding-bottom: 20px;
     }
-    .player {
-        grid-row: 2;
+    .soundtrack {
+        margin-top: 9px;
     }
-    .hook {
-        grid-row: 3;
+    .score-heading,
+    .score-bar {
+        font-size: 13px;
     }
-    .actions {
-        grid-row: 4;
+    .record {
+        height: 146px;
     }
-    .credit {
-        grid-row: 5;
+    .score-bar {
+        gap: 14px;
+    }
+    .score-heading strong {
+        font-size: 13px;
+    }
+    .score-heading {
+        gap: 6px;
+    }
+    :lang(en) .score-heading strong {
+        font-size: 12.5px;
     }
     .series {
         grid-row: 1;
@@ -909,27 +995,11 @@ footer a:first-child {
     .frame {
         border-radius: 7px;
     }
-    [data-view='tall'] .frame,
+    [data-view='tall'] .frame {
+        max-width: min(100%, max(272px, calc((100svh - 345px) * 0.8)));
+    }
     [data-view='tall'] .lineup {
         max-width: 100%;
-    }
-    .start,
-    [data-view='tall'] .start {
-        font-size: 13px;
-        padding: 6px 13px 6px 6px;
-        gap: 7px;
-        bottom: 6%;
-    }
-    .start small {
-        font-size: 11.5px;
-    }
-    .playicon {
-        width: 29px;
-        height: 29px;
-    }
-    .playicon svg {
-        width: 17px;
-        height: 17px;
     }
     .hook,
     :lang(en) .hook {
@@ -1041,6 +1111,16 @@ footer a:first-child {
     }
 }
 @media (max-width: 370px) {
+    .score-heading,
+    .score-bar {
+        font-size: 12px;
+    }
+    .score-bar {
+        gap: 9px;
+    }
+    .score-bar small {
+        display: none;
+    }
     .shell {
         width: calc(100% - 28px);
     }

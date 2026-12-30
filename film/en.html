@@ -8,6 +8,10 @@
             name="description"
             content="Last week I told Alma to leave out unpaid orders. Would it catch my mistake in a new chat before the report was due?"
         />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'self'; frame-src https://suno.com; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+        />
         <meta name="theme-color" content="#081e38" />
         <meta name="color-scheme" content="dark light" />
         <meta property="og:title" content="What you said last week · Re:Alma" />
@@ -32,11 +36,11 @@
         <link rel="canonical" href="https://cyfyifanchen.github.io/alma/film/en.html" />
         <link rel="alternate" hreflang="en" href="https://cyfyifanchen.github.io/alma/film/en.html" />
         <link rel="alternate" hreflang="zh-CN" href="https://cyfyifanchen.github.io/alma/film/" />
-        <link rel="stylesheet" href="film.css" />
-        <script src="film.js" defer></script>
+        <link rel="stylesheet" href="film.css?suno-a" />
+        <script src="film.js?suno-a" defer></script>
     </head>
     <body>
-        <a class="skip" href="#screen">Skip to the film</a>
+        <a class="skip" href="#soundtrack">Skip to the film</a>
         <main>
             <section class="theatre" id="film" aria-labelledby="title">
                 <header class="shell">
@@ -106,21 +110,7 @@
                                 <track src="ReAlma.en.vtt" kind="subtitles" srclang="en" label="English" />
                                 <a href="ReAlma-16x9.mp4">Download MP4</a>
                             </video>
-                            <button type="button" class="start" id="start" hidden aria-label="Play the 24-second film">
-                                <span class="playicon"
-                                    ><svg
-                                        class="icon"
-                                        aria-hidden="true"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        stroke-linejoin="round"
-                                        stroke-linecap="round"
-                                        stroke-width="1.85"
-                                    >
-                                        <path d="M6.5 3.8v16.4L20.2 12Z" fill="currentColor" stroke="none" /></svg></span
-                                ><span id="startlabel">Play film</span><small>00:24</small>
-                            </button>
+                            <span class="runtime" aria-hidden="true">00:24</span>
                         </div>
                         <div id="feedback" role="status" hidden></div>
                         <div id="translation" lang="en" aria-live="off" hidden></div>
@@ -140,6 +130,49 @@
                             last week
                         </h1>
                         <p class="hook">Last week I told Alma to leave out unpaid orders. Would it catch my mistake in a new chat before the report was due?</p>
+                        <section class="soundtrack" id="soundtrack" aria-label="Watch with music">
+                            <div class="score-heading">
+                                <strong id="score-hint" role="status">Press play on Suno to start the film</strong>
+                                <a
+                                    href="https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label="Open Sea Breeze at 10:05, take A on Suno"
+                                    >Song ↗</a
+                                >
+                            </div>
+                            <div class="record">
+                                <iframe
+                                    id="suno"
+                                    title="Suno · Sea Breeze at 10:05 · Take A"
+                                    src="https://suno.com/embed/1867da43-efb7-4d1a-a315-080f2efc70a1"
+                                    width="760"
+                                    height="240"
+                                    allow="autoplay; encrypted-media; fullscreen"
+                                    allowfullscreen
+                                    loading="lazy"
+                                    referrerpolicy="strict-origin-when-cross-origin"
+                                ></iframe>
+                            </div>
+                            <div class="score-bar">
+                                <span>Sea Breeze at 10:05 <small>· A</small></span>
+                                <button type="button" id="start" hidden>Film only</button>
+                                <button type="button" id="rewind" hidden>
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        class="icon"
+                                        aria-hidden="true"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="1.8"
+                                    >
+                                        <path d="M3 4v6h6M3 10a9 9 0 1 1 2.4 8.1" /></svg
+                                    >Reset
+                                </button>
+                            </div>
+                        </section>
                         <div class="actions">
                             <a class="try" href="https://cyfyifanchen.github.io/alma/weekly/#try"
                                 >Change the rule
@@ -168,7 +201,7 @@
                                 >
                                     <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
                                 </svg>
-                                X video <small>4:5</small></a
+                                SFX only <small>4:5</small></a
                             >
                         </div>
                         <div class="credit">
@@ -182,7 +215,7 @@
                         <button type="button" id="wide" aria-pressed="true"><i></i>16:9</button>
                         <button type="button" id="tall" aria-pressed="false"><i></i>4:5</button>
                     </div>
-                    <span>Sample data · Sound effects · Chinese visuals</span>
+                    <span>Sample data · MP4 downloads include sound effects only</span>
                     <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07"
                         >Films and captions<svg
                             class="icon"
@@ -330,7 +363,7 @@ integrations/everos/run.sh pnpm dev</code></pre>
             <div class="shell">
                 <a href="#film"><img src="mark.svg" width="26" height="26" alt="" />Re:Alma</a>
                 <a href="ReAlma-16x9.mp4" download
-                    >Landscape MP4
+                    >Landscape MP4 · SFX
                     <svg
                         class="icon"
                         aria-hidden="true"

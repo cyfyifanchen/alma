@@ -2,12 +2,10 @@
 (() => {
     const dialog = document.getElementById('film');
     const movie = document.getElementById('weekly-player');
-    const score = document.getElementById('score');
     const play = document.getElementById('start-film');
     const save = document.getElementById('weekly-save');
     const formats = [...dialog.querySelectorAll('[data-cut]')];
     const cues = [...dialog.querySelectorAll('.cues button')];
-    const entry = document.getElementById('see-film');
     const chapters = document.getElementById('cue-toggle');
     function program(show) {
         dialog.classList.toggle('choosing', show);
@@ -34,7 +32,6 @@
             chapters.focus();
         }
         const id = ++intent;
-        score.pause();
         if (typeof at === 'number') movie.currentTime = at;
         if (!play.hidden) movie.muted = false;
         movie.play().catch(() => {
@@ -61,18 +58,10 @@
         if (old > 0 && old < 23.95) movie.currentTime = old;
         if (playing) start();
     }
-    function show(gesture) {
-        score.pause();
+    function show() {
         change(dialog.dataset.ratio || (innerWidth < 740 && innerHeight / innerWidth > 1.6 ? '9x16' : '4x5'));
         if (!dialog.open) dialog.showModal();
-        if (gesture) start();
     }
-    entry.addEventListener('click', e => {
-        if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-        e.preventDefault();
-        history.replaceState(null, '', '#film');
-        show(true);
-    });
     document.getElementById('dismiss-film').onclick = () => dialog.close();
     for (const link of dialog.querySelectorAll('a[href^="#"]')) link.onclick = () => dialog.close();
     dialog.addEventListener('close', () => {
@@ -112,8 +101,8 @@
     for (const cue of cues) cue.onclick = () => start(Number(cue.dataset.time));
     for (const button of formats) button.onclick = () => change(button.dataset.cut);
     window.addEventListener('hashchange', () => {
-        if (location.hash === '#film') show(false);
+        if (location.hash === '#film') show();
         else if (dialog.open) dialog.close();
     });
-    if (location.hash === '#film') show(false);
+    if (location.hash === '#film') show();
 })();
