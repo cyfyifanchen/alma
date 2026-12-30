@@ -1,0 +1,43 @@
+1
+00:00:00,000 --> 00:00:03,100
+[Surf, sign flips] Orders up 20%,
+settled orders down 12%. Which goes in?
+
+2
+00:00:03,100 --> 00:00:06,200
+Start @yetone’s Alma with the EverOS
+wrapper in Markdown mode.
+
+3
+00:00:06,200 --> 00:00:09,300
+Memory and check-ins on. Last week I said,
+“Count settled orders only.”
+
+4
+00:00:09,300 --> 00:00:12,400
+Settings → Check-ins → My chat.
+Preview the saved rule in the first chat.
+
+5
+00:00:12,400 --> 00:00:14,000
+9:30, new chat. Alma says to check payments.
+
+6
+00:00:14,000 --> 00:00:16,533
+With EverOS, “88 sales this week.
+Don’t write that orders grew.”
+
+7
+00:00:16,533 --> 00:00:18,600
+[Train] A local check of the sample rows.
+120 orders minus 32 unpaid leaves 88.
+
+8
+00:00:18,600 --> 00:00:20,700
+Settled orders fell from 100 to 88,
+down 12% week over week.
+
+9
+00:00:20,700 --> 00:00:24,000
+Re:Alma · @yetone’s Alma with EverOS.
+Change one memory. See what happens.
