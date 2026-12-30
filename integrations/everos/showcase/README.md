@@ -72,3 +72,9 @@ python3 integrations/everos/showcase/subset.py "$NOTO_SERIF_SC_TTF"
 ## Weekly report
 
 [Play the 24-second film](https://cyfyifanchen.github.io/alma/weekly/#film) or [change the saved decision](https://cyfyifanchen.github.io/alma/weekly/#try). The renderer copies the public films and interactive example from [the weekly report folder](../demo/weekly/). The [replay guide](../demo/weekly/study/README.md) covers the synthetic orders, model outputs, limitations and local checks.
+
+## Launch film
+
+[What you said last week](https://cyfyifanchen.github.io/alma/film/en.html) follows the Markdown-only run. The desktop and mobile compositions share the same 24-second timeline. [Open the Chinese player](https://cyfyifanchen.github.io/alma/film/) or [check the evidence and MP4s](../demo/film/README.md). The site build copies the public player and both cuts from `../demo/film/` into `film/`. It does not require a local model or an audio service.
+
+Run `node --test integrations/everos/demo/film/film.test.cjs` from the repository root to check the media, captions and source claims.

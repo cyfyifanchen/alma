@@ -1,9 +1,14 @@
 <p align="right"><a href="README.md">简体中文</a> &nbsp;·&nbsp; <strong>English</strong></p>
 
-[![Re:Alma · She remembered what counts. Orders rose 20%. Settled orders fell 12%.](integrations/everos/demo/weekly/window-en.jpg)](https://cyfyifanchen.github.io/alma/weekly/)
+<a href="https://cyfyifanchen.github.io/alma/film/en.html">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="integrations/everos/demo/film/poster-16x9.jpg">
+    <img src="integrations/everos/demo/film/teaser.webp" width="100%" alt="What you said last week. Watch Re:Alma, built on @yetone’s Alma with EverOS. English subtitles available.">
+  </picture>
+</a>
 
 <p align="center">
-  <a href="https://cyfyifanchen.github.io/alma/weekly/#film"><b>24-second film</b></a> · <a href="https://cyfyifanchen.github.io/alma/weekly/#try">Try the replay</a> · <a href="integrations/everos/demo/weekly/study/README.md">Reproduce it</a> · <a href="#try-it">Install</a> · <a href="https://cyfyifanchen.github.io/alma/">A day by the sea</a> · <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep06">Downloads</a>
+  <a href="https://cyfyifanchen.github.io/alma/film/en.html"><b>▶ Watch the 24-second film</b></a> · <a href="https://cyfyifanchen.github.io/alma/weekly/#try">Try the replay</a> · <a href="integrations/everos/demo/film/README.md#english">Follow along</a> · <a href="#try-it">Install</a> · <a href="https://cyfyifanchen.github.io/alma/">A day by the sea</a> · <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07">Films and captions</a>
 </p>
 
 # I only want to say “from now on” once.
@@ -16,7 +21,7 @@ The report was due at 10. The built-in check-in ran at 9:30 with the draft and t
 
 | Same draft and order summary | Excerpt from the default check-in |
 | --- | --- |
-| Original Alma | Double-check the settlement status before submitting the report. |
+| Original Alma | 32 orders await payment. … Double-check the settlement status. |
 | With EverOS Markdown | **There were 88 actual sales this week. Don’t write that orders grew.** |
 
 Total orders went from 100 to 120. That really is up 20%. But 32 orders were still awaiting payment. By last week’s rule, the figure that mattered was 88 compared with 100. **Settled orders fell 12%.**
@@ -25,7 +30,7 @@ What if I had chosen a different rule?
 
 [![Recording of a local demonstration using synthetic orders and three recorded memory states.](integrations/everos/demo/weekly/switch.gif)](https://cyfyifanchen.github.io/alma/weekly/#try)
 
-Open [the interactive example](https://cyfyifanchen.github.io/alma/weekly/#try) in your browser. Switch between the two saved decisions or try the deleted version. You can inspect the 32 pending orders and copy a verified line. The film and replay are in Chinese.
+Open [the interactive example](https://cyfyifanchen.github.io/alma/weekly/#try) in your browser. Switch between the two saved decisions or try the deleted version. You can inspect the 32 pending orders and copy a verified line. The [new player](https://cyfyifanchen.github.io/alma/film/en.html) adds English subtitles and a setup guide. The interactive replay is in Chinese.
 
 ## What the memory changed
 
@@ -93,6 +98,8 @@ The original seaside illustrations return in **A day by the sea**, a 24-second f
 </details>
 
 ## Try it
+
+[Watch the new cut](https://cyfyifanchen.github.io/alma/film/en.html) · [Follow the exact Markdown setup](integrations/everos/demo/film/README.md#english) · [Previous weekly report film](https://cyfyifanchen.github.io/alma/weekly/#film) · [EP06 assets](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep06)
 
 **No installation** · [Open the sample](https://cyfyifanchen.github.io/alma/#try) and select 13:30, then 17:30. The browser runs the [same Go view](desktop-native/internal/checkins/view.go) as desktop Settings and reads only the public test records.
 

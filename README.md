@@ -1,9 +1,14 @@
 <p align="right"><strong>简体中文</strong> &nbsp;·&nbsp; <a href="README.en.md">English</a></p>
 
-[![Re:Alma · 那句「以后」，她还记得。下单量涨了 20%，已结算订单却跌了 12%。](integrations/everos/demo/weekly/window.jpg)](https://cyfyifanchen.github.io/alma/weekly/)
+<a href="https://cyfyifanchen.github.io/alma/film/">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="integrations/everos/demo/film/poster-16x9.jpg">
+    <img src="integrations/everos/demo/film/teaser.webp" width="100%" alt="上周那句话 · 基于 @yetone 的 Alma，接入 EverOS。点击播放 24 秒短片。">
+  </picture>
+</a>
 
 <p align="center">
-  <a href="https://cyfyifanchen.github.io/alma/weekly/#film"><b>24 秒短片</b></a>　·　<a href="https://cyfyifanchen.github.io/alma/weekly/#try">在线改一句记忆</a>　·　<a href="integrations/everos/demo/weekly/study/README.md">复现实验</a>　·　<a href="#本地运行">本地运行</a>　·　<a href="https://cyfyifanchen.github.io/alma/zh/">海边的一天</a>　·　<a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep06">下载成片</a>
+  <a href="https://cyfyifanchen.github.io/alma/film/"><b>▶ 看《上周那句话》 · 24 秒</b></a>　·　<a href="https://cyfyifanchen.github.io/alma/weekly/#try">在线改一句记忆</a>　·　<a href="integrations/everos/demo/film/README.md">跟着做一遍</a>　·　<a href="#本地运行">本地运行</a>　·　<a href="https://cyfyifanchen.github.io/alma/zh/">海边的一天</a>　·　<a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07">成片与字幕</a>
 </p>
 
 # 跟 AI 说「以后」，我只想说一次。
@@ -12,14 +17,16 @@
 
 上周我说「以后只算已结算的订单，待付款别算」。这周换了个聊天，我故意把周报第一句写成「本周订单环比增长 20%」。
 
-上午十点交稿。九点半，Alma 主动提醒了我。
+用同一批模拟订单，上午十点交稿，九点半触发 Alma 原有的主动问候。两次本地回放给出的提醒有个差别。
 
 | 同一份草稿和订单汇总 | 默认问候的原话节选 |
 | --- | --- |
-| 原版 Alma | 提交周报前再核对下结算状态 |
+| 原版 Alma | 待付款32笔，…再核对下结算状态 |
 | 接入 EverOS Markdown | **本周实际成交是88笔——别写环比增长了** |
 
 这批模拟订单里，下单量从 100 笔增加到 120 笔，确实涨了 20%。但其中 32 笔还没付款。按我上周的约定，要拿 88 和 100 比。**已结算订单跌了 12%。**
+
+[看第 14 秒的两条提醒](https://cyfyifanchen.github.io/alma/film/?t=14) · [放大设置页](integrations/everos/demo/film/memory.png) · [按原始订单复算](integrations/everos/demo/film/README.md#复算周报)
 
 如果我上周选的是另一种算法呢？
 
@@ -121,8 +128,10 @@ export ALMA_EVEROS_OWNER=local-preview
 integrations/everos/run.sh pnpm dev
 ```
 
+《上周那句话》演示的是 Markdown 模式。复现这个配置时，在执行上面最后一行前，先运行 `export ALMA_EVEROS_INDEX=0`。省略它会启用完整本地索引。[逐步操作和原始证据](integrations/everos/demo/film/README.md)
+
 试自己的对话时，在 Alma 里选好个人主对话、工作区和模型，启用记忆、自动检索、自动总结和主动问候，保留默认问候提示词。先在原对话运行一次预览或默认问候，再切换对话。打开「只跟进待办」需要单独操作。自定义提示词和原有调度时间保持不变。
 
 **隐私和限制**　跨对话记忆按用户标识和工作区隔离，只同步符合条件的消息，不会批量导入全部历史。本地记忆文件为明文。真正执行问候时，选中的内容可能发给你配置的模型。中英文规则仍可能漏掉某些表达或混淆相似计划，重要日程请保留日历提醒。
 
-[完整设置和记忆管理](integrations/everos/README.md) · [如何复现](integrations/everos/demo/check-ins/) · [EP01 初版记录](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep01) · [原项目说明](https://github.com/cyfyifanchen/alma/blob/395ab873e0a037cddbe57c071395e7cd45655111/README.md) · [MIT 许可](LICENSE)
+[上一版周报短片](https://cyfyifanchen.github.io/alma/weekly/#film) · [EP06 素材](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep06) · [完整设置和记忆管理](integrations/everos/README.md) · [如何复现](integrations/everos/demo/check-ins/) · [EP01 初版记录](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep01) · [原项目说明](https://github.com/cyfyifanchen/alma/blob/395ab873e0a037cddbe57c071395e7cd45655111/README.md) · [MIT 许可](LICENSE)

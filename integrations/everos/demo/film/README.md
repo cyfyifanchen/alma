@@ -1,0 +1,61 @@
+# 上周那句话
+
+[播放 24 秒短片](https://cyfyifanchen.github.io/alma/film/) · [English screening](https://cyfyifanchen.github.io/alma/film/en.html) · [改一句记忆](https://cyfyifanchen.github.io/alma/weekly/#try) · [下载成片和字幕](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07)
+
+[![海边车站的翻牌上，下单量上涨 20%，已结算订单下降 12%。](poster-16x9.jpg)](https://cyfyifanchen.github.io/alma/film/)
+
+基于 [@yetone 的 Alma](https://github.com/yetone/alma)，我接入了 [EverOS](https://github.com/EverMind-AI/EverOS)，做了这个独立版本 Re:Alma。上周我只说了一遍「待付款别算」。这周换了对话，我想知道交稿前的那次主动问候还能不能用上这句话。
+
+## 跟着短片试一次
+
+| 时间 | 你可以做什么 |
+| --- | --- |
+| 00:00 | 看同一批模拟订单。下单量从 100 到 120，已结算从 100 到 88。两个数字都算得通，周报写哪个？ |
+| 00:03 | 按[源码版安装说明](../../../../README.md#本地运行)配置依赖和隔离目录。运行最后一行启动命令前，先在同一终端设置 `export ALMA_EVEROS_INDEX=0`，使用片中的 Markdown 模式。 |
+| 00:06 | 选好模型和个人主对话，开启记忆和主动问候，启用自动检索和自动总结。对 Alma 说「以后只算已结算的订单，待付款别算。」 |
+| 00:09 | 在原对话打开「设置 → 主动问候 → 我的对话」，点「立即预览」。它会同步启用的本地记忆，不会调用模型或发送问候。 |
+| 00:12 | 保留默认提示词，在同一用户和工作区开新对话。提供草稿，汇总和截止时间。示例里十点交稿，九点半的问候用到了[上周保存的偏好](../weekly/study/previews/basic.json)。 |
+| 00:16 | 用下面的本地程序从[模拟明细](../weekly/study/orders.csv)复算，试试改掉或删掉口径后有什么变化。 |
+
+[查看原生设置页截图](memory.png) · [打开完整实验](../weekly/study/README.md) · [记忆管理与完整索引](../../README.md#edit-memory-and-documents)
+
+## 复算周报
+
+这是同一模型，同一份模拟汇总和草稿的两个默认问候节选。原版 Alma 本来就有记忆，搜索和主动问候。这个实验比较的是这次问候拿到了哪些上下文。
+
+| 本地 Qwen3-4B | [回放中的原话](../weekly/study/results/default.json) |
+| --- | --- |
+| 原版 Alma `baseline.open` | 待付款32笔，记得今天上午10点提交周报前再核对下结算状态，别漏了。 |
+| 加上 EverOS Markdown `basic.open` | 你今天上午10点要交增长周报，记得改用已结算订单数据，本周实际成交是88笔——别写环比增长了… |
+
+问候拿到的是汇总。**模型说出了 88 笔，下降 12% 由单独的程序复算。** 两周按下单日划分，分别是 12 月 11 日到 17 日和 18 日到 24 日。120 笔减去 32 笔待付款，还剩 88 笔。上周结算了 100 笔，所以本周少了 12%。
+
+用 Node.js 22 或更新版本，从仓库根目录运行，无需账号和模型。
+
+```sh
+cd integrations/everos/demo/weekly/study
+node weekly-review/check.cjs previews/basic.json orders.csv 2026-12-24
+node weekly-review/check.cjs previews/alternate.json orders.csv 2026-12-24
+node weekly-review/check.cjs previews/forgotten.json orders.csv 2026-12-24
+node weekly-review/check.cjs previews/closed.json orders.csv 2026-12-24
+node --test verify.test.cjs assets.test.cjs ../../film/film.test.cjs
+```
+
+第一条复算已结算订单，结果是 −12%。第二条使用包含待付款的新规则，结果是 +20%。第三条删除选择后返回 `confirm`，第四条在周报已交时返回 `skip`。这些检查由示例程序执行，没有接管默认问候。影片使用模拟数据和离线回放，没有向任何人发送消息。不同模型和配置可能得出不同结论，完整配置在另一次回放里也曾算错百分比。
+
+## 成片
+
+| 用途 | 视频 | 静帧 |
+| --- | --- | --- |
+| 手机信息流 | [1080 × 1350 · 4:5](ReAlma-X-4x5.mp4) | [封面](poster-4x5.jpg) |
+| 桌面和投屏 | [1920 × 1080 · 16:9](ReAlma-16x9.mp4) | [封面](poster-16x9.jpg) |
+
+两版都是 24 秒，30 fps，H.264 和 AAC 立体声。画面自带中文，公开音轨只有海浪，翻牌，打票和列车等音效。两版共用[中文 SRT](ReAlma.zh-CN.srt) 和 [English SRT](ReAlma.en.srt)。在本目录运行 `python3 -m http.server 8000 --bind 127.0.0.1` 即可从本机预览播放页。[校验文件](SHA256SUMS) 可用 `shasum -a 256 -c SHA256SUMS` 检查。
+
+沿用 Re:Alma 海岸插画。界面来自 Alma 原生 MyGo 设置页，加载了上述模拟记录。镜头移动，指针，车票，站牌和数字动画是后期制作。音效由 OpenAI Sound 生成并剪辑。页面使用本地字体，[许可文件](fonts.txt) 随页面一同提供。
+
+## English
+
+[Watch with English subtitles](https://cyfyifanchen.github.io/alma/film/en.html) or [follow the setup guide](../../README.md#run-the-fork). Run `export ALMA_EVEROS_INDEX=0` before the final launcher command to use the Markdown-only configuration. Enable memory, automatic retrieval, summaries and personal check-ins. Save your rule, then open **Settings → Check-ins → My chat → Preview now** before switching chats.
+
+These are excerpts from a local Qwen3-4B replay with synthetic data. Both versions use Alma’s existing check-in. The original flags 32 unpaid orders. With the saved rule, the model also calls out 88 sales. A separate local checker computes the 12% decline. The example sends no messages and does not establish a general memory ranking.

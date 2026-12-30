@@ -1,4 +1,4 @@
-"""Build the two public pages from the recorded scheduler and model fixtures."""
+"""Build the public demos and the film player from checked-in assets."""
 import html
 import json
 import re
@@ -89,6 +89,7 @@ def render(dest, code, draft=False):
         siteName=URL.removeprefix("https://") + ("zh/" if zh else ""),
         raw=REPO + "/blob/main/integrations/everos/demo/check-ins",
         release=REPO + "/releases/tag/" + RELEASE,
+        screening="film/" if zh else "film/en.html",
         setupURL=REPO + ("/blob/main/README.md#本地运行" if zh else "/tree/main/integrations/everos#run-the-fork"),
         baselineQuote=outputs["baseline"]["open"], answer=outputs["full"]["open"],
     )
@@ -141,3 +142,17 @@ if __name__ == "__main__":
 
     for license_file in (ASSETS.parent / "weekly").glob("*-OFL.txt"):
         shutil.copyfile(license_file, weekly / license_file.name)
+
+    # Publish only the self-contained player and its signed-off media.
+    # Keep source tests, documentation, and local review artefacts out of Pages.
+    film = dest / "film"
+    film.mkdir(exist_ok=True)
+    for name in (
+        "index.html", "en.html", "film.css", "film.js",
+        "mark.svg", "memory.png", "coast.jpg", "ui.woff2",
+        "book.woff2", "title.woff2", "fonts.txt", "ReAlma-16x9.mp4",
+        "ReAlma-X-4x5.mp4", "ReAlma.zh-CN.srt", "ReAlma.en.srt", "poster-16x9.jpg",
+        "poster-4x5.jpg", "teaser.webp", "ReAlma.zh-CN.vtt", "ReAlma.en.vtt",
+        "SHA256SUMS",
+    ):
+        shutil.copyfile(ASSETS.parent / "film" / name, film / name)

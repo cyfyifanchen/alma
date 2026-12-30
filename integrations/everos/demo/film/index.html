@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+        <title>上周那句话 · Re:Alma — Alma × EverOS</title>
+        <meta name="description" content="上周我说「待付款别算」。换个对话，Alma 还会在交稿前提醒我吗？" />
+        <meta name="theme-color" content="#081e38" />
+        <meta name="color-scheme" content="dark light" />
+        <meta property="og:title" content="上周那句话 · Re:Alma" />
+        <meta property="og:description" content="上周我说「待付款别算」。换个对话，Alma 还会在交稿前提醒我吗？" />
+        <meta property="og:image" content="https://cyfyifanchen.github.io/alma/film/poster-16x9.jpg" />
+        <meta property="og:image:alt" content="海边车站的翻牌上，下单量涨了 20%，已结算订单却跌了 12%。" />
+        <meta property="og:image:width" content="1920" />
+        <meta property="og:image:height" content="1080" />
+        <meta property="og:url" content="https://cyfyifanchen.github.io/alma/film/" />
+        <meta property="og:type" content="website" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content="上周那句话 · Alma × EverOS" />
+        <meta name="twitter:description" content="上周我说「待付款别算」。换个对话，Alma 还会在交稿前提醒我吗？" />
+        <meta name="twitter:image" content="https://cyfyifanchen.github.io/alma/film/poster-16x9.jpg" />
+        <link rel="icon" type="image/svg+xml" href="mark.svg" />
+        <link rel="canonical" href="https://cyfyifanchen.github.io/alma/film/" />
+        <link rel="alternate" hreflang="en" href="https://cyfyifanchen.github.io/alma/film/en.html" />
+        <link rel="alternate" hreflang="zh-CN" href="https://cyfyifanchen.github.io/alma/film/" />
+        <link rel="stylesheet" href="film.css" />
+        <script src="film.js" defer></script>
+    </head>
+    <body>
+        <a class="skip" href="#screen">跳到短片</a>
+        <main>
+            <section class="theatre" id="film" aria-labelledby="title">
+                <header class="shell">
+                    <a class="brand" aria-label="Re:Alma" href="https://cyfyifanchen.github.io/alma/zh/"
+                        ><img src="mark.svg" width="36" height="36" alt="" /><svg
+                            aria-hidden="true"
+                            xmlns="http://www.w3.org/2000/svg"
+                            viewBox="0 0 765 154"
+                            fill="currentColor"
+                            fill-rule="evenodd"
+                        >
+                            <title>Re:Alma</title>
+                            <path
+                                d="M0 2H68C103 2 122 20 122 50C122 72 111 87 92 94L128 152H88L57 100H35V152H0ZM35 31V72H65C80 72 87 63 87 51C87 38 79 31 64 31Z"
+                            />
+                            <path
+                                d="M181 38C218 38 236 64 236 99V105H158C160 121 169 130 184 130C195 130 202 125 205 117H235C230 141 210 154 183 154C146 154 125 131 125 96C125 62 147 38 181 38ZM158 84H204C202 69 194 62 181 62C169 62 161 69 158 84Z"
+                            />
+                            <g fill="#ed2b13">
+                                <circle cx="263" cy="58" r="18" />
+                                <circle cx="263" cy="135" r="18" />
+                            </g>
+                            <path d="M286 152L341 2H383L438 152H401L391 123H332L322 152ZM342 94H381L362 36H361Z" />
+                            <path d="M443 2H476V152H443Z" />
+                            <path
+                                d="M488 40H520V56C527 45 538 38 553 38C570 38 580 46 585 58C593 45 605 38 621 38C645 38 658 54 658 79V152H625V86C625 73 619 66 608 66C596 66 589 75 589 89V152H556V86C556 73 550 66 540 66C528 66 521 75 521 89V152H488Z"
+                            />
+                            <path
+                                transform="translate(5)"
+                                d="M664 75C666 51 685 38 713 38C744 38 760 51 760 78V152H729V139C722 149 710 154 696 154C674 154 661 142 661 122C661 102 675 92 698 88L716 85C724 84 728 81 728 75C728 66 722 62 712 62C702 62 695 67 694 75ZM728 102C725 104 721 105 715 106L704 108C696 110 692 114 692 120C692 127 698 131 706 131C719 131 728 122 728 110Z"
+                            /></svg
+                    ></a>
+                    <nav aria-label="导航">
+                        <a href="#how">本地运行</a>
+                        <a href="en.html" hreflang="en">English</a>
+                        <a class="github" href="https://github.com/cyfyifanchen/alma"
+                            >GitHub
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-linejoin="round"
+                                stroke-linecap="round"
+                                stroke-width="1.85"
+                            >
+                                <path d="M6 18 18 6M6 6h12v12" /></svg
+                        ></a>
+                    </nav>
+                </header>
+                <div class="shell stage">
+                    <div class="player">
+                        <div class="frame" id="screen" tabindex="-1">
+                            <video
+                                id="movie"
+                                width="1920"
+                                height="1080"
+                                playsinline
+                                controls
+                                preload="none"
+                                poster="poster-16x9.jpg"
+                                aria-label="上周那句话 · Re:Alma"
+                            >
+                                <source src="ReAlma-16x9.mp4" type="video/mp4" />
+                                <track src="ReAlma.zh-CN.vtt" kind="captions" srclang="zh-CN" label="简体中文" />
+                                <track src="ReAlma.en.vtt" kind="subtitles" srclang="en" label="English" />
+                                <a href="ReAlma-16x9.mp4">下载短片</a>
+                            </video>
+                            <button type="button" class="start" id="start" hidden aria-label="播放 24 秒短片">
+                                <span class="playicon"
+                                    ><svg
+                                        class="icon"
+                                        aria-hidden="true"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-linejoin="round"
+                                        stroke-linecap="round"
+                                        stroke-width="1.85"
+                                    >
+                                        <path d="M6.5 3.8v16.4L20.2 12Z" fill="currentColor" stroke="none" /></svg></span
+                                ><span id="startlabel">播放短片</span><small>00:24</small>
+                            </button>
+                        </div>
+                        <div id="feedback" role="status" hidden></div>
+                        <div id="translation" lang="en" aria-live="off" hidden></div>
+                        <div class="lineup" role="group" aria-label="跳到章节">
+                            <button type="button" data-at="0"><span>00:00</span>站牌</button><button type="button" data-at="3.1"><span>00:03</span>启动</button
+                            ><button type="button" data-at="6.2"><span>00:06</span>约定</button
+                            ><button type="button" data-at="9.3"><span>00:09</span>预览</button
+                            ><button type="button" data-at="12.4"><span>00:12</span>提醒</button
+                            ><button type="button" data-at="16.533"><span>00:16</span>复算</button>
+                        </div>
+                    </div>
+                    <div class="intro">
+                        <div class="series" lang="en">Alma <span>×</span> EverOS</div>
+                        <h1 id="title">上周那句话</h1>
+                        <p class="hook">上周我说「待付款别算」。<wbr>换了对话，<wbr>Alma 还会在交稿前提醒我吗？</p>
+                        <div class="actions">
+                            <a class="try" href="https://cyfyifanchen.github.io/alma/weekly/#try"
+                                >改一句记忆
+                                <svg
+                                    class="icon"
+                                    aria-hidden="true"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-linejoin="round"
+                                    stroke-linecap="round"
+                                    stroke-width="1.85"
+                                >
+                                    <path d="M5 12h14m-6-6 6 6-6 6" /></svg
+                            ></a>
+                            <a class="save" download href="ReAlma-X-4x5.mp4"
+                                ><svg
+                                    class="icon"
+                                    aria-hidden="true"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-linejoin="round"
+                                    stroke-linecap="round"
+                                    stroke-width="1.85"
+                                >
+                                    <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+                                </svg>
+                                下载 X 版 <small>4:5</small></a
+                            >
+                        </div>
+                        <div class="credit">
+                            基于 <a href="https://github.com/yetone/alma">@yetone 的 Alma</a>，接入 <a href="https://github.com/EverMind-AI/EverOS">EverOS</a>。
+                        </div>
+                    </div>
+                </div>
+                <div class="shell tools">
+                    <div class="format" role="group" aria-label="画幅">
+                        <button type="button" id="wide" aria-pressed="true"><i></i>16:9</button>
+                        <button type="button" id="tall" aria-pressed="false"><i></i>4:5</button>
+                    </div>
+                    <span>模拟订单回放 · 环境音 · 内嵌中文</span>
+                    <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07"
+                        >成片与字幕<svg
+                            class="icon"
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-linejoin="round"
+                            stroke-linecap="round"
+                            stroke-width="1.85"
+                        >
+                            <path d="M6 18 18 6M6 6h12v12" /></svg
+                    ></a>
+                </div>
+            </section>
+            <section class="how" id="how" aria-labelledby="howtitle">
+                <div class="shell">
+                    <div class="kicker"><img width="26" height="26" alt="" src="mark.svg" /> Re:Alma <span>/</span> 操作指南</div>
+                    <h2 id="howtitle">在 Alma 里试一次</h2>
+                    <div class="steps">
+                        <div class="guide">
+                            <ol>
+                                <li>
+                                    <h3>用 EverOS 启动源码版</h3>
+                                    <p>
+                                        先按 <a href="https://github.com/cyfyifanchen/alma#本地运行">README 配好开发环境</a>。在同一终端，用以下两行启动片中的
+                                        Markdown 模式。
+                                    </p>
+                                    <div class="snippet">
+                                        <pre><code id="command">export ALMA_EVEROS_INDEX=0
+integrations/everos/run.sh pnpm dev</code></pre>
+                                        <button type="button" id="copy" hidden aria-label="复制两行命令">
+                                            <svg
+                                                class="icon"
+                                                aria-hidden="true"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                stroke-linejoin="round"
+                                                stroke-linecap="round"
+                                                stroke-width="1.85"
+                                            >
+                                                <rect x="8" y="8" width="12" height="13" rx="2" />
+                                                <path d="M16 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9c0 1.1.9 2 2 2" /></svg
+                                            ><span>复制</span>
+                                        </button>
+                                    </div>
+                                    <span id="copyStatus" role="status"></span>
+                                </li>
+                                <li>
+                                    <h3>在原对话留下一句偏好</h3>
+                                    <p>选好个人主对话和模型，开启记忆和主动问候，启用自动检索和自动总结。告诉 Alma「以后只算已结算的订单，待付款别算。」</p>
+                                </li>
+                                <li>
+                                    <h3>预览旧对话，再切换到新对话</h3>
+                                    <p>
+                                        在「设置 → 主动问候 →
+                                        我的对话」点「立即预览」。保留默认提示词，在同一用户和工作区切换对话，给出周报草稿，订单汇总和交稿时间。
+                                    </p>
+                                </li>
+                            </ol>
+                        </div>
+                        <figure>
+                            <a href="memory.png" aria-label="放大查看设置原图"
+                                ><img
+                                    loading="lazy"
+                                    width="2000"
+                                    height="1500"
+                                    src="memory.png"
+                                    alt="主动问候预览显示 12 月 25 日的周报和 12 月 18 日保存的结算偏好" /><span
+                                    ><svg
+                                        class="icon"
+                                        aria-hidden="true"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-linejoin="round"
+                                        stroke-linecap="round"
+                                        stroke-width="1.85"
+                                    >
+                                        <circle cx="10" cy="10" r="7" />
+                                        <path d="m15 15 6 6M7 10h6m-3-3v6" /></svg></span
+                            ></a>
+                            <figcaption>Alma 原生设置页，使用模拟记录。预览会同步已启用的本地记忆，不会调用模型或发消息。</figcaption>
+                        </figure>
+                    </div>
+                    <div class="proof">
+                        <h3>88 笔和 −12% 分别从哪来？</h3>
+                        <p>
+                            两组都用了 Alma 原有的主动问候和同一个本地模型。原版提醒核对 32 笔待付款。接入 EverOS Markdown 后，模型在这次回放中明确提到 88
+                            笔。下降 12% 由单独的本地程序按模拟明细复算。
+                        </p>
+                        <div>
+                            <a href="https://github.com/cyfyifanchen/alma/blob/main/integrations/everos/demo/weekly/study/results/default.json"
+                                >模型原话
+                                <svg
+                                    class="icon"
+                                    aria-hidden="true"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-linejoin="round"
+                                    stroke-linecap="round"
+                                    stroke-width="1.85"
+                                >
+                                    <path d="M6 18 18 6M6 6h12v12" /></svg></a
+                            ><a href="https://github.com/cyfyifanchen/alma/blob/main/integrations/everos/demo/weekly/study/orders.csv"
+                                >订单明细
+                                <svg
+                                    class="icon"
+                                    aria-hidden="true"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-linejoin="round"
+                                    stroke-linecap="round"
+                                    stroke-width="1.85"
+                                >
+                                    <path d="M6 18 18 6M6 6h12v12" /></svg></a
+                            ><a href="https://github.com/cyfyifanchen/alma/tree/main/integrations/everos/demo/film"
+                                >复算步骤
+                                <svg
+                                    class="icon"
+                                    aria-hidden="true"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-linejoin="round"
+                                    stroke-linecap="round"
+                                    stroke-width="1.85"
+                                >
+                                    <path d="M6 18 18 6M6 6h12v12" /></svg
+                            ></a>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+        <footer>
+            <div class="shell">
+                <a href="#film"><img src="mark.svg" width="26" height="26" alt="" />Re:Alma</a>
+                <a href="ReAlma-16x9.mp4" download
+                    >下载横版
+                    <svg
+                        class="icon"
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-linejoin="round"
+                        stroke-linecap="round"
+                        stroke-width="1.85"
+                    >
+                        <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg
+                ></a>
+                <a href="ReAlma.zh-CN.srt" download
+                    >中文字幕
+                    <svg
+                        class="icon"
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-linejoin="round"
+                        stroke-linecap="round"
+                        stroke-width="1.85"
+                    >
+                        <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg
+                ></a>
+                <a href="fonts.txt">字体许可</a>
+            </div>
+        </footer>
+    </body>
+</html>

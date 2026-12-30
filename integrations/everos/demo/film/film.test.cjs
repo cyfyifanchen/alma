@@ -1,0 +1,108 @@
+'use strict';
+// Tests use the committed files and the local checker. No network or model.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { createHash } = require('node:crypto');
+const { join } = require('node:path');
+const bytes = file => readFileSync(join(__dirname, file));
+const read = file => bytes(file).toString('utf8');
+const study = file => read('../weekly/study/' + file);
+
+test('both public players refer to local assets and the same timeline', () => {
+    const js = read('film.js');
+    const css = read('film.css');
+    for (const file of ['index.html', 'en.html']) {
+        const html = read(file);
+        for (const [, asset] of html.matchAll(/(?:src|poster|href)="([^"]+)"/g)) {
+            if (asset.startsWith('#') || asset.startsWith('https://')) continue;
+            assert.match(asset, /^[\w.-]+$/);
+            assert.ok(bytes(asset).length > 0, asset);
+        }
+        assert.deepEqual(
+            [...html.matchAll(/data-at="([\d.]+)"/g)].map(m => Number(m[1])),
+            [0, 3.1, 6.2, 9.3, 12.4, 16.533]
+        );
+        assert.match(html, /export ALMA_EVEROS_INDEX=0\nintegrations\/everos\/run\.sh pnpm dev/);
+        assert.match(html, /weekly\/#try/);
+        assert.match(html, /github\.com\/yetone\/alma/);
+        assert.doesNotMatch(html + css + js, /<iframe|<audio|autoplay|\/Users\/|suno\.com|data:audio|\.mp3|\.wav/i);
+    }
+    for (const [, asset] of css.matchAll(/url\(['"]?([\w.-]+)['"]?\)/g)) assert.ok(bytes(asset).length);
+    for (const asset of ['ReAlma-16x9.mp4', 'ReAlma-X-4x5.mp4', 'poster-4x5.jpg', 'poster-16x9.jpg']) {
+        assert.ok(js.includes(asset));
+        assert.ok(bytes(asset).length);
+    }
+});
+
+test('both H.264/AAC exports are fast-start MP4s and match the release checksums', () => {
+    const entries = read('SHA256SUMS')
+        .trim()
+        .split('\n')
+        .map(line => line.split('  '));
+    const names = new Set(entries.map(row => row[1]));
+    assert.equal(entries.length, 9);
+    for (const filename of [
+        'ReAlma-16x9.mp4',
+        'ReAlma-X-4x5.mp4',
+        'poster-4x5.jpg',
+        'poster-16x9.jpg',
+        'teaser.webp',
+        'ReAlma.en.srt',
+        'ReAlma.zh-CN.srt',
+        'ReAlma.en.vtt',
+        'ReAlma.zh-CN.vtt',
+    ])
+        assert.ok(names.has(filename), filename);
+    for (const [digest, file] of entries) {
+        const data = bytes(file);
+        assert.equal(createHash('sha256').update(data).digest('hex'), digest, file);
+        if (!file.endsWith('.mp4')) continue;
+        assert.equal(data.toString('ascii', 4, 8), 'ftyp');
+        const moov = data.indexOf('moov');
+        const mdat = data.indexOf('mdat');
+        assert.ok(moov > 0 && mdat > moov);
+        const metadata = data.subarray(moov, mdat);
+        assert.ok(metadata.includes('avc1') && metadata.includes('mp4a'));
+        const header = metadata.indexOf('mvhd');
+        assert.ok(header > 0);
+        assert.equal(metadata[header + 4], 0);
+        assert.equal(metadata.readUInt32BE(header + 20) / metadata.readUInt32BE(header + 16), 24);
+    }
+});
+
+test('Chinese and English subtitles are continuous, start at zero and end at 24 seconds', () => {
+    const tracks = ['zh-CN', 'en'].map(lang => {
+        const srt = read('ReAlma.' + lang + '.srt')
+            .trim()
+            .replaceAll(/(\d\d:\d\d:\d\d),(\d{3})/g, '$1.$2');
+        const vtt = read('ReAlma.' + lang + '.vtt').trim();
+        assert.equal(vtt, 'WEBVTT\n\n' + srt);
+        const cues = [...vtt.matchAll(/^(\d\d:\d\d:\d\d\.\d{3}) --> (\d\d:\d\d:\d\d\.\d{3})$/gm)].map(m => m.slice(1));
+        assert.equal(cues.length, 9);
+        assert.equal(cues[0][0], '00:00:00.000');
+        assert.equal(cues.at(-1)[1], '00:00:24.000');
+        for (let i = 0; i < cues.length; i++) {
+            assert.ok(cues[i][0] < cues[i][1]);
+            if (i) assert.equal(cues[i][0], cues[i - 1][1]);
+        }
+        return cues;
+    });
+    assert.deepEqual(tracks[0], tracks[1]);
+});
+
+test('check-in excerpts match the default run and the ledger result is independent', () => {
+    const { results } = JSON.parse(study('results/default.json'));
+    assert.ok(results['baseline.open'].includes('待付款32笔，'));
+    assert.ok(results['baseline.open'].includes('再核对下结算状态'));
+    assert.ok(results['basic.open'].includes('本周实际成交是88笔——别写环比增长了'));
+    const checker = require('../weekly/study/weekly-review/check.cjs');
+    const preview = JSON.parse(study('previews/basic.json'));
+    assert.equal(preview.scope, 'markdown');
+    assert.ok(preview.sources.some(s => s.origin === 'memory' && s.text.includes('以后只算已结算的订单，待付款别算。')));
+    const result = checker.check(preview, study('orders.csv'), '2026-12-24');
+    assert.deepEqual([result.before, result.after, result.pending, result.delta.percentage], [100, 88, 32, -12]);
+    assert.equal(result.after + result.pending, 120);
+    const alt = checker.check(JSON.parse(study('previews/alternate.json')), study('orders.csv'), '2026-12-24');
+    assert.equal(alt.delta.percentage, 20);
+});
