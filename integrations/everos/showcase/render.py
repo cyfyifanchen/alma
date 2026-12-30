@@ -168,5 +168,12 @@ if __name__ == "__main__":
         "summer-zh.jpg",
         "summer-en.jpg",
         "summer-teaser.webp",
+        "ReAlma-Summer-4x5.mp4",
+        "ReAlma-Summer-16x9.mp4",
+        "summer-4x5-en.jpg",
+        "summer-4x5-zh.jpg",
+        "summer-9x16-en.jpg",
+        "summer-9x16-zh.jpg",
+        "SUMMER-SHA256SUMS",
     ):
         shutil.copyfile(ASSETS.parent / "film" / name, film / name)

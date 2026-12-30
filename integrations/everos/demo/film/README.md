@@ -63,18 +63,20 @@ node --test verify.test.cjs assets.test.cjs ../../film/film.test.cjs
 
 | 用途 | 视频 | 静帧 |
 | --- | --- | --- |
-| 夏日放映 · 竖版 | [1080 × 1920 · 9:16](ReAlma-Summer-9x16.mp4) | [竖屏插画](sunflowers-tall.webp) |
-| 夏日放映 · 横版 | [1920 × 1440 · 4:3](ReAlma-Summer-4x3.mp4) | [封面](summer-zh.jpg) |
-| 手机信息流 | [1080 × 1350 · 4:5](ReAlma-X-4x5.mp4) | [封面](poster-4x5.jpg) |
-| 桌面和投屏 | [1920 × 1080 · 16:9](ReAlma-16x9.mp4) | [封面](poster-16x9.jpg) |
+| 手机竖屏 | [1080 × 1920 · 9:16](ReAlma-Summer-9x16.mp4) | [中文封面](summer-9x16-zh.jpg) · [English](summer-9x16-en.jpg) |
+| 手机信息流 | [1080 × 1350 · 4:5](ReAlma-Summer-4x5.mp4) | [中文封面](summer-4x5-zh.jpg) · [English](summer-4x5-en.jpg) |
+| 桌面和投屏 | [1920 × 1080 · 16:9](ReAlma-Summer-16x9.mp4) | [中文封面](summer-zh.jpg) · [English](summer-en.jpg) |
+| 全屏放映 | [1920 × 1440 · 4:3](ReAlma-Summer-4x3.mp4) | [横屏插画](sunflowers.webp) |
 
-四版都是 24 秒，30 fps，H.264 和 AAC 立体声。画面自带中文，MP4 音轨只有海浪，翻牌，打票和列车等音效。四版共用[中文 SRT](ReAlma.zh-CN.srt) 和 [English SRT](ReAlma.en.srt)。在本目录运行 `python3 -m http.server 8000 --bind 127.0.0.1` 即可从本机预览播放页。[校验文件](SHA256SUMS) 可用 `shasum -a 256 -c SHA256SUMS` 检查。
+四版都是 24 秒，30 fps，H.264 和 AAC 立体声。画面自带中文，MP4 音轨只有海浪，翻牌，打票和列车等音效。四版共用[中文 SRT](ReAlma.zh-CN.srt) 和 [English SRT](ReAlma.en.srt)。在本目录运行 `python3 -m http.server 8000 --bind 127.0.0.1` 即可从本机预览播放页。用 `shasum -a 256 -c SUMMER-SHA256SUMS` 可核对[夏日版成片和配套文件](SUMMER-SHA256SUMS)。
+
+[最初的 EP07 发布包](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07)保留了[原版 4:5](ReAlma-X-4x5.mp4)，[原版 16:9](ReAlma-16x9.mp4) 和[原校验文件](SHA256SUMS)。
 
 沿用 Re:Alma 海岸插画。界面来自 Alma 原生 MyGo 设置页，加载了上述模拟记录。镜头移动，指针，车票，站牌和数字动画是后期制作。音效由 OpenAI Sound 生成并剪辑。页面使用本地字体，[许可文件](fonts.txt) 随页面一同提供。
 
 ## English
 
-Press the white button to play, pause or resume the film with [Sea Breeze at 10:05](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1). Use the bottom-right control for full screen. The song title opens the Suno player. MP4 downloads include the waves and train sounds only. Five scenes rotate before playback. Use the pin to hold a view, or either arrow to change it. The summer film uses a dedicated 9:16 portrait layout and an expanded landscape frame. The original 16:9 and 4:5 cuts are still available.
+Press the white button to play, pause or resume the film with [Sea Breeze at 10:05](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1). Use the bottom-right control for full screen. The song title opens the Suno player. MP4 downloads include the waves and train sounds only. Five scenes rotate before playback. Use the pin to hold a view, or either arrow to change it. The summer film uses a dedicated 9:16 portrait layout and an expanded landscape frame. All four aspect ratios use the summer cut. The [original downloads](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07) remain available.
 
 If the music is slow to load, select the song title and choose **Play with sound effects**. If the connection times out, the main button offers the same option. Select **Retry** to reconnect to Suno.
 

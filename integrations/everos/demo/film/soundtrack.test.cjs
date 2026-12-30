@@ -197,8 +197,9 @@ test('a shared timestamp stays paused and changing format preserves playback and
     const { movie, get, press, plays } = screening(t, 'en.html', '?t=14&view=4x5');
     assert.equal(movie.currentTime, 14);
     assert.ok(movie.paused);
-    assert.match(movie.src, /ReAlma-X-4x5\.mp4$/);
+    assert.match(movie.src, /ReAlma-Summer-4x5\.mp4$/);
     get('wide').click();
+    assert.match(movie.src, /ReAlma-Summer-16x9\.mp4$/);
     assert.equal(movie.currentTime, 14);
     assert.equal(plays(), 0);
     press();
@@ -357,7 +358,7 @@ test('automatic framing follows a rotation while manual selection, playback and 
     assert.ok(movie.paused);
     assert.equal(get('portrait').getAttribute('aria-pressed'), 'true');
     get('fit').click();
-    assert.match(movie.src, /ReAlma-X-4x5\.mp4$/);
+    assert.match(movie.src, /ReAlma-Summer-4x5\.mp4$/);
     media('phone', true);
     assert.match(movie.src, /Summer-9x16\.mp4$/);
     assert.equal(movie.currentTime, 7.4);

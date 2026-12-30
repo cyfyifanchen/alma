@@ -16,7 +16,7 @@ test('both players use the same local film assets and timeline', () => {
         const html = read(file);
         for (const [, asset] of html.matchAll(/(?:src|srcset|poster|href)="([^"]+)"/g)) {
             if (asset.startsWith('#') || asset.startsWith('https://')) continue;
-            assert.match(asset, /^[\w.-]+(?:\?summer-light)?$/);
+            assert.match(asset, /^[\w.-]+(?:\?summer-(?:light|cuts))?$/);
             assert.ok(bytes(asset.split('?')[0]).length > 0, asset);
         }
         assert.deepEqual(
@@ -32,7 +32,14 @@ test('both players use the same local film assets and timeline', () => {
         assert.doesNotMatch(html + css + js, /<audio|<video[^>]*autoplay|\/Users\/|data:audio|\.(?:mp3|wav|ogg|m4a|flac)|suno\.ai/i);
     }
     for (const [, asset] of css.matchAll(/url\(['"]?([\w.-]+)['"]?\)/g)) assert.ok(bytes(asset).length);
-    for (const asset of ['ReAlma-Summer-4x3.mp4', 'ReAlma-Summer-9x16.mp4', 'ReAlma-16x9.mp4', 'ReAlma-X-4x5.mp4', 'poster-4x5.jpg', 'poster-16x9.jpg']) {
+    for (const asset of [
+        'ReAlma-Summer-4x3.mp4',
+        'ReAlma-Summer-9x16.mp4',
+        'ReAlma-Summer-16x9.mp4',
+        'ReAlma-Summer-4x5.mp4',
+        'harbor-tall.jpg',
+        'harbor.jpg',
+    ]) {
         assert.ok(js.includes(asset));
         assert.ok(bytes(asset).length);
     }
@@ -64,6 +71,8 @@ test('summer masters support streaming and match the 24 second timeline', () => 
     for (const [file, w, h] of [
         ['ReAlma-Summer-4x3.mp4', 1920, 1440],
         ['ReAlma-Summer-9x16.mp4', 1080, 1920],
+        ['ReAlma-Summer-4x5.mp4', 1080, 1350],
+        ['ReAlma-Summer-16x9.mp4', 1920, 1080],
     ]) {
         const data = bytes(file);
         assert.ok(data.length < 32 * 1024 * 1024);
@@ -72,6 +81,30 @@ test('summer masters support streaming and match the 24 second timeline', () => 
         assert.ok(avc > 0);
         assert.equal(metadata.readUInt16BE(avc + 28), w);
         assert.equal(metadata.readUInt16BE(avc + 30), h);
+    }
+});
+
+test('summer downloads, posters, teaser and subtitles match the published checksums', () => {
+    const entries = read('SUMMER-SHA256SUMS')
+        .trim()
+        .split('\n')
+        .map(line => line.split('  '));
+    const expected = new Set([
+        ...['4x3', '4x5', '9x16', '16x9'].map(cut => 'ReAlma-Summer-' + cut + '.mp4'),
+        ...['zh', 'en'].flatMap(lang => ['', '4x5-', '9x16-'].map(cut => 'summer-' + cut + lang + '.jpg')),
+        ...['en', 'zh-CN'].flatMap(lang => ['srt', 'vtt'].map(ext => 'ReAlma.' + lang + '.' + ext)),
+        'summer-teaser.webp',
+    ]);
+    for (const [digest, file] of entries) {
+        assert.ok(expected.delete(file), file);
+        assert.equal(createHash('sha256').update(bytes(file)).digest('hex'), digest, file);
+    }
+    assert.equal(expected.size, 0);
+    for (const page of ['index.html', 'en.html']) {
+        const html = read(page);
+        const links = new Set([...html.matchAll(/href="([^"]+\.mp4)"/g)].map(m => m[1]));
+        assert.equal(links.size, 4);
+        for (const item of links) assert.match(item, /^ReAlma-Summer-/);
     }
 });
 
