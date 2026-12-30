@@ -1057,15 +1057,15 @@ footer a:first-child {
 .hours {
     font-variant-numeric: tabular-nums;
 }
-[data-state='playing'][data-quiet] .control-bed:not(:focus-within):not(:hover) {
+[data-state='playing'][data-quiet] .control-bed:not(:has(:focus-visible)) {
     background: none;
 }
-[data-state='playing'][data-quiet] .control-bed:not(:focus-within):not(:hover) :is(.watch, .track, .buttons) {
+[data-state='playing'][data-quiet] .control-bed:not(:has(:focus-visible)) :is(.watch, .track, .buttons) {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
 }
-[data-state='playing'][data-quiet] .control-bed:not(:focus-within):not(:hover) .pivot {
+[data-state='playing'][data-quiet] .control-bed:not(:has(:focus-visible)) .pivot {
     opacity: 0.42;
 }
 .pivot,
@@ -1711,5 +1711,109 @@ footer a:first-child {
     }
     :lang(en) [data-state]:not([data-state='ready']):not([data-quiet]) #translation {
         bottom: 59px;
+    }
+}
+
+/* The ambient control replaces an unavailable player in the original slot. */
+#connecting,
+#ambient {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    inset: 0;
+    border: 0;
+    border-radius: 50%;
+    padding: 0;
+    background: #fffaf3;
+    color: #181819;
+}
+#ambient svg {
+    width: 42%;
+    height: 42%;
+    fill: currentColor;
+    stroke: none;
+}
+#ambient svg:first-child {
+    margin-left: 5%;
+}
+.theatre[data-state='playing'] #ambient svg:first-child,
+.theatre:not([data-state='playing']) #ambient svg:last-child {
+    display: none;
+}
+#connecting::after {
+    content: '';
+    width: 38%;
+    height: 38%;
+    border-radius: 50%;
+    border: 2px solid #00265338;
+    border-top-color: #073d72;
+    animation: connection 1.3s linear infinite;
+}
+@keyframes connection {
+    to {
+        transform: rotate(360deg);
+    }
+}
+[data-pending] .record {
+    opacity: 0;
+    pointer-events: none;
+}
+[data-expanded] #connecting {
+    inset: 30px auto auto 116px;
+    width: 52px;
+    height: 52px;
+}
+#effects {
+    display: none;
+    color: #fffdf3;
+    position: absolute;
+    left: 0;
+    top: 100%;
+    background: #071d39ee;
+    border: 0;
+    font-weight: 600;
+    font-size: 14px;
+    min-height: 44px;
+    width: 284px;
+    justify-content: center;
+    align-items: center;
+    border-radius: 0 0 10px 10px;
+}
+#effects:hover {
+    color: var(--sun);
+}
+[data-state='ready'][data-expanded] .soundtrack {
+    bottom: calc(var(--low) + 104px);
+}
+[data-expanded] #effects {
+    display: flex;
+}
+[data-expanded] .record {
+    border-radius: 10px 10px 0 0;
+}
+#retry {
+    color: var(--sun);
+}
+[data-ambient] #song-panel .icon:last-child {
+    display: none;
+}
+@media (max-width: 760px) {
+    [data-ambient] #song-panel .song-title {
+        display: none;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #connecting::after {
+        animation: none;
+    }
+}
+
+[data-pending][data-expanded] .pivot {
+    background: #051d38b8;
+    border-radius: 10px 10px 0 0;
+}
+@media (max-width: 760px) {
+    [data-ambient] #song-panel .byline:before {
+        display: none;
     }
 }

@@ -37,8 +37,8 @@
         <link rel="canonical" href="https://cyfyifanchen.github.io/alma/film/en.html" />
         <link rel="alternate" hreflang="en" href="https://cyfyifanchen.github.io/alma/film/en.html" />
         <link rel="alternate" hreflang="zh-CN" href="https://cyfyifanchen.github.io/alma/film/" />
-        <link rel="stylesheet" href="film.css?summer-sky" />
-        <script src="film.js?summer-sky" defer></script>
+        <link rel="stylesheet" href="film.css?summer-light" />
+        <script src="film.js?summer-light" defer></script>
     </head>
     <body>
         <a class="skip" href="#soundtrack">Skip to the film</a>
@@ -147,8 +147,8 @@
                 <div class="control-bed">
                     <section class="soundtrack" id="soundtrack" aria-label="Play or pause the film with music">
                         <div class="pivot">
-                            <div class="record" id="record">
-                                <iframe
+                            <template id="player-template"
+                                ><iframe
                                     id="suno"
                                     title="Suno · Sea Breeze at 10:05 · Take A"
                                     src="https://suno.com/embed/1867da43-efb7-4d1a-a315-080f2efc70a1"
@@ -158,8 +158,18 @@
                                     allowfullscreen
                                     loading="lazy"
                                     referrerpolicy="strict-origin-when-cross-origin"
-                                ></iframe>
-                            </div>
+                                ></iframe
+                            ></template>
+                            <div id="record" class="record"></div>
+                            <span id="connecting" aria-hidden="true" hidden></span>
+                            <button type="button" id="ambient" hidden aria-label="Play with effects">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3Q5 1 7 2L22 11Q23 12 22 13L7 22Q5 23 5 21Z" /></svg>
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <rect x="4" y="2" width="6" height="20" rx="1.5" />
+                                    <rect x="14" y="2" width="6" height="20" rx="1.5" />
+                                </svg>
+                            </button>
+                            <button type="button" id="effects">Play with sound effects</button>
                         </div>
                         <span class="watch"
                             ><span id="score-hint" role="status">Play film</span
@@ -257,7 +267,7 @@
                                     <circle cx="8" cy="18" r="4" />
                                     <path d="M12 18V2l7 4" />
                                 </g></svg
-                            ><span>Sea Breeze at 10:05</span><span class="byline" lang="en">Suno</span
+                            ><span class="song-title">Sea Breeze at 10:05</span><span class="byline" lang="en">Suno</span><span id="retry" hidden>Retry</span
                             ><svg
                                 class="icon"
                                 aria-hidden="true"

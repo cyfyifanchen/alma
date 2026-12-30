@@ -183,9 +183,15 @@
         credits.setAttribute('aria-expanded', String(value));
         titleButton(credits, value ? t('收起 Suno 播放器', 'Collapse Suno player') : t('展开 Suno 播放器', 'Expand Suno player'));
     }
-    credits.addEventListener('click', () => expanded(!theatre.hasAttribute('data-expanded')));
+    credits.addEventListener('click', () => {
+        if (ambient) {
+            rewindSong();
+            return;
+        }
+        expanded(!theatre.hasAttribute('data-expanded'));
+    });
     document.addEventListener('pointerdown', event => {
-        if (theatre.hasAttribute('data-expanded') && !credits.contains(event.target) && !get('record').contains(event.target)) expanded(false);
+        if (theatre.hasAttribute('data-expanded') && !credits.contains(event.target) && !get('soundtrack').contains(event.target)) expanded(false);
     });
     function wake() {
         if (!theatre.hasAttribute('data-quiet') && theatre.dataset.state !== 'playing') return;
@@ -303,13 +309,13 @@
     window.addEventListener('resize', wind, { passive: true });
     setPinned(pinned);
 
-    // The real Suno button is the only transport. We cannot inspect or control
-    // its cross-origin document. A pointer press transfers focus to the frame.
+    // The Suno button controls playback when connected. We cannot inspect
+    // the cross-origin document. A pointer press transfers focus to the frame.
     // Release that focus after the gesture so the next press can cue a pause.
     const hint = get('score-hint');
     const invitation = hint.textContent;
     const reset = get('rewind');
-    let suno = get('suno');
+    let suno = get('player-template').content.firstElementChild.cloneNode(false);
     const trackLength = 25000;
     let phase = 'ready';
     let spent = 0;
@@ -317,6 +323,107 @@
     let cueTimer, releaseTimer, endTimer, previewWatch;
     let tabUntil = 0;
     let handling = false;
+
+    // A missing third-party control must not leave a blank circle. Only the
+    // chosen sound source is interactive. Never start the local track by itself.
+    const record = get('record');
+    const local = get('ambient');
+    const alternate = get('effects');
+    const connecting = get('connecting');
+    const retry = get('retry');
+    let waiting = false;
+    let ambient = false;
+    let loadTimeout;
+    let scaleMismatch = false;
+
+    function showTransport() {
+        const pending = waiting && !ambient;
+        theatre.toggleAttribute('data-pending', pending);
+        theatre.toggleAttribute('data-ambient', ambient);
+        local.hidden = !ambient;
+        connecting.hidden = !pending;
+        retry.hidden = !ambient;
+        record.hidden = ambient;
+        record.inert = pending;
+        const label = ambient ? t('环境音播放', 'Play with effects') : pending ? t('连接配乐中', 'Loading music') : invitation;
+        if (phase === 'ready') hint.textContent = label;
+        else if (ambient && phase === 'preview') hint.textContent = label;
+        const action =
+            phase === 'playing' ? t('暂停', 'Pause') : phase === 'paused' ? t('继续播放', 'Resume') : phase === 'finished' ? t('重播', 'Replay') : label;
+        titleButton(local, action);
+        if (ambient) titleButton(credits, t('重新连接 Suno 配乐', 'Reconnect Suno music'));
+        get('soundtrack').setAttribute(
+            'aria-label',
+            ambient ? t('播放或暂停环境音版', 'Play or pause with sound effects') : t('播放或暂停影片和配乐', 'Play or pause the film with music')
+        );
+    }
+    function useEffects() {
+        clearTimeout(loadTimeout);
+        clearTimeout(cueTimer);
+        clearTimeout(releaseTimer);
+        clearTimeout(endTimer);
+        handling = false;
+        waiting = false;
+        ambient = true;
+        expanded(false);
+        suno.remove();
+        showTransport();
+    }
+    function prepareMusic() {
+        clearTimeout(loadTimeout);
+        ambient = false;
+        waiting = true;
+        movie.muted = true;
+        expanded(false);
+        const target = suno;
+        const fallback = () => {
+            if (target === suno && waiting) useEffects();
+        };
+        target.addEventListener(
+            'load',
+            () => {
+                if (target !== suno || !waiting) return;
+                clearTimeout(loadTimeout);
+                waiting = false;
+                showTransport();
+            },
+            { once: true }
+        );
+        target.addEventListener('error', fallback, { once: true });
+        target.addEventListener('focus', scheduleCue);
+        showTransport();
+        if (scaleMismatch || navigator.onLine === false) return useEffects();
+        loadTimeout = setTimeout(fallback, 6500);
+        record.replaceChildren(target);
+    }
+    local.addEventListener('click', () => {
+        if (ambient) {
+            movie.muted = false;
+            togglePicture();
+        }
+    });
+    alternate.addEventListener('click', () => {
+        useEffects();
+        movie.muted = false;
+        togglePicture();
+    });
+    // In a device preview some browsers assign different pixel scales to the
+    // outer page and embedded frames. A mismatched frame clips the play key.
+    // Test only our own layout and keep the link to the track available.
+    if ('ResizeObserver' in window) {
+        const sizeCheck = new ResizeObserver(([entry]) => {
+            const width = entry.contentRect.width;
+            const pixels = entry.devicePixelContentBoxSize?.[0]?.inlineSize;
+            if (!width || !pixels) return;
+            const previous = scaleMismatch;
+            scaleMismatch = Math.abs(pixels / (width * window.devicePixelRatio) - 1) > 0.12;
+            if (phase !== 'ready') return;
+            if (scaleMismatch && !ambient) useEffects();
+            else if (previous && !scaleMismatch && ambient) rewindSong();
+        });
+        sizeCheck.observe(theatre);
+    }
+
     reset.hidden = false;
     movie.muted = true;
     state('ready', invitation);
@@ -327,6 +434,7 @@
         theatre.dataset.state = next;
         hint.textContent = text;
         if (next !== 'ready') expanded(false);
+        showTransport();
         wake();
         refreshView();
         if (next !== 'ready') filmLight(movie.currentTime);
@@ -337,10 +445,8 @@
         clearTimeout(endTimer);
         handling = false;
         spent = 0;
-        const fresh = suno.cloneNode(false);
-        suno.replaceWith(fresh);
-        suno = fresh;
-        suno.addEventListener('focus', scheduleCue);
+        suno = suno.cloneNode(false);
+        prepareMusic();
     }
     function rewind() {
         focusScreen();
@@ -379,10 +485,10 @@
         began = performance.now();
         state('playing', t('暂停', 'Pause'));
         if (!movie.ended || spent === 0) play();
-        endTimer = setTimeout(finish, Math.max(0, trackLength - spent));
+        if (!ambient) endTimer = setTimeout(finish, Math.max(0, trackLength - spent));
     }
     function scheduleCue() {
-        if (handling) return;
+        if (handling || ambient || waiting) return;
         clearTimeout(cueTimer);
         cueTimer = setTimeout(() => {
             if (document.hidden || document.activeElement !== suno || handling) return;
@@ -416,7 +522,7 @@
         }, 95);
     }
     window.addEventListener('blur', scheduleCue);
-    suno.addEventListener('focus', scheduleCue);
+    prepareMusic();
     window.addEventListener('pageshow', watchPreview);
     window.addEventListener('pagehide', () => clearInterval(previewWatch));
     document.addEventListener('visibilitychange', watchPreview);
@@ -425,7 +531,7 @@
     // running song would put the two out of sync. The next play starts at 0.
     function preview(at) {
         clearTimeout(cueTimer);
-        if (phase === 'playing' || phase === 'paused') rewindSong();
+        if (!ambient && (phase === 'playing' || phase === 'paused')) rewindSong();
         movie.pause();
         movie.currentTime = at;
         state('preview', t('从头播放', 'Play from start'));
@@ -435,13 +541,16 @@
 
     function playbackFailed() {
         // Stop the take as well when the browser cannot play this cut.
-        if (phase === 'playing' || phase === 'paused') rewindSong();
+        if (!ambient && (phase === 'playing' || phase === 'paused')) rewindSong();
         movie.pause();
         state('ready', invitation);
         feedback(t('视频暂时无法载入，请直接下载 MP4。', 'The video could not load. Please download the MP4.'));
     }
     movie.addEventListener('playing', () => feedback());
-    movie.addEventListener('ended', update);
+    movie.addEventListener('ended', () => {
+        if (ambient) state('finished', t('重播', 'Replay'));
+        update();
+    });
     movie.addEventListener('error', playbackFailed);
     for (const event of ['timeupdate', 'seeked', 'loadeddata']) movie.addEventListener(event, update);
     const phone = matchMedia('(max-aspect-ratio: 4/5)');
