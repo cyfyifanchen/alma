@@ -25,7 +25,6 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -35,6 +34,8 @@ import (
 	"github.com/yetone/alma/server-go/internal/embeddings"
 	"github.com/yetone/alma/server-go/internal/httpx"
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
+	"github.com/yetone/alma/server-go/internal/legion"
 	"github.com/yetone/alma/server-go/internal/router"
 	"github.com/yetone/alma/server-go/internal/store"
 )
@@ -101,7 +102,7 @@ type row struct {
 	input, output, cached, cacheWrite, reasoning, total, messages float64
 }
 
-var dateRe = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
+var dateRe = lazyre.New(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 
 type filters struct{ from, to, provider, model string }
 
@@ -441,25 +442,15 @@ func (p *pricing) status() string {
 	return "included"
 }
 
-// cost is calculateCost(…).totalCost.
+// cost is calculateCostOfTotals(…).totalCost.
 func (p *pricing) cost(r *row) float64 {
 	if p == nil {
 		return 0
 	}
-	var in, out, read, write float64
-	if p.input != 0 {
-		in = r.input / 1_000_000 * p.input
-	}
-	if p.output != 0 {
-		out = r.output / 1_000_000 * p.output
-	}
-	if p.cacheRead != 0 && r.cached != 0 {
-		read = r.cached / 1_000_000 * p.cacheRead
-	}
-	if p.cacheWrite != 0 && r.cacheWrite != 0 {
-		write = r.cacheWrite / 1_000_000 * p.cacheWrite
-	}
-	return in + out + read + write
+	return legion.CostOfTotals(
+		legion.Usage{Input: r.input, Output: r.output, CachedInput: r.cached, CacheWriteInput: r.cacheWrite},
+		&legion.Pricing{Input: p.input, Output: p.output, CacheRead: p.cacheRead, CacheWrite: p.cacheWrite},
+	)
 }
 
 type group struct {

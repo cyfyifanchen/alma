@@ -41,7 +41,7 @@ func TestLeadRequests(t *testing.T) {
 				"handoffFrom":{"ref":"herdr:w2:p7","agent":"codex","kind":"herdr","computer":null,"title":"Old","at":5,"open":{"pane":"w2:p7"}},
 				"handoffTo":[]}`))
 		case "/api/lead/all":
-			_, _ = w.Write([]byte(`{"leads":[{"ref":"alma:t1","title":"Ship","goal":"g","active":true,"open":{"threadId":"t1"},"counts":{"total":3,"working":1,"needs_you":1,"done":1}}]}`))
+			_, _ = w.Write([]byte(`{"leads":[{"ref":"alma:t1","title":"Ship","goal":"g","active":true,"open":{"threadId":"t1"},"counts":{"total":3,"working":1,"needs_you":1,"done":1}}],"childThreads":["t2","old"]}`))
 		case "/api/lead/start", "/api/lead/stop", "/api/lead/goal":
 			_, _ = w.Write([]byte(`{"ref":"alma:t1","title":"Ship","goal":"G","active":true,"createdAt":1,"open":{"threadId":"t1"}}`))
 		case "/api/lead/spawn":
@@ -58,7 +58,7 @@ func TestLeadRequests(t *testing.T) {
 			_, _ = w.Write([]byte(`{"children":[{"ref":"alma:t2","n":1,"agent":"alma","kind":"alma","computer":null,"title":"Notes","origin":"spawn","state":"done","lastReply":"Done.","updatedAt":2,"archived":false,"open":{"threadId":"t2"}}],"timedOut":false}`))
 		case "/api/lead/read":
 			_, _ = w.Write([]byte(`{"ref":"alma:t2","title":"Notes","state":"done","text":"user: hi\nassistant: Done."}`))
-		case "/api/lead/attach", "/api/lead/archive":
+		case "/api/lead/attach", "/api/lead/archive", "/api/lead/delete":
 			_, _ = w.Write([]byte(`{"ref":"alma:t2","n":1,"agent":"alma","kind":"alma","computer":null,"title":"Notes","origin":"attach","state":"idle","lastReply":null,"updatedAt":1,"archived":true,"open":{"threadId":"t2"}}`))
 		case "/api/lead/handoff":
 			_, _ = w.Write([]byte(`{"target":{"ref":"herdr:ab12/w1:p4","agent":"claude","kind":"herdr","computer":{"id":"ab12","label":"Mac mini"},"title":"Fix","at":9,"open":{"pane":"w1:p4","computer":{"id":"ab12","label":"Mac mini"}}},"child":null}`))
@@ -99,7 +99,10 @@ func TestLeadRequests(t *testing.T) {
 		t.Fatalf("links query %q", q)
 	}
 
-	all, err := c.LeadAll(ctx)
+	all, kids, err := c.LeadAll(ctx)
+	if len(kids) != 2 || kids[0] != "t2" || kids[1] != "old" {
+		t.Fatalf("child threads: %v", kids)
+	}
 	if err != nil || len(all) != 1 || all[0].Counts.NeedsYou != 1 || all[0].Counts.Total != 3 {
 		t.Fatalf("all: %+v %v", all, err)
 	}
@@ -149,6 +152,9 @@ func TestLeadRequests(t *testing.T) {
 	}
 	if _, err := c.LeadArchive(ctx, "alma:t1", "alma:t2", true); err != nil || got[len(got)-1].body["archived"] != true {
 		t.Fatalf("archive %v", err)
+	}
+	if err := c.LeadDelete(ctx, "alma:t1", "alma:t2"); err != nil || got[len(got)-1].body["child"] != "alma:t2" {
+		t.Fatalf("delete %v", err)
 	}
 
 	h, err := c.LeadHandoff(ctx, "alma:t1", LeadTo{Agent: "claude", Computer: "ab12", Cwd: "/src/app"}, "carry on")

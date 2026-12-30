@@ -28,6 +28,7 @@
 package herdr
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -40,7 +41,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -50,9 +50,12 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
+	"github.com/yetone/alma/server-go/internal/chatpic"
 	"github.com/yetone/alma/server-go/internal/httpx"
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 	"github.com/yetone/alma/server-go/internal/router"
+	"github.com/yetone/alma/server-go/internal/smartclassify"
 	"github.com/yetone/alma/server-go/internal/toolgroupsummary"
 )
 
@@ -82,6 +85,15 @@ type Service struct {
 	// GroupsChanged tells Node's herdr service or the Go Runtime's hub the
 	// updated tab→group map (groups.go); nil leaves the groups routes to Node.
 	GroupsChanged GroupsChanged
+	// LaterChanged tells Node's herdr service or the Go Runtime's hub the
+	// updated tab→untilMs map (later.go); nil leaves the later routes to Node.
+	LaterChanged LaterChanged
+	// DoneChanged tells the Go Runtime's hub the updated tab→markedMs map
+	// (done.go); nil: no Done here.
+	DoneChanged DoneChanged
+	// MainChats is the panes of swarms' workers and leads' threads, each
+	// with its main chat's (tabwatch.go); nil: none.
+	MainChats func() map[string]string
 	// Crew ends the swarm the chat in pane coordinates and is its workers'
 	// panes, whose chats are archived after it; nil: archived alone.
 	Crew func(pane string) []string
@@ -107,6 +119,11 @@ type Service struct {
 	// StepSummaries persists and generates human-readable step group titles
 	// for Herdr chats (POST /api/herdr/step-summaries).
 	StepSummaries *toolgroupsummary.Service
+	// SmartCategories owns AI-driven semantic grouping for Herdr chats
+	// (GET/PUT /api/herdr/smart-categories, POST /api/herdr/smart-categories/classify).
+	SmartCategories *smartclassify.Service
+	// SmartCategoriesChanged broadcasts smart category state changes on /ws/herdr.
+	SmartCategoriesChanged func(ctx context.Context, state *jsonx.Object) error
 
 	chatStreamsMu sync.Mutex
 	chatStreams   map[*ChatStream]struct{}
@@ -114,6 +131,9 @@ type Service struct {
 	mutes  muteState
 	pins   pinState
 	groups groupState
+	later  laterState
+	done   doneState
+	watch  tabWatch
 	chat   chatState
 	b88State
 	launches launchState     // POST /api/herdr/launch (launch.go)
@@ -142,6 +162,9 @@ func (s *Service) Register(r *router.Registry) {
 	if s.StepSummaries != nil {
 		r.Handle(http.MethodPost, "/api/herdr/step-summaries", Group, true, s.stepSummariesRoute)
 	}
+	if s.SmartCategories != nil {
+		s.SmartCategories.Register(r, Group, "/api/herdr/smart-categories")
+	}
 	if s.RPC != nil {
 		r.Handle(http.MethodPost, "/api/herdr/rpc", Group, true, s.rpc)
 		r.Handle(http.MethodPost, "/api/herdr/launch", Group, true, s.launchRoute)
@@ -157,6 +180,14 @@ func (s *Service) Register(r *router.Registry) {
 	if s.GroupsChanged != nil {
 		r.Handle(http.MethodGet, "/api/herdr/groups", Group, false, s.getGroups)
 		r.Handle(http.MethodPut, "/api/herdr/groups", Group, true, s.putGroups)
+	}
+	if s.LaterChanged != nil {
+		r.Handle(http.MethodGet, "/api/herdr/later", Group, false, s.getLater)
+		r.Handle(http.MethodPut, "/api/herdr/later", Group, true, s.putLater)
+	}
+	if s.DoneChanged != nil {
+		r.Handle(http.MethodGet, "/api/herdr/done", Group, false, s.getDone)
+		r.Handle(http.MethodPut, "/api/herdr/done", Group, true, s.putDone)
 	}
 	if s.PaneCwd != nil {
 		r.Handle(http.MethodGet, "/api/herdr/commands", Group, false, s.commands)
@@ -223,7 +254,7 @@ func text(w http.ResponseWriter, r *http.Request, status int, msg string) {
 	httpx.Send(w, r, status, "text/html; charset=utf-8", []byte(msg))
 }
 
-var noCacheDirective = regexp.MustCompile(`(?:^|,)\s*?no-cache\s*?(?:,|$)`)
+var noCacheDirective = lazyre.New(`(?:^|,)\s*?no-cache\s*?(?:,|$)`)
 
 // serveStaticFile answers GET or HEAD for an already-opened regular file with
 // Express send's weak size-mtime ETag and http.ServeContent for conditional
@@ -252,19 +283,9 @@ func serveStaticFile(w http.ResponseWriter, r *http.Request, f *os.File, st os.F
 
 // ---- GET /api/herdr/image/:name ------------------------------------------
 
-var imageName = regexp.MustCompile(`^[0-9a-f]{32}\.(png|jpg|gif|webp)$`)
+var imageName = lazyre.New(`^[0-9a-f]{32}\.(png|jpg|gif|webp)$`)
 
 var imageTypes = map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
-
-// containsDotFile is send's check on the file's path parts.
-func containsDotFile(p string) bool {
-	for _, part := range strings.Split(filepath.ToSlash(p), "/") {
-		if len(part) > 1 && part[0] == '.' {
-			return true
-		}
-	}
-	return false
-}
 
 func (s *Service) image(w http.ResponseWriter, r *http.Request, _ []byte, _ bool) error {
 	if (r.Method != http.MethodGet && r.Method != http.MethodHead) || s.DataDir == "" {
@@ -281,10 +302,14 @@ func (s *Service) image(w http.ResponseWriter, r *http.Request, _ []byte, _ bool
 		end(w, http.StatusNotFound)
 		return nil
 	}
-	// send ignores a path with a dot-folder in it (a 404 page from
-	// Express's final handler), and a folder goes on to the next route.
-	if err != nil || !st.Mode().IsRegular() || containsDotFile(file) {
+	// The data folder may be below a dot folder (~/.local/share/alma), so the
+	// path isn't checked for one: the name is, above.
+	if err != nil || !st.Mode().IsRegular() {
 		return httpx.ErrDefer
+	}
+	const forGood = "private, max-age=31536000, immutable"
+	if chatpic.Serve(w, r, file, forGood) {
+		return nil
 	}
 	f, err := os.Open(file)
 	if err != nil {
@@ -294,7 +319,7 @@ func (s *Service) image(w http.ResponseWriter, r *http.Request, _ []byte, _ bool
 	if st, err = f.Stat(); err != nil || !st.Mode().IsRegular() {
 		return httpx.ErrDefer
 	}
-	serveStaticFile(w, r, f, st, imageTypes[filepath.Ext(name)], "private, max-age=31536000, immutable")
+	serveStaticFile(w, r, f, st, imageTypes[filepath.Ext(name)], forGood)
 	return nil
 }
 
@@ -434,11 +459,16 @@ func (s *Service) file(w http.ResponseWriter, r *http.Request, _ []byte, _ bool)
 }
 
 // serveImage is the route's end: 404 for what is not a file of at most
-// 50 MB, else the file as typ.
+// 50 MB, else the file as typ, or the small copy of it a phone's chat asks
+// for.
 func serveImage(w http.ResponseWriter, r *http.Request, real, typ string) error {
 	st, err := os.Stat(real)
 	if err != nil || !st.Mode().IsRegular() || st.Size() > 50*1024*1024 {
 		end(w, http.StatusNotFound)
+		return nil
+	}
+	const aMinute = "private, max-age=60"
+	if chatpic.Serve(w, r, real, aMinute) {
 		return nil
 	}
 	f, err := os.Open(real)
@@ -449,7 +479,7 @@ func serveImage(w http.ResponseWriter, r *http.Request, real, typ string) error 
 	h := w.Header()
 	httpx.Common(h)
 	h.Set("Content-Type", typ)
-	h.Set("Cache-Control", "private, max-age=60")
+	h.Set("Cache-Control", aMinute)
 	w.WriteHeader(http.StatusOK)
 	if r.Method == http.MethodHead {
 		return nil
@@ -471,7 +501,7 @@ var uploadTypes = map[string]string{
 	"image/webp": ".webp",
 }
 
-var nameUnsafe = regexp.MustCompile(`[\x00-\x1f<>:"|?*]`)
+var nameUnsafe = lazyre.New(`[\x00-\x1f<>:"|?*]`)
 
 // uploadName is uploadName in electron/herdr/index.ts, path.basename on
 // the server's own OS.
@@ -507,7 +537,7 @@ func (s *Service) stamp() string {
 	return s.clock().UTC().Format("20060102-150405") + "-" + hex.EncodeToString(b[:])
 }
 
-var uploadID = regexp.MustCompile(`^[A-Za-z0-9-]{8,64}$`)
+var uploadID = lazyre.New(`^[A-Za-z0-9-]{8,64}$`)
 
 func (s *Service) upload(w http.ResponseWriter, r *http.Request, body []byte, over bool) error {
 	// express.json skips only this exact path; any other spelling of it is
@@ -523,6 +553,15 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request, body []byte, ov
 	}
 	rawName, hasName := q["name"]
 	name := uploadName(rawName, hasName)
+	machine := strings.TrimSpace(q["machine"])
+	var machineCall coreCallFn
+	if machine != "" {
+		if s.Runtime == nil || s.Runtime.CoreSource == nil || s.Runtime.CoreSource.client == nil {
+			text(w, r, http.StatusServiceUnavailable, "herdr-core is not running")
+			return nil
+		}
+		machineCall = s.Runtime.CoreSource.client.Call
+	}
 	data := s.dir()
 	if now := s.clock(); now.UnixMilli()-s.uploadsPruned.Load() >= 3_600_000 {
 		s.uploadsPruned.Store(now.UnixMilli())
@@ -555,6 +594,20 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request, body []byte, ov
 			httpx.JSON(w, r, http.StatusOK, o)
 			return nil
 		}
+		if machine != "" {
+			f, err := os.Open(file)
+			if err != nil {
+				_ = os.Remove(file)
+				return uploadFail(w, r, err)
+			}
+			dest, err := uploadRemoteMachineFile(machineCall, machine, s.stamp(), name, "", f)
+			_ = f.Close()
+			_ = os.Remove(file)
+			if err != nil {
+				return uploadFail(w, r, err)
+			}
+			return pathAnswer(w, r, dest)
+		}
 		dir := filepath.Join(data, "uploads", s.stamp())
 		dest := filepath.Join(dir, name)
 		if err := uploadMkdir(dir); err != nil {
@@ -576,6 +629,13 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request, body []byte, ov
 		return nil
 	}
 	base := s.stamp()
+	if machine != "" {
+		dest, err := uploadRemoteMachineFile(machineCall, machine, base, name, ext, bytes.NewReader(body))
+		if err != nil {
+			return uploadFail(w, r, err)
+		}
+		return pathAnswer(w, r, dest)
+	}
 	dir := filepath.Join(data, "uploads")
 	file := filepath.Join(dir, base+ext)
 	if name != "" {

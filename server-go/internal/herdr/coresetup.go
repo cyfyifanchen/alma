@@ -7,11 +7,13 @@ import (
 	"log"
 	"os"
 	"path"
-	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/yetone/alma/server-go/internal/lazyre"
 )
 
 // core-setup.ts in Go: Herdr Core on this computer, whether it is
@@ -196,7 +198,17 @@ func winDir(p string) string {
 // Gemini) then ran on Alma's node, and on Windows an update stops every
 // program running from Alma's folder, so each Alma update killed those
 // agents in every Herdr terminal (Discord: sukkk).
+//
+// Nor has it the AppImage's own variables: they are about Alma's file, a
+// program started in a terminal took them for its own, and zsh runs every
+// command under the name in ARGV0.
 func CoreEnv(env []string, goos, execPath string) []string {
+	if goos == "linux" && lookup(env, "APPIMAGE") != "" {
+		env = slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
+			k, _, _ := strings.Cut(kv, "=")
+			return k == "APPIMAGE" || k == "APPDIR" || k == "ARGV0" || k == "OWD"
+		})
+	}
 	win := goos == "windows"
 	isAbs, dir, sep, psep := path.IsAbs, path.Dir, ":", "/"
 	normalize := path.Clean
@@ -458,7 +470,7 @@ func (s *CoreSetup) Start() bool {
 	return s.trackLocked("starting", func(ctx context.Context) error { return s.startWith(ctx, bin, "start") })
 }
 
-var bareUIDRe = regexp.MustCompile(`^\d+$`)
+var bareUIDRe = lazyre.New(`^\d+$`)
 
 func bareUID(out string) bool { return bareUIDRe.MatchString(strings.TrimSpace(out)) }
 

@@ -80,16 +80,23 @@ type TurnResult struct {
 	Prompt string `json:"prompt"`
 	// Picked is auto mode's <available_skills> of the picks, for the turn's
 	// context: a thread's picks grow, and in the system prompt each new one
-	// had the whole history billed again (Discord: xinmm). "" for none, and
-	// for an ACP agent, whose prompt lists them.
+	// had the whole history billed again (Discord: xinmm). An ACP agent's
+	// come here too, each with its path (postmortem 727). "" for none.
 	Picked string `json:"picked"`
 	// Names are the injected skills, for the log.
 	Names []string `json:"names"`
 	// AlwaysInject are the always-inject skill names, for the log.
 	AlwaysInject []string `json:"alwaysInject"`
 	// RequiredTools: Bash, Skill and each skill's allowed-tools (only
-	// when SkillIDs is not empty).
+	// when SkillIDs is not empty, or auto mode lists <other_skills>).
 	RequiredTools []string `json:"requiredTools"`
+	// AutoRequiredTools are the tools in RequiredTools introduced solely by
+	// auto-selected skills (not always-inject, group-chat, presentation, or
+	// explicit selection). Omitted when empty.
+	AutoRequiredTools []string `json:"autoRequiredTools,omitempty"`
+	// PickedRequiredTools is the subset of AutoRequiredTools required by
+	// this turn's newly auto-selected skills (AnalysisSkillIDs). Omitted when empty.
+	PickedRequiredTools []string `json:"pickedRequiredTools,omitempty"`
 }
 
 var errTurnNode = errors.New("turnskills: node")
@@ -259,6 +266,8 @@ func (s *Service) turn(ctx context.Context, db *sql.DB, req TurnRequest) (TurnRe
 
 	var ids []string
 	var enabled []*jsonx.Object
+	eagerIDs := map[string]bool{}
+	currentIDs := map[string]bool{}
 	if req.Auto {
 		for _, sk := range sorted {
 			if !isOffered(sk) {
@@ -285,6 +294,9 @@ func (s *Service) turn(ctx context.Context, db *sql.DB, req TurnRequest) (TurnRe
 		if !ok {
 			return TurnResult{}, errTurnNode
 		}
+		for _, id := range current {
+			currentIDs[id] = true
+		}
 		for _, id := range append(earlier, current...) {
 			ids = appendNew(ids, id)
 		}
@@ -298,6 +310,7 @@ func (s *Service) turn(ctx context.Context, db *sql.DB, req TurnRequest) (TurnRe
 					for _, sk := range enabled {
 						if sk.Val("name") == want {
 							id, _ := sk.Val("id").(string)
+							eagerIDs[id] = true
 							ids = appendNew(ids, id)
 							break
 						}
@@ -313,6 +326,7 @@ func (s *Service) turn(ctx context.Context, db *sql.DB, req TurnRequest) (TurnRe
 				}
 				if strings.ToLower(n) == "presentations" {
 					id, _ := sk.Val("id").(string)
+					eagerIDs[id] = true
 					ids = appendNew(ids, id)
 					break
 				}
@@ -354,6 +368,7 @@ func (s *Service) turn(ctx context.Context, db *sql.DB, req TurnRequest) (TurnRe
 	for _, sk := range sorted {
 		if !off && isOffered(sk) && jsonx.Truthy(sk.Val("alwaysInject")) {
 			id, _ := sk.Val("id").(string)
+			eagerIDs[id] = true
 			ids = appendNew(ids, id)
 			always = appendNew(always, id)
 			n, _ := sk.Val("name").(string)
@@ -368,6 +383,20 @@ func (s *Service) turn(ctx context.Context, db *sql.DB, req TurnRequest) (TurnRe
 		res.SkillIDs = []string{}
 	}
 	if len(ids) == 0 {
+		// Auto mode with no always-inject skills enabled and no picks yet:
+		// still emit <other_skills> and the baseline Bash/Skill tools on turn 1
+		// so the first auto-picked skill on a later turn does not mutate the
+		// system prompt or tool list and drop the prompt cache.
+		if req.Auto && !req.ForceNoTools && len(enabled) > 0 {
+			other := otherSkillsText(req, enabled, nil, isOffered)
+			if other != "" || req.ACP {
+				res.Prompt = other
+				if req.ACP {
+					res.Prompt += acpSkillsText
+				}
+			}
+			res.RequiredTools = []string{"Bash", "Skill"}
+		}
 		return res, nil
 	}
 
@@ -384,7 +413,7 @@ func (s *Service) turn(ctx context.Context, db *sql.DB, req TurnRequest) (TurnRe
 		return "<available_skills>\n" + strings.Join(lines, "\n") + "\n</available_skills>"
 	}
 	inPrompt := ids
-	if req.Auto && !req.ACP {
+	if req.Auto {
 		inPrompt = always
 		var picks []string
 		for _, id := range ids {
@@ -395,23 +424,30 @@ func (s *Service) turn(ctx context.Context, db *sql.DB, req TurnRequest) (TurnRe
 		res.Picked = listed(picks)
 	}
 	head := listed(inPrompt)
-	if head != "" || res.Picked != "" {
+	other := otherSkillsText(req, enabled, inPrompt, isOffered)
+	if head != "" || res.Picked != "" || other != "" {
 		if head != "" {
 			res.Prompt = "\n\n" + head
 		}
-		res.Prompt += otherSkillsText(req, enabled, inPrompt, isOffered)
+		res.Prompt += other
 		if req.ACP {
 			res.Prompt += acpSkillsText
 		}
-		for _, id := range ids {
-			if sk := s.byID[id]; sk != nil && isOffered(sk) {
-				n, _ := sk.Val("name").(string)
-				res.Names = append(res.Names, n)
+		if head != "" || res.Picked != "" {
+			for _, id := range ids {
+				if sk := s.byID[id]; sk != nil && isOffered(sk) {
+					n, _ := sk.Val("name").(string)
+					res.Names = append(res.Names, n)
+				}
 			}
 		}
+	} else if req.Auto && !req.ForceNoTools && req.ACP && len(enabled) > 0 {
+		res.Prompt = acpSkillsText
 	}
 
 	res.RequiredTools = []string{"Bash", "Skill"}
+	eagerTools := map[string]bool{"Bash": true, "Skill": true}
+	currentAllowed := map[string]bool{}
 	for _, id := range ids {
 		sk := s.byID[id]
 		if sk == nil {
@@ -429,8 +465,26 @@ func (s *Service) turn(ctx context.Context, db *sql.DB, req TurnRequest) (TurnRe
 		if !ok {
 			return TurnResult{}, errTurnNode
 		}
+		isEager := !req.Auto || eagerIDs[id]
+		isCurrent := req.Auto && currentIDs[id]
 		for _, t := range tools {
 			res.RequiredTools = appendNew(res.RequiredTools, t)
+			if isEager {
+				eagerTools[t] = true
+			}
+			if isCurrent {
+				currentAllowed[t] = true
+			}
+		}
+	}
+	if req.Auto {
+		for _, t := range res.RequiredTools {
+			if !eagerTools[t] {
+				res.AutoRequiredTools = append(res.AutoRequiredTools, t)
+				if currentAllowed[t] {
+					res.PickedRequiredTools = append(res.PickedRequiredTools, t)
+				}
+			}
 		}
 	}
 	return res, nil
@@ -450,7 +504,7 @@ func skillLine(sk *jsonx.Object, acp bool) string {
 
 const (
 	otherSkillsIntro    = "Also installed and enabled: whenever the task, or a step of it, needs one of these (also when the way you are trying does not work), load it with the Skill tool by name."
-	otherSkillsIntroACP = "Also installed and enabled, not picked for this message: whenever the task, or a step of it, needs one of these (also when the way you are trying does not work), read the SKILL.md at the path listed for it."
+	otherSkillsIntroACP = "Also installed and enabled: whenever the task, or a step of it, needs one of these (also when the way you are trying does not work), read the SKILL.md at the path listed for it."
 )
 
 // otherSkillsText is turn-skills.ts's: under auto selection the enabled

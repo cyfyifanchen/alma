@@ -11,7 +11,6 @@ package app
 // a new chat opens there.
 
 import (
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -20,6 +19,7 @@ import (
 
 	"github.com/yetone/alma/desktop-native/internal/api"
 	"github.com/yetone/alma/desktop-native/internal/i18n"
+	"github.com/yetone/alma/desktop-native/internal/lazyre"
 	"github.com/yetone/alma/desktop-native/internal/theme"
 )
 
@@ -44,7 +44,7 @@ func init() {
 			keywords: []string{"pr", "pull", "request", "checkout", "review", "branch", "github"}, icon: artGIGitPullRequest})
 }
 
-var ux54Num = regexp.MustCompile(`(?:^#?|/pull/|pr checkout\s+#?)(\d+)\b`)
+var ux54Num = lazyre.New(`(?:^#?|/pull/|pr checkout\s+#?)(\d+)\b`)
 
 // ux54Parse is the PR number in ref: 42, #42, a PR URL or `gh pr
 // checkout 42`; 0 for none.
@@ -155,7 +155,7 @@ func (a *App) ux54Dialog(c *ui.Context, p *theme.Palette) {
 	ready := pr != nil && ux54.busy == ""
 	msgDialog(c, p, "ux54-pr", &ux54.pres, ux54.open, cancel, 460, func() {
 		g4DlgHeader(c, p, i18n.T("prCheckout.title", "Check out pull request"), ux54.name)
-		ui.Column(c).Gap(9.75).Padding(6.5, 19.5).Children(func() {
+		ui.Column(c).Gap(9.75).Padding(sgStep6, sgStep16).Children(func() {
 			in := g3Input(c.Key("ux54-ref"), p, &ux54.ref, i18n.T("prCheckout.placeholder", "PR URL or #42")).
 				FillWidth().Radius(swCardRadius).Height(swControlH)
 			if in.Changed() {

@@ -174,17 +174,14 @@ fun AllAgentsView() {
         for ((status, title) in groups) {
             val members = agents.filter { it.agentStatus == status }
             if (members.isNotEmpty()) {
-                item(status.raw) {
-                    IosSection(header = title, modifier = Modifier.animateItem()) {
-                        members.forEachIndexed { i, pane ->
-                            key(pane.id) {
-                                IosRow(Modifier.beforeTap { app.ready(AgentRoute.pane(pane.id)) }, onClick = { nav?.push(AgentRoute.pane(pane.id)) }, separator = i < members.lastIndex) {
-                                    AgentRow(snapshot, pane, fleet)
-                                    Spacer(Modifier.width(8.dp))
-                                    Disclosure()
-                                }
-                            }
-                        }
+                // A few hundred agents: only the rows near the screen are made
+                // (postmortem 707). The status is part of a row's key, or the
+                // list would follow the row at its top into another section.
+                iosSection(members, { "${status.raw}-${it.id}" }, header = title, id = status.raw) { i, pane ->
+                    IosRow(Modifier.beforeTap { app.ready(AgentRoute.pane(pane.id)) }, onClick = { nav?.push(AgentRoute.pane(pane.id)) }, separator = i < members.lastIndex) {
+                        AgentRow(snapshot, pane, fleet)
+                        Spacer(Modifier.width(8.dp))
+                        Disclosure()
                     }
                 }
             }
@@ -241,7 +238,7 @@ internal fun permissionSymbol(mode: String): String = when (mode) {
 }
 
 @Composable
-internal fun PermissionMark(mode: String) {
+internal fun PermissionMark(mode: String, size: androidx.compose.ui.unit.Dp? = null) {
     val tint = when (mode) {
         "bypass" -> bypassPermColor.value
         "auto" -> autoPermColor.value
@@ -252,6 +249,7 @@ internal fun PermissionMark(mode: String) {
         "auto" -> "Auto mode"
         else -> "Ask every time"
     }
+    if (size != null) return Sym(permissionSymbol(mode), size, tint)
     Sym(
         permissionSymbol(mode),
         IosFont.caption2,
@@ -325,9 +323,9 @@ fun AgentGlyph(agent: String?, tint: androidx.compose.ui.graphics.Color = Theme.
  *  row's tint. */
 @Composable
 fun AgentMenuMark(agent: AgentKind, size: androidx.compose.ui.unit.Dp = 22.dp) {
-    // Grok's mark is one ink: black on a dark menu would vanish, so it
-    // takes the row's text colour.
-    val ink = if (agent == AgentKind.Grok) ColorFilter.tint(androidx.compose.material3.LocalContentColor.current) else null
+    // Grok's and CodeBuddy's marks are one ink: black on a dark menu would
+    // vanish, so they take the row's text colour.
+    val ink = if (agent == AgentKind.Grok || agent == AgentKind.CodeBuddy) ColorFilter.tint(androidx.compose.material3.LocalContentColor.current) else null
     Image(painterResource(agent.menuDrawable), null, Modifier.size(size), contentScale = ContentScale.Fit, colorFilter = ink)
 }
 
@@ -357,6 +355,8 @@ internal fun AgentListPage(
     /** True when embedded inside `ThreadsView`'s kept-alive phone dual-pane
      *  host: the host provides the shared `NavBar` and `SideSwitch` above. */
     embedded: Boolean = false,
+    /** For a list whose rows change places by themselves. */
+    hand: ListHand? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val nav = LocalNav.current
@@ -381,7 +381,7 @@ internal fun AgentListPage(
             // white / #1C1C1E (measured (28,28,30) on the dark page).
             CompositionLocalProvider(LocalSectionFill provides if (!sectionFill) null else if (LocalDark.current) Color(0xFF1C1C1E) else Color.White) {
             LazyColumn(
-                Modifier.fillMaxSize().glassSource(),
+                (if (hand == null) Modifier.fillMaxSize() else Modifier.fillMaxSize().watchHand(hand)).glassSource(),
                 state = state,
                 contentPadding = PaddingValues(
                     top = if (embedded) 0.dp else top + 8.dp,

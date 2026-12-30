@@ -26,9 +26,14 @@ enum class Feature(val id: String, private val title: String) {
     Bots("bots", "Bots & Rooms"),
     Boards("boards", "Boards"),
     Legion("legion", ""),
+    Quota("quota", "Quota left"),
     Goals("goals", "Goals & Loops"),
+    PermissionMode("permissionMode", "Permission mode"),
     ScheduledSend("scheduledSend", "Schedule a Send"),
     PromptOptimize("promptOptimize", "Optimize prompt"),
+    SideChat("sideChat", "Side Chat"),
+    /** Ship and its menu over an agent chat's composer; the desktop has none. */
+    Ship("ship", "Ship"),
     Git("git", "Changes & Git"),
     Terminal("terminal", "Terminal"),
     Browser("browser", "Browser"),
@@ -39,8 +44,8 @@ enum class Feature(val id: String, private val title: String) {
 
     companion object {
         val groups = listOf(
-            "Lists" to listOf(Bots, Boards, Legion),
-            "Chat" to listOf(Goals, ScheduledSend, PromptOptimize),
+            "Lists" to listOf(Bots, Boards, Legion, Quota),
+            "Chat" to listOf(Goals, PermissionMode, ScheduledSend, PromptOptimize, SideChat, Ship),
             "Tools" to listOf(Git, Terminal, Browser, Outputs, Simulator),
         )
 
@@ -54,11 +59,11 @@ enum class Feature(val id: String, private val title: String) {
         /** How many of the phone's own are left out. */
         fun hiddenCount(hidden: List<String>): Int = entries.count { it.id in hidden }
 
-        /** The settings row's value. In Chinese here, not in the strings:
+        /** The settings row's value. Translated here, not in the strings:
          *  a "%lld hidden" pattern would match any sentence ending so. */
-        fun summary(hidden: List<String>, chinese: Boolean = L10n.chinese): String = when (val n = hiddenCount(hidden)) {
-            0 -> if (chinese) "全部" else "All"
-            else -> if (chinese) "已隐藏 $n 个" else "$n hidden"
+        fun summary(hidden: List<String>, lang: String = L10n.lang): String = when (val n = hiddenCount(hidden)) {
+            0 -> when (lang) { "zh" -> "全部"; "ko" -> "모두"; else -> "All" }
+            else -> when (lang) { "zh" -> L10n.zh("已隐藏 $n 个"); "ko" -> "${n}개 숨김"; else -> "$n hidden" }
         }
     }
 }
@@ -67,7 +72,7 @@ fun AppSettings.shows(f: Feature): Boolean = f.id !in hiddenFeatures
 
 @Composable
 fun FeaturesSettings(app: AppModel) {
-    SettingsPageScaffold("Features to Show") {
+    SettingsPageScaffold("Features to show") {
         for ((title, items) in Feature.groups) {
             IosSection(header = title) {
                 for (f in items) {

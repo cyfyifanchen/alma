@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"math"
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 
 	"github.com/yetone/alma/desktop-native/internal/api"
 	"github.com/yetone/alma/desktop-native/internal/i18n"
+	"github.com/yetone/alma/desktop-native/internal/lazyre"
 	"github.com/yetone/alma/desktop-native/internal/theme"
 )
 
@@ -71,20 +71,20 @@ func messageMarkdown(m *api.Message) string {
 }
 
 var plainRules = []struct {
-	re  *regexp.Regexp
+	re  *lazyre.Regexp
 	rep string
 }{
-	{regexp.MustCompile("`([^`]+)`"), "$1"},
-	{regexp.MustCompile(`!\[[^\]]*\]\([^)]*\)`), ""},
-	{regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`), "$1"},
-	{regexp.MustCompile(`(?m)^>\s?`), ""},
-	{regexp.MustCompile(`(?m)^#{1,6}\s*`), ""},
-	{regexp.MustCompile(`[*_]{1,3}([^*_]+)[*_]{1,3}`), "$1"},
-	{regexp.MustCompile(`(?m)^-\s+`), "• "},
-	{regexp.MustCompile(`(?m)^(\d+)\.\s+`), "$1) "},
+	{lazyre.New("`([^`]+)`"), "$1"},
+	{lazyre.New(`!\[[^\]]*\]\([^)]*\)`), ""},
+	{lazyre.New(`\[([^\]]+)\]\(([^)]+)\)`), "$1"},
+	{lazyre.New(`(?m)^>\s?`), ""},
+	{lazyre.New(`(?m)^#{1,6}\s*`), ""},
+	{lazyre.New(`[*_]{1,3}([^*_]+)[*_]{1,3}`), "$1"},
+	{lazyre.New(`(?m)^-\s+`), "• "},
+	{lazyre.New(`(?m)^(\d+)\.\s+`), "$1) "},
 }
 
-var fenceRe = regexp.MustCompile("(?s)```.*?```")
+var fenceRe = lazyre.New("(?s)```.*?```")
 
 // markdownToPlain is the menu's markdownToPlain, rule for rule.
 func markdownToPlain(md string) string {
@@ -275,7 +275,7 @@ func (a *App) messageMenu(c *ui.Context, p *theme.Palette, ts *threadState, m *a
 			if len(counts) > 0 || picks || hasUsage || turnEnd != "" {
 				if len(counts) > 0 || picks {
 					ctx := a.msgMenuItem(c, p, "context", icContextInject, i18n.T("chat.messageMenu.context", "Context"), muted, hover, true, func() {
-						ui.Text(c, strings.Join(counts, " · ")).FontSize(10).LineHeight(msgMenuRow / 10).
+						ui.Text(c, strings.Join(counts, " · ")).FontSize(10).LineHeight(msgMenuRow / 10.0).
 							FontFeatures("tnum").TextColor(muted.Alpha(.7))
 					})
 					a.msgMenuDetail(c, p, m, "context", ctx) // messages_chrome_ext.go
@@ -287,7 +287,7 @@ func (a *App) messageMenu(c *ui.Context, p *theme.Palette, ts *threadState, m *a
 					ui.Row(c).Height(msgMenuRow).Padding(0, 9.75).Gap(6.5).AlignItems(ui.Center).Children(func() {
 						ui.Box(c).Size(6.5, 6.5).Shrink(0).Radius(3.25).Background(turnEndColor(p, turnEnd))
 						ui.Text(c, i18n.T("chat.messageMenu.turnEndReason", "Turn end reason")).FontSize(msgMenuFont).LineHeight(msgMenuRow / msgMenuFont).TextColor(muted.Alpha(.7))
-						ui.Text(c, turnEnd).Font(theme.FontMono).FontSize(textXs).LineHeight(msgMenuRow / textXs).
+						ui.Text(c, turnEnd).Font(theme.FontMono).FontSize(textXs).LineHeight(float32(msgMenuRow) / textXs).
 							TextColor(p.Foreground).Grow(1).TextAlign(ui.End)
 					})
 				}
@@ -373,7 +373,7 @@ func (a *App) branchFrom(threadID, messageID string) {
 	}()
 }
 
-var refLabelSpace = regexp.MustCompile(`\s+`)
+var refLabelSpace = lazyre.New(`\s+`)
 
 // mentionMessage is handleReferenceMessage: an @[label](alma://thread/…/
 // message/…) reference to the message, labelled with its first line, put

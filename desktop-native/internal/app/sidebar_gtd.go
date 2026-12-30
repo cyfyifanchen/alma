@@ -56,9 +56,9 @@ type sbGtdItem struct {
 	color string // a label header's dot
 	count int
 	open  bool
-	ti    int // the thread, as an index into a.threads
-	flat  int // its index in the flat list of shown rows
-	more  int // hidden rows behind Show more
+	list  []int // a header's threads, as indexes into a.threads
+	ti    int   // the thread, as an index into a.threads
+	more  int   // hidden rows behind Show more
 	exp   bool
 	gap   bool       // a header after another group's rows: air above it
 	last  bool       // a group's last row (or its Show more): its rule ends short
@@ -86,8 +86,10 @@ func sbSameLabels(a, b []api.UISThreadLabel) bool {
 }
 
 // sbGtdOpen reports a section's open state (closed unless saved open, except
-// status-in_progress which opens automatically while it has live active
-// threads unless the user explicitly collapsed it).
+// the Inbox, which is open until the user shuts it: a chat goes back there
+// when its reply ends, and behind a shut header it looked gone (X:
+// @nnnnnnmsl); and status-in_progress, which opens automatically while it has
+// live active threads unless the user explicitly collapsed it).
 func (a *App) sbGtdOpen(sec string) bool {
 	o := a.sb.gtdOpen
 	switch {
@@ -98,7 +100,7 @@ func (a *App) sbGtdOpen(sec string) bool {
 		if v, set := o[id]; set {
 			return v
 		}
-		return id == "in_progress" && a.sb.gtdInProgressLive
+		return id == "inbox" || id == "in_progress" && a.sb.gtdInProgressLive
 	case strings.HasPrefix(sec, "label-"):
 		return o["label:"+sec[len("label-"):]]
 	}
@@ -303,7 +305,7 @@ func (a *App) sbGtdBuild() {
 				return
 			}
 			id := a.threads[fr.rowIdx].ID
-			items = append(items, sbGtdItem{key: sec + "-thread-" + id, kind: sbGKRow, sec: sec, ti: fr.rowIdx, flat: len(flat), nest: sbNestMark{depth: fr.depth, kids: fr.kids, isLgLeaf: fr.isLeaf, lgLeaf: fr.leaf}})
+			items = append(items, sbGtdItem{key: sec + "-thread-" + id, kind: sbGKRow, sec: sec, ti: fr.rowIdx, nest: sbNestMark{depth: fr.depth, kids: fr.kids, isLgLeaf: fr.isLeaf, lgLeaf: fr.leaf}})
 			flat = append(flat, fr.rowIdx)
 		}
 		hidden := 0
@@ -326,13 +328,13 @@ func (a *App) sbGtdBuild() {
 	}
 	if nf := len(pinnedFav) + len(fav); nf > 0 {
 		open := a.sbGtdOpen("favorites")
-		header(sbGtdItem{key: "favorites", kind: sbGKHeader, sec: "favorites", title: i18n.T("sidebar.gtd.favorites", "Favorites"), icon: luStar, amber: true, count: nf, open: open})
+		// Combine pinned and unpinned favorites so unpinned Lead children
+		// still nest cleanly under a pinned favorite Lead parent.
+		allFav := make([]int, 0, nf)
+		allFav = append(allFav, pinnedFav...)
+		allFav = append(allFav, fav...)
+		header(sbGtdItem{key: "favorites", kind: sbGKHeader, sec: "favorites", title: i18n.T("sidebar.gtd.favorites", "Favorites"), icon: luStar, amber: true, count: nf, open: open, list: allFav})
 		if open {
-			// Combine pinned and unpinned favorites so unpinned Lead children
-			// still nest cleanly under a pinned favorite Lead parent.
-			allFav := make([]int, 0, nf)
-			allFav = append(allFav, pinnedFav...)
-			allFav = append(allFav, fav...)
 			rows(allFav, "favorites")
 		}
 	}
@@ -344,7 +346,7 @@ func (a *App) sbGtdBuild() {
 		}
 		sec := "status-" + st.id
 		open := a.sbGtdOpen(sec)
-		header(sbGtdItem{key: sec, kind: sbGKHeader, sec: sec, title: i18n.T(st.key, st.en), icon: st.icon, count: len(list), open: open})
+		header(sbGtdItem{key: sec, kind: sbGKHeader, sec: sec, title: i18n.T(st.key, st.en), icon: st.icon, count: len(list), open: open, list: list})
 		if open && len(list) > 0 {
 			rows(list, sec)
 		}
@@ -354,7 +356,7 @@ func (a *App) sbGtdBuild() {
 		list := byLabel[lb.ID]
 		sec := "label-" + lb.ID
 		open := a.sbGtdOpen(sec)
-		header(sbGtdItem{key: sec, kind: sbGKHeader, sec: sec, title: lb.Name, icon: sbITag, color: lb.Color, count: len(list), open: open})
+		header(sbGtdItem{key: sec, kind: sbGKHeader, sec: sec, title: lb.Name, icon: sbITag, color: lb.Color, count: len(list), open: open, list: list})
 		if open && len(list) > 0 {
 			rows(list, sec)
 		}
@@ -450,7 +452,7 @@ func (a *App) sbGtdCard(c *ui.Context, p *theme.Palette, op float32) {
 			a.sbGtdSelectHeader(c, p)
 		})
 		lead := 0
-		if !a.selectMode && (a.persCardShown() || a.sbBotsShown()) {
+		if !a.selectMode && (a.persCardShown() || a.sbBotsShown() || a.hdsMergeShows()) {
 			lead = 1
 		}
 		s.gtdLead = lead
@@ -462,6 +464,7 @@ func (a *App) sbGtdCard(c *ui.Context, p *theme.Palette, op float32) {
 		area := ui.Column(c.Key("sbGtdArea")).Grow(1).MinHeight(0)
 		area.Children(func() {
 			g := &s.gtdGlide
+			g.wash = true           // nested under a group's rule, as a project's chats
 			g.begin(p, mgRowRadius) // the sliding selection (mg_glide.go)
 			s.glideIn = g
 			list := ui.List(c, &s.gtdList, lead+len(s.gtdItems), func(i int) {
@@ -474,6 +477,7 @@ func (a *App) sbGtdCard(c *ui.Context, p *theme.Palette, op float32) {
 						if a.client != nil {
 							a.sbBotsGroups(c, p) // bots_chat.go: scrolls with the list
 						}
+						a.hdsMergeSection(c, p)
 					})
 					if b := top.LayoutBounds(); b.H > 0 {
 						s.gtdLeadH = b.H
@@ -497,6 +501,7 @@ func (a *App) sbGtdCard(c *ui.Context, p *theme.Palette, op float32) {
 			s.glideIn = nil
 			g.end(list)
 			a.sbGtdSticky(c, p)
+			a.sbFlushFreshGone(c)
 		})
 		if area.RightClicked() && s.menu == menuBefore && s.gtdMenu == gtdBefore {
 			b := area.Bounds()
@@ -576,7 +581,7 @@ func (a *App) sbGtdSelectHeader(c *ui.Context, p *theme.Palette) {
 		ui.Spacer(c)
 		x := ghostIcon{w: 19.5, radius: radiusXl, icon: 14, fg: p.Foreground}.build(c, p, sbIX, i18n.T("common.cancel", "Cancel"))
 		if x.Clicked() {
-			a.selectMode, a.selected = false, map[string]bool{}
+			a.sbLeaveSelect()
 		}
 	})
 }
@@ -725,6 +730,32 @@ func (a *App) sbGtdItemView(c *ui.Context, p *theme.Palette, it *sbGtdItem) {
 	}
 }
 
+// sbGtdNews is an unread chat behind a shut header, a failed one first; ""
+// when nothing waits there. The open chat is being read, and an archived one
+// has no mark of its own either (sbGtdRow).
+func (a *App) sbGtdNews(it *sbGtdItem) string {
+	if it.open || len(a.unread) == 0 {
+		return ""
+	}
+	news := ""
+	for _, ti := range it.list {
+		if ti >= len(a.threads) {
+			break
+		}
+		t := &a.threads[ti]
+		if t.ID == a.current || !a.threadUnread(t.ID) || a.sbBusy(t.ID) || ux38Archived(t) {
+			continue
+		}
+		if a.ux26Failed(t.ID) {
+			return t.ID
+		}
+		if news == "" {
+			news = t.ID
+		}
+	}
+	return news
+}
+
 // sbGtdHeader is a collapsible group: its icon (a label's dot) in the
 // icon column, the name, the chevron while shut or under the pointer, and
 // the count in bare muted figures, as a project's header.
@@ -768,8 +799,13 @@ func (a *App) sbGtdHeader(c *ui.Context, p *theme.Palette, it *sbGtdItem) {
 			ch.Rotate(ch.AnimateWith(sbGtdChevKey{}, rot, sbProjChevDur, sbGtdChevEase))
 			ch.Opacity(fadeValue(ch, sbGtdChevShowKey{}, show, hoverDuration))
 		})
-		ui.Text(c, strconv.Itoa(it.count)).FontSize(mgTextLabel).LineHeight(1.43).FontFeatures("tnum").
-			TextColor(p.MutedForeground.Alpha(0.8)).NoWrap().Shrink(0).MarginEnd(2)
+		if id := a.sbGtdNews(it); id != "" {
+			ui.Box(c.Key("news")).Size(6, 6).Radius(3).Shrink(0).Background(a.ux26DotColor(p, id)).Tooltip(a.ux26DotTip(id))
+		}
+		if it.count > 0 {
+			ui.Text(c, strconv.Itoa(it.count)).FontSize(mgTextLabel).LineHeight(1.43).FontFeatures("tnum").
+				TextColor(p.MutedForeground.Alpha(0.8)).NoWrap().Shrink(0)
+		}
 	})
 	if b.Clicked() {
 		a.sbGtdToggle(it.sec)
@@ -801,7 +837,7 @@ func (a *App) sbGtdRow(c *ui.Context, p *theme.Palette, it *sbGtdItem, t *api.Th
 		lgLeafGuide(c, p, sbGtdRowX()+lgLeafGuideX(it.nest.lgLeaf.baseDepth, denGap), it.nest.lgLeaf.last)
 	}
 	ui.Box(c.Key(it.key)).Padding(0, sbGtdInset, 0, sbGtdRowX()).Children(func() {
-		row := ui.ButtonBase(c.Key("row")).MinHeight(denH).Radius(mgRowRadius).PaddingStart(denPS).PaddingEnd(11.7).PaddingY(denPY).Gap(denGap)
+		row := ui.ButtonBase(c.Key("row")).MinHeight(denH).Radius(mgRowRadius).PaddingStart(denPS).PaddingEnd(8).PaddingY(denPY).Gap(denGap)
 		row.AlignItems(ui.Center).Label(title)
 		if it.nest.isLgLeaf {
 			row.MarginStart(lgLeafIndent(it.nest.lgLeaf.baseDepth, it.nest.lgLeaf.sessDepth, denGap)) // legion_nest.go
@@ -813,6 +849,8 @@ func (a *App) sbGtdRow(c *ui.Context, p *theme.Palette, it *sbGtdItem, t *api.Th
 			a.w8ThreadDrag(row, id, title) // w8_dnd.go: threadDragProps
 		}
 		hovered := row.Hovered()
+		canArchive := (hovered || menuOpen) && !sel && !renaming && a.ux38CanArchive(t)
+		unread := a.threadUnread(id) && !ux38Archived(t) // as the counts have it (lead_unread.go)
 		if !sel && a.sbGtdDropOn(row, it.sec) {
 			row.Shadow(0, 0, 0, 1.5, p.Primary.Alpha(0.5))
 		}
@@ -824,8 +862,10 @@ func (a *App) sbGtdRow(c *ui.Context, p *theme.Palette, it *sbGtdItem, t *api.Th
 		case on:
 			row.Background(p.Primary.Alpha(0.2))
 		case under: // the list's sliding selection (mg_glide.go)
-		case active && !glide: // Magpie: the open one lifted white on its ring
+		case active && !glide && w3On(): // retro themes keep their own card
 			sbOnLook(row, p)
+		case active && !glide:
+			row.Background(mgNavHl(p))
 		case active:
 		case sideActive:
 			sbSideOnLook(row, p)
@@ -871,15 +911,22 @@ func (a *App) sbGtdRow(c *ui.Context, p *theme.Palette, it *sbGtdItem, t *api.Th
 			if renaming {
 				a.sbRenameInput(c, p, id, title, p.Foreground)
 			} else {
+				wt, tfg := a.sbTitleFace(p, id, active || sideActive, unread, tfg)
 				tt := ui.Text(c, title).Grow(1).MinWidth(0).TextAlign(ui.Start).MaxLines(1).Ellipsis("…").
-					FontSize(mgText).LineHeight(lhSm).FontWeight(sbRowWeight(active || sideActive)).TextColor(tfg)
+					FontSize(mgText).LineHeight(lhSm).FontWeight(wt).TextColor(tfg)
 				lit := a.sbLamp(c, p, row, tt, id, tfg, active || sideActive || on || menuOpen) // sidebar_lamp.go
 				lit.lightAll(marks...)
 				a.gwcRedact(tt, tfg, gwcBar)
-				if tag, ok := a.sbProjectTag(c, p, t); ok && (a.sbBusy(id) || a.threadUnread(id)) {
+				if tag, ok := a.sbProjectTag(c, p, t); ok && (a.sbBusy(id) || unread && !canArchive) {
 					tag.MarginEnd(9.75) // clear of the spinner/dot at right-3
 				}
 				lit.lightAll(a.sbDraftPen(c, p, id, 12))
+			}
+			if canArchive {
+				// The title's line height: the 22px button must not grow the row under the pointer.
+				ui.Row(c.Key("end")).Shrink(0).Height(16.25).AlignItems(ui.Center).Children(func() {
+					a.sbArchiveButton(c, p, t) // ux38_archive.go
+				})
 			}
 		})
 		switch {
@@ -887,9 +934,9 @@ func (a *App) sbGtdRow(c *ui.Context, p *theme.Palette, it *sbGtdItem, t *api.Th
 			ui.Row(c).Absolute().Right(9.75).Top(0).Bottom(0).AlignItems(ui.Center).PassThrough().Children(func() {
 				p3ClockSpinner(c).FontSize(textXs).LineHeight(lhXs)
 			})
-		case a.threadUnread(id):
+		case unread && !canArchive:
 			ui.Row(c).Absolute().Right(9.75).Top(0).Bottom(0).AlignItems(ui.Center).PassThrough().Children(func() {
-				ui.Box(c).Size(4.875, 4.875).Radius(2.4375).Background(a.ux26DotColor(p, id))
+				ui.Box(c).Size(6, 6).Radius(3).Background(a.ux26DotColor(p, id)).Tooltip(a.ux26DotTip(id))
 			})
 		}
 		if renaming || fold {
@@ -906,19 +953,14 @@ func (a *App) sbGtdRow(c *ui.Context, p *theme.Palette, it *sbGtdItem, t *api.Th
 		slid := a.ux21Shifted(c, row, &a.sb.gtdList, fmt.Sprint(it.key)) // ux21_shift.go
 		if row.Clicked() && !slid {
 			if sel {
-				s := &a.sb
-				if c.Modifiers()&ui.Shift != 0 && s.lastSel >= 0 {
-					lo, hi := min(s.lastSel, it.flat), max(s.lastSel, it.flat)
-					for k := lo; k <= hi && k < len(s.gtdFlat); k++ {
-						a.selected[a.threads[s.gtdFlat[k]].ID] = true
+				a.sbPick(c, row, id, it.key, func(yield func(any, string) bool) {
+					for _, r := range a.sb.gtdItems {
+						if r.kind == sbGKRow && r.ti < len(a.threads) && !yield(r.key, a.threads[r.ti].ID) {
+							return
+						}
 					}
-				} else if on {
-					delete(a.selected, id)
-				} else {
-					a.selected[id] = true
-				}
-				s.lastSel = it.flat
-			} else if a.current != id {
+				})
+			} else if !a.sbClickSelects(c, row, id, it.key) && a.current != id {
 				a.ux21OpenRow(id)
 			}
 		}
@@ -945,7 +987,7 @@ func (a *App) sbGtdDropOn(el ui.Element, sec string) bool {
 		}
 		m := sbThreadMeta(t)
 		if isStatus {
-			return m.GtdStatus != status
+			return m.GtdStatus != status && (status != "archived" || !a.ux38AllWorking([]string{t.ID}))
 		}
 		for _, l := range m.LabelIDs {
 			if l == label {
@@ -988,13 +1030,17 @@ func (a *App) sbSetStatus(ids []string, status string) {
 		}
 		ordered = append(ordered, kids...)
 	}
+	var held map[string]bool
+	if status == "archived" {
+		held = a.ux38Held()
+	}
 	for _, id := range ordered {
 		t := a.threadByID(id)
 		if t == nil {
 			continue
 		}
 		prev := sbThreadMeta(t).GtdStatus
-		if prev == status {
+		if prev == status || status == "archived" && (a.sbBusy(id) || held[id]) {
 			continue
 		}
 		fields := map[string]any{"gtdStatus": status}
@@ -1007,7 +1053,7 @@ func (a *App) sbSetStatus(ids []string, status string) {
 		a.sbPatchMeta(id, fields)
 	}
 	if len(ids) > 1 || (a.selectMode && len(ids) == 1 && a.selected[ids[0]]) {
-		a.selectMode, a.selected = false, map[string]bool{}
+		a.sbLeaveSelect()
 	}
 }
 
@@ -1071,6 +1117,11 @@ func (a *App) sbBatchMenuItems(c *ui.Context, p *theme.Palette, item func(key st
 			a.ux36SetUnread(ids, !on)
 			close()
 		}
+		if a.ux38CanArchiveAny(ids) &&
+			item("barchive", sbIArchive, p.Foreground, i18n.T("sidebar.contextMenu.archiveSelected", "Archive Selected", "count", len(ids)), p.Foreground) {
+			a.ux38ArchiveSelected(ids)
+			close()
+		}
 	}
 	menuSeparator(c, p)
 	if !s.menuShown.footer {
@@ -1108,7 +1159,7 @@ func (a *App) sbGtdMenu(c *ui.Context, p *theme.Palette) {
 		panel.Children(func() {
 			l := &s.lp.labels
 			if m.labelID == "" {
-				if sbMenuItem(c, p, "add", sbITag, p.Foreground, i18n.T("sidebar.gtd.addLabel", "Add Label"), p.Foreground, nil).Margin(0).Clicked() && open {
+				if sbMenuItem(c, p, "add", sbITag, p.Foreground, i18n.T("sidebar.gtd.addLabel", "Add label"), p.Foreground, nil).Margin(0).Clicked() && open {
 					a.uiSOpenLabelDialog(l, nil)
 					s.gtdMenu = nil
 				}
@@ -1130,7 +1181,7 @@ func (a *App) sbGtdMenu(c *ui.Context, p *theme.Palette) {
 				s.gtdMenu = nil
 			}
 			menuSeparator(c, p)
-			if sbMenuItem(c, p, "del", luTrash2, p.Destructive, i18n.T("sidebar.gtd.deleteLabel", "Delete Label"), p.Destructive, nil).Margin(0).Clicked() && open {
+			if sbMenuItem(c, p, "del", luTrash2, p.Destructive, i18n.T("sidebar.gtd.deleteLabel", "Delete label"), p.Destructive, nil).Margin(0).Clicked() && open {
 				l.del, l.delShow = lb, true
 				fa1GTDLabelDel(l, lb) // fa1_gtdlabel.go: the sidebar.gtd wording
 				s.gtdMenu = nil

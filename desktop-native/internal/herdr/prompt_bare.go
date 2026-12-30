@@ -7,35 +7,38 @@ package herdr
 // itself blocked while one is up, so the chat looks for them on screen.
 
 import (
-	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/yetone/alma/desktop-native/internal/lazyre"
 )
 
 var (
 	// The key hints under a dialog, in Claude Code's words and pi's.
-	rePromptHint = regexp.MustCompile(`(?i)(\b(enter|return)\b|⏎|↵)\s*(to\s+)?(select|confirm|continue|submit|choose|toggle)\b|\besc(ape)?\b\s*(to\s+)?(cancel|go back|back|close|dismiss|exit|skip)\b`)
-	reBareCursor = regexp.MustCompile(`^(\s*)([❯›→▶]|>)\s+(\S.*)$`)
+	rePromptHint = lazyre.New(`(?i)(\b(enter|return)\b|⏎|↵)\s*(to\s+)?(select|confirm|continue|submit|choose|toggle)\b|\besc(ape)?\b\s*(to\s+)?(cancel|go back|back|close|dismiss|exit|skip)\b`)
+	reBareCursor = lazyre.New(`^(\s*)([❯›→▶]|>)\s+(\S.*)$`)
 	// The mark on the choice in use, between the cursor and its name.
-	reBareMark = regexp.MustCompile(`^[✓✔]\s+`)
+	reBareMark = lazyre.New(`^[✓✔]\s+`)
 	// A search box's row: its prompt alone, or what was typed after it.
-	reBareSearch  = regexp.MustCompile(`^[>❯›](\s.*)?$`)
-	reSentenceEnd = regexp.MustCompile(`[.?!:;。？！：；…)）]$`)
+	reBareSearch  = lazyre.New(`^[>❯›](\s.*)?$`)
+	reSentenceEnd = lazyre.New(`[.?!:;。？！：；…)）]$`)
 	// A field's value after its name: "How you use Claude here   ‹ Mixed ›".
-	reBareValue = regexp.MustCompile(`^(.*?\S)\s{2,}(‹\s*(.+?)\s*›|\S.*)$`)
-	reLeadSpace = regexp.MustCompile(`^\s*`)
-	reEsc       = regexp.MustCompile(`(?i)\besc(ape)?\b`)
+	reBareValue = lazyre.New(`^(.*?\S)\s{2,}(‹\s*(.+?)\s*›|\S.*)$`)
+	reLeadSpace = lazyre.New(`^\s*`)
+	reEsc       = lazyre.New(`(?i)\besc(ape)?\b`)
 	// A hint in brackets belongs to a status line, not to a dialog's keys:
 	// "⠋ Thinking... (Enter/Esc to cancel)".
-	reParen = regexp.MustCompile(`\([^()]*\)`)
-	// A row of agy's background tasks: "● [22:47:17] sleep 40 running".
-	reAgyTask = regexp.MustCompile(`^[●○◉◌•]\s*\[\d{1,2}:\d{2}(:\d{2})?\]\s`)
+	reParen = lazyre.New(`\([^()]*\)`)
+	// A row of agy's panel under its input box: background tasks
+	// ("● [22:47:17] sleep 40 running"), subagents ("● Agent(...)"),
+	// swarm status ("● Swarm(...)"), and overflow ("↓ 1 more").
+	reAgyTask = lazyre.New(`^(?:[●○◉◌•](?:\s|\[\d{1,2}:\d{2}(:\d{2})?\]\s)|[↑↓]\s+\d+\s+more\b)`)
 	// agy's footer when it gives no keys.
-	reAgyFooter = regexp.MustCompile(`^(\? for shortcuts|Press up to edit queued messages)\b`)
+	reAgyFooter = lazyre.New(`^(\? for shortcuts|Press up to edit queued messages)\b`)
 	// agy's keys row under a dialog of its own: "Keyboard: ↑/↓ Navigate  enter Select  esc Close".
-	reAgyKeys = regexp.MustCompile(`^Keyboard:\s`)
+	reAgyKeys = lazyre.New(`^Keyboard:\s`)
 	// agy's title over a dialog of its own: "Antigravity CLI  quota limit reached".
-	reAgyDialogTitle = regexp.MustCompile(`^Antigravity CLI\s{2,}\S`)
+	reAgyDialogTitle = lazyre.New(`^Antigravity CLI\s{2,}\S`)
 )
 
 // agyDetailPairs: the rows of a list without numbers are agy's choices
@@ -143,12 +146,13 @@ func underInputBox(lines []string, h int) bool {
 			}
 		}
 	}
-	// agy draws its background tasks in a panel of their own between the
-	// input box and the footer ("● [22:47:17] sleep 40 running"), so the
-	// box is the next one up (X: @Orz_C: two cron tasks running).
+	// agy draws its background tasks, subagents, and swarm status in a panel
+	// of their own between the input box and the footer ("● [22:47:17] sleep 40
+	// running", "● Agent(...)", "● Swarm(...)", "↓ 1 more"), so the box is the
+	// next one up.
 	for panels := 0; bottom >= 0 && panels < 3; panels++ {
 		top := -1
-		for i := bottom - 1; i >= 0 && bottom-i <= 10; i-- {
+		for i := bottom - 1; i >= 0 && bottom-i <= 16; i-- {
 			if isRule(trimFrame(lines[i])) {
 				top = i
 				break
@@ -315,6 +319,11 @@ func parseBareAt(raw []string) (*PendingPrompt, int) {
 			break
 		}
 		last = i
+	}
+	// A wrapped message above the agent's own input box ("> 选A…\n  一定的…")
+	// is chat history, never a menu whose hints sit below the input box.
+	if InputBoxBelow(raw, last) {
+		return nil, -1
 	}
 	type bareRow struct {
 		i      int

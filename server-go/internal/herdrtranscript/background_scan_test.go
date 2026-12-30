@@ -2,8 +2,10 @@ package herdrtranscript
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -28,6 +30,56 @@ func TestLastIndexBeforeAcrossChunks(t *testing.T) {
 	}
 	if got, _ := lastIndexBefore(f, needle, int64(at+len(needle)-1)); got != -1 {
 		t.Fatalf("a needle past the limit was found at %d", got)
+	}
+}
+
+// TestLookBackAtEveryChunkEdge: what is looked for is found wherever it lies
+// to the edges of the growing chunks, and so are a line's two ends.
+func TestLookBackAtEveryChunkEdge(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "scan")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	needle := []byte("NEEDLE-123")
+	const size = 2*scanChunk + 777
+	var backs []int
+	for back, chunk := 0, scanFirst; back < size; chunk = min(4*chunk, scanChunk) {
+		back += chunk
+		backs = append(backs, back)
+	}
+	for _, edge := range backs {
+		for d := -12; d <= 12; d += 3 {
+			at := size - edge + d
+			if at < 1 || at+len(needle)+1 > size {
+				continue
+			}
+			body := bytes.Repeat([]byte("x"), size)
+			copy(body[at:], needle)
+			if _, err := f.WriteAt(body, 0); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := lastIndexBefore(f, needle, size); err != nil || got != int64(at) {
+				t.Fatalf("edge %d%+d: got %d, %v; want %d", edge, d, got, err, at)
+			}
+			// The line around the middle, its start at the needle and its end
+			// as far after the middle as the needle is before the end.
+			body[at-1] = '\n'
+			mid := size - 1
+			if at < size/2 {
+				mid, body[size-at] = at+5, '\n'
+			}
+			if _, err := f.WriteAt(body, 0); err != nil {
+				t.Fatal(err)
+			}
+			want := body[at:]
+			if i := bytes.IndexByte(want, '\n'); i >= 0 {
+				want = want[:i]
+			}
+			if start, line, err := lineAt(f, int64(mid), size); err != nil || start != int64(at) || !bytes.Equal(line, want) {
+				t.Fatalf("edge %d%+d: line at %d of %d bytes, %v; want %d, %d", edge, d, start, len(line), err, at, len(want))
+			}
+		}
 	}
 }
 
@@ -110,4 +162,29 @@ func TestIndexJobLine(t *testing.T) {
 	if len(s.jobs) != 2 || len(s.calls) != 0 {
 		t.Fatal(s.jobs, s.calls)
 	}
+}
+
+// TestIndexJobResultHoldsNoLine: a job's name is kept, not the result line
+// it was read from.
+func TestIndexJobResultHoldsNoLine(t *testing.T) {
+	held := func() uint64 {
+		runtime.GC()
+		runtime.GC()
+		var m runtime.MemStats
+		runtime.ReadMemStats(&m)
+		return m.HeapAlloc
+	}
+	s := &jobIndex{calls: map[string]int64{}, jobs: map[string][]jobEntry{}}
+	was := held()
+	for i := range 40 {
+		line := fmt.Sprintf(`{"message":{"content":[{"type":"tool_result","tool_use_id":"toolu_%d","content":"Command running in background with ID: b%06d. %s"}]}}`, i, i, strings.Repeat("x", 500_000))
+		indexJobResult(s, []byte(line), int64(i))
+	}
+	if len(s.jobs) != 40 {
+		t.Fatalf("%d jobs", len(s.jobs))
+	}
+	if now := held(); now > was+2<<20 {
+		t.Errorf("40 jobs hold %d KB", (now-was)>>10)
+	}
+	runtime.KeepAlive(s)
 }

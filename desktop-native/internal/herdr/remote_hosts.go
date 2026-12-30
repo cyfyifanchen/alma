@@ -6,7 +6,9 @@ package herdr
 //
 //	/api/herdr-remote/<token>/<host>/api/herdr/...       HTTP
 //	/api/herdr-remote/<token>/<host>/ws/herdr...         WebSocket
+//	/api/herdr-remote/<token>/<host>/api/health          whether it has a desktop
 //	/api/herdr-remote/<token>/<host>/ws/screen           the Mac's screen
+//	/api/herdr-remote/<token>/<host>/ws/chrome           a tab of its Chrome (Remote Browser)
 //	/api/herdr-remote/<token>/<host>/screen              that screen as a web page
 //	/api/herdr-remote/<token>/<host>/api/simulators      its simulators
 //	/api/herdr-remote/<token>/<host>/ws/simulator/<id>   one simulator
@@ -31,13 +33,13 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/yetone/alma/desktop-native/internal/lazyre"
 )
 
 // RemotePrefix is HERDR_REMOTE_PREFIX.
@@ -713,15 +715,17 @@ func (m *RemoteHosts) Base() string {
 var (
 	// The remote Chat: any of the host's own API and sockets, not the
 	// remote tunnels of that host (no hopping on to a third computer).
-	rmtChatAllowRE = regexp.MustCompile(`^/(api|ws)/[A-Za-z0-9]`)
-	rmtChatDenyRE  = regexp.MustCompile(`^/api/(herdr-remote|alma-remote)(/|$)`)
-	rmtPathRE      = regexp.MustCompile(`^([A-Za-z0-9_-]+)/([a-f0-9]{16})(/.*)$`)
-	rmtAllowRE     = []*regexp.Regexp{
-		regexp.MustCompile(`^/api/herdr/[^/]`),
-		regexp.MustCompile(`^/ws/herdr(/[a-z]+)?$`),
-		regexp.MustCompile(`^/ws/screen$`),
-		regexp.MustCompile(`^/api/simulators(/([A-Fa-f0-9-]{36}|android:[A-Za-z0-9._-]{1,128})/(boot|shutdown))?$`),
-		regexp.MustCompile(`^/ws/simulator/([A-Fa-f0-9-]{36}|android:[A-Za-z0-9._-]{1,128})$`),
+	rmtChatAllowRE = lazyre.New(`^/(api|ws)/[A-Za-z0-9]`)
+	rmtChatDenyRE  = lazyre.New(`^/api/(herdr-remote|alma-remote)(/|$)`)
+	rmtPathRE      = lazyre.New(`^([A-Za-z0-9_-]+)/([a-f0-9]{16})(/.*)$`)
+	rmtAllowRE     = []*lazyre.Regexp{
+		lazyre.New(`^/api/herdr/[^/]`),
+		lazyre.New(`^/ws/herdr(/[a-z]+)?$`),
+		lazyre.New(`^/ws/screen$`),
+		lazyre.New(`^/api/health$`),
+		lazyre.New(`^/ws/chrome$`),
+		lazyre.New(`^/api/simulators(/([A-Fa-f0-9-]{36}|android:[A-Za-z0-9._-]{1,128})/(boot|shutdown))?$`),
+		lazyre.New(`^/ws/simulator/([A-Fa-f0-9-]{36}|android:[A-Za-z0-9._-]{1,128})$`),
 	}
 )
 
@@ -766,6 +770,14 @@ var rmtHopHeaders = map[string]bool{
 	"host": true, "upgrade": true, "origin": true, "referer": true, "cookie": true,
 }
 
+// rmtRespHopHeaders keeps Content-Length on tunneled responses (RemoteClient
+// already deletes it whenever it decompresses gzip) so HEAD and 206 Partial
+// Content video range responses carry their exact length to WKWebView/AVFoundation.
+var rmtRespHopHeaders = map[string]bool{
+	"connection": true, "keep-alive": true, "transfer-encoding": true, "content-encoding": true,
+	"host": true, "upgrade": true, "origin": true, "referer": true, "cookie": true,
+}
+
 func rmtJSONError(w http.ResponseWriter, status int, code, msg string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -804,7 +816,7 @@ func (m *RemoteHosts) ScreenPageURL(host string, display, window int) (string, e
 	return u, nil
 }
 
-var rmtHostRE = regexp.MustCompile(`^[a-f0-9]{16}$`)
+var rmtHostRE = lazyre.New(`^[a-f0-9]{16}$`)
 
 // isScreenPage: path is `<prefix><token>/<host>/screen`, the token this
 // launch's.
@@ -906,7 +918,7 @@ func (m *RemoteHosts) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer res.Body.Close()
 	for k, v := range res.Header {
-		if !rmtHopHeaders[strings.ToLower(k)] {
+		if !rmtRespHopHeaders[strings.ToLower(k)] {
 			w.Header().Set(k, v)
 		}
 	}

@@ -10,6 +10,8 @@ import {
     compareVersions,
     cronDueSoon,
     isInstalledCopy,
+    latestRelease,
+    parentLauncher,
     parseVersion,
     pickServerAsset,
     SelfUpdater,
@@ -338,10 +340,103 @@ describe('SelfUpdater', () => {
         expect(fs.readdirSync(versionsDir).sort()).toEqual(['0.4.1200', '0.4.1300', '0.4.1400.bad']);
     });
 
+    it("keeps the copy the launcher runs from: a service's next start needs that file", () => {
+        const versionsDir = path.join(tmp, 'data', 'server', 'versions');
+        const started = path.join(versionsDir, '0.4.1100', 'bin', 'alma-server');
+        const bin = path.join(tmp, 'alma-server');
+        fs.symlinkSync(started, bin);
+        for (const launcher of [started, bin]) {
+            for (const v of ['0.4.1000', '0.4.1100', '0.4.1200']) stagePackage(path.join(versionsDir, v), v);
+            updater({ home: path.join(versionsDir, '0.4.1200'), launcher: () => launcher }).u.cleanup();
+            expect(fs.readdirSync(versionsDir).sort()).toEqual(['0.4.1100', '0.4.1200']);
+        }
+    });
+
+    it('links a launcher copy an older version removed to the one running', () => {
+        const versionsDir = path.join(tmp, 'data', 'server', 'versions');
+        const started = path.join(versionsDir, '0.4.1100', 'bin', 'alma-server');
+        stagePackage(path.join(versionsDir, '0.4.1200'), '0.4.1200');
+        const first = updater({ home: path.join(versionsDir, '0.4.1200'), launcher: () => started });
+        first.u.cleanup();
+        expect(first.logs.join()).toContain('linked it to 0.4.1200');
+        expect(fs.readlinkSync(path.join(versionsDir, '0.4.1100'))).toBe('0.4.1200');
+        expect(fs.existsSync(started)).toBe(true);
+        // The next version leaves the link and the copy it leads to.
+        stagePackage(path.join(versionsDir, '0.4.1300'), '0.4.1300');
+        const next = updater({ current: '0.4.1300', home: path.join(versionsDir, '0.4.1300'), launcher: () => started });
+        next.u.cleanup();
+        expect(next.logs).toEqual([]);
+        expect(fs.readdirSync(versionsDir).sort()).toEqual(['0.4.1100', '0.4.1200', '0.4.1300']);
+        // A link that leads nowhere is made again.
+        fs.rmSync(path.join(versionsDir, '0.4.1200'), { recursive: true });
+        next.u.cleanup();
+        expect(fs.readlinkSync(path.join(versionsDir, '0.4.1100'))).toBe('0.4.1300');
+        // A package that is gone is not ours to put back.
+        updater({ home: path.join(versionsDir, '0.4.1200'), launcher: () => path.join(tmp, 'opt', 'bin', 'alma-server') }).u.cleanup();
+        expect(fs.existsSync(path.join(tmp, 'opt'))).toBe(false);
+    });
+
+    it('reads which script started the launcher', () => {
+        const proc = path.join(tmp, 'proc');
+        const pid = (n: number, args: string[]) => {
+            fs.mkdirSync(path.join(proc, String(n)), { recursive: true });
+            fs.writeFileSync(path.join(proc, String(n), 'cmdline'), args.map(a => `${a}\0`).join(''));
+            fs.symlinkSync(tmp, path.join(proc, String(n), 'cwd'));
+        };
+        fs.mkdirSync(path.join(tmp, 'bin'));
+        fs.symlinkSync('../gone/bin/alma-server', path.join(tmp, 'bin', 'alma-server'));
+        pid(1, ['/bin/sh', path.join(tmp, 'x', 'bin', 'alma-server'), 'serve']);
+        pid(2, ['/bin/sh', 'bin/alma-server']);
+        pid(3, ['/usr/lib/systemd/systemd', '--user']);
+        pid(4, ['/sbin/init']);
+        expect([1, 2, 3, 4, 5].map(n => parentLauncher(proc, n))).toEqual([path.join(tmp, 'x', 'bin', 'alma-server'), path.join(tmp, 'gone', 'bin', 'alma-server'), null, null, null]);
+    });
+
     it("leaves the package's own copy unmarked", () => {
         const pkg = path.join(tmp, 'opt', 'alma-server');
         stagePackage(pkg, '0.4.1200');
         updater({ home: pkg }).u.markHealthy();
         expect(fs.existsSync(path.join(pkg, '.ok'))).toBe(false);
+    });
+});
+
+describe('latestRelease', () => {
+    const feed = 'updates.alma.now';
+    const github = 'api.github.com';
+    const none = new AbortController().signal;
+    const via = (answers: Record<string, () => Response>) => {
+        const asked: string[] = [];
+        const fetchImpl = (async (url: string) => {
+            const host = new URL(url).host;
+            asked.push(host);
+            if (!answers[host]) throw new TypeError('fetch failed');
+            return answers[host]();
+        }) as unknown as typeof fetch;
+        return { asked, fetchImpl };
+    };
+    const says = (tag: string) => () => Response.json({ tag_name: tag });
+
+    it('asks the feed first, and GitHub only while the feed can not say', async () => {
+        const a = via({ [feed]: says('v2.0.0'), [github]: says('v1.0.0') });
+        expect(await latestRelease('', a.fetchImpl)(none)).toEqual({ tag_name: 'v2.0.0' });
+        expect(a.asked).toEqual([feed]);
+        for (const answer of [() => new Response('not found', { status: 404 }), () => new Response('<html>')]) {
+            const b = via({ [feed]: answer, [github]: says('v1.0.0') });
+            expect(await latestRelease('', b.fetchImpl)(none)).toEqual({ tag_name: 'v1.0.0' });
+            expect(b.asked).toEqual([feed, github]);
+        }
+    });
+
+    it("names GitHub's hourly limit", async () => {
+        const limit = () => new Response('{}', { status: 403, headers: { 'X-RateLimit-Remaining': '0' } });
+        await expect(latestRelease('', via({ [github]: limit }).fetchImpl)(none)).rejects.toThrow('too many requests to GitHub from this network');
+        const plain = () => new Response('{}', { status: 403 });
+        await expect(latestRelease('', via({ [github]: plain }).fetchImpl)(none)).rejects.toThrow('Update check failed: HTTP 403');
+    });
+
+    it('asks only the address it was given', async () => {
+        const a = via({ 'mirror.invalid': says('v3.0.0') });
+        expect(await latestRelease('https://mirror.invalid/x', a.fetchImpl)(none)).toEqual({ tag_name: 'v3.0.0' });
+        expect(a.asked).toEqual(['mirror.invalid']);
     });
 });

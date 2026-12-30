@@ -31,10 +31,10 @@ func (s *Service) registerWorkspaceRoutes(r *router.Registry) {
 	r.Handle(http.MethodGet, "/api/herdr/rewind/points", Group, false, s.rewindPointsRoute)
 	r.Handle(http.MethodGet, "/api/herdr/rewind/preview", Group, false, s.rewindPreviewRoute)
 	r.Handle(http.MethodPost, "/api/herdr/rewind", Group, true, s.rewindRoute)
+	r.Handle(http.MethodPost, "/api/herdr/queue/take", Group, true, s.queueTakeRoute) // queue_take.go
 	r.Handle(http.MethodPost, "/api/herdr/branch", Group, true, s.branchRoute)
 	r.Handle(http.MethodGet, "/api/herdr/chat/turns", Group, false, s.chatTurnsRoute)
-	r.Handle(http.MethodGet, "/api/herdr/machine/list", Group, false, s.machineList) // machine_files.go
-	r.Handle(http.MethodGet, "/api/herdr/machine/read", Group, false, s.machineRead)
+	s.registerMachineRoutes(r) // machines.go
 }
 
 func (s *Service) workspaceDirsList(w http.ResponseWriter, r *http.Request, _ []byte, _ bool) error {

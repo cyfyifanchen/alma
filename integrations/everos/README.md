@@ -163,6 +163,8 @@ Replace each ID with one from a previous result. `list` includes the relative Ma
 
 ## Local data boundary
 
+The default check-in uses [Alma’s message attribution](../../electron/personal/othersWords.ts) before copying chat text into EverOS. Forwarded notifications and webhooks can appear as user messages. They cannot open or cancel a personal plan when Alma identifies them as someone else’s words. Retrieval checks the source again, including for older mirrors. This check leaves pre-existing Markdown files in place. Custom schedules keep their existing behavior.
+
 `ALMA_DATA_DIR/everos-personal/<partition>/` is a private plaintext directory per owner/workspace. Partitioning prevents accidental mixing and is not access control against another local user with filesystem access. Old conversation snapshots follow Alma’s independent seven-day sweep. Deletion here does not erase prior snapshots, chat source material, backups or historical database versions. Stopping the wrapper does not remove files. Confirm the profile path before removing a test profile.
 
 The bridge performs local retrieval. A configured Alma model can see selected content when it reads the snapshot, including personal text and document excerpts. Alma masks recognized credential formats, but everyday sensitive information may remain. Use synthetic data for demonstrations. Avoid sharing live profile directories, terminal histories or unreviewed documents.

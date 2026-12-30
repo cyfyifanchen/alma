@@ -20,7 +20,10 @@ type AgyTurnState struct{ Asks, Busy, Pending bool }
 // PaneExtras is the paneExtras HerdrService gives the hub. A nil hook
 // answers nothing (false, "", none).
 type PaneExtras struct {
-	Asleep  *HerdrSleep
+	Asleep *HerdrSleep
+	// Far is the list of another computer's sleeping chats for a pane there,
+	// nil for a pane here (SleepOf; nil: no other computers).
+	Far     func(paneID string) *HerdrSleep
 	CoreIds *HerdrCoreIds // nil without herdr-core
 	// HeldPi is heldPi.get: the session a pi or omp holds open.
 	HeldPi func(paneID string) (session string, ok bool)
@@ -77,6 +80,8 @@ type PaneExtras struct {
 	ScheduledSend func(paneID string) *ScheduledSend
 	// PermissionMode reports the pane's observed permission tier ("ask" | "auto" | "bypass").
 	PermissionMode func(paneID string, p *jsonx.Object) string
+	// Account is the further login the pane's agent is on (accounts.go).
+	Account func(paneID string, p *jsonx.Object) (AgentAccount, bool)
 }
 
 func isCoreID(id string) bool { return strings.HasPrefix(id, CorePrefix) }
@@ -101,8 +106,9 @@ func paneFolderOf(p *jsonx.Object) any {
 
 // Extras is the paneExtras function: the fields to add to raw, nil for none.
 func (x *PaneExtras) Extras(id string, raw *jsonx.Object) *jsonx.Object {
+	sleep := sleepIn(x.Asleep, x.Far, id)
 	// A sleeping chat shows its agent and session as they were.
-	overlay, woke := x.Asleep.Overlay(id, raw)
+	overlay, woke := sleep.Overlay(id, raw)
 	if woke && x.AsleepScreen != nil && raw.Val("agent_status") != "working" {
 		// herdr names an agent again, but a screen that still ends at the
 		// sleep notice says it is a stale report, not a wake; until the
@@ -113,23 +119,23 @@ func (x *PaneExtras) Extras(id string, raw *jsonx.Object) *jsonx.Object {
 			_, asleep, known = x.AsleepScreen(id)
 		}
 		if asleep || !known {
-			if ov := x.Asleep.AsleepOverlay(id); ov != nil {
+			if ov := sleep.AsleepOverlay(id); ov != nil {
 				overlay, woke = ov, false
 			}
 		}
 	}
 	if woke {
-		x.Asleep.Wake(id, -1)
+		sleep.Wake(id, -1)
 	}
 	if overlay == nil && !woke && x.AsleepScreen != nil && raw.Val("agent_status") != "working" {
 		// Asleep on screen with no entry for it: filed again, so it shows
 		// sleeping and wakes into its session.
 		if info, asleep, _ := x.AsleepScreen(id); asleep && info != nil {
 			if a, _ := routeField(raw, "agent").(string); a == "" || a == info.Agent {
-				if x.Asleep.Adopt(id, info.Agent, info.SessionID, paneFolderOf(raw), -1) {
-					overlay, _ = x.Asleep.Overlay(id, raw)
+				if sleep.Adopt(id, info.Agent, info.SessionID, paneFolderOf(raw), -1) {
+					overlay, _ = sleep.Overlay(id, raw)
 					if overlay == nil {
-						overlay = x.Asleep.AsleepOverlay(id)
+						overlay = sleep.AsleepOverlay(id)
 					}
 				}
 			}
@@ -164,7 +170,7 @@ func (x *PaneExtras) Extras(id string, raw *jsonx.Object) *jsonx.Object {
 		}
 	}
 	// A chat just woken keeps its session and title until its agent reports them.
-	if carried := x.Asleep.Carry(id, pane, !herdrtranscript.IsPiAgent(agentStr) || isHeld, -1); carried != nil {
+	if carried := sleep.Carry(id, pane, !herdrtranscript.IsPiAgent(agentStr) || isHeld, -1); carried != nil {
 		pane = merged(pane, carried)
 	}
 	p := pane
@@ -307,7 +313,12 @@ func (x *PaneExtras) Extras(id string, raw *jsonx.Object) *jsonx.Object {
 	if x.PermissionMode != nil {
 		permMode = ParseObservedPermissionMode(x.PermissionMode(id, p))
 	}
-	if title == "" && !asks && !runs && !agyIdle && !staleBlocked && heldSession == nil && kind == "" && agy == "" && omp == nil && oc == "" && grok == "" && !hasTitleOverride && overlay == nil && !hasActive && machineID == "" && usageLimit == nil && disconnected == nil && schedResume == nil && schedSend == nil && permMode == "" {
+	var account AgentAccount
+	onAccount := false
+	if x.Account != nil {
+		account, onAccount = x.Account(id, p)
+	}
+	if !onAccount && title == "" && !asks && !runs && !agyIdle && !staleBlocked && heldSession == nil && kind == "" && agy == "" && omp == nil && oc == "" && grok == "" && !hasTitleOverride && overlay == nil && !hasActive && machineID == "" && usageLimit == nil && disconnected == nil && schedResume == nil && schedSend == nil && permMode == "" {
 		return nil
 	}
 	// The overlay is this call's own: pane was merged from a copy of it.
@@ -382,6 +393,9 @@ func (x *PaneExtras) Extras(id string, raw *jsonx.Object) *jsonx.Object {
 	}
 	if permMode != "" {
 		out.Set("permission_mode", permMode)
+	}
+	if onAccount {
+		out.Set("account", account.paneJSON())
 	}
 	return out
 }

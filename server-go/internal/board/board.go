@@ -17,6 +17,7 @@ package board
 import (
 	"crypto/rand"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"math"
 	"strconv"
@@ -24,13 +25,24 @@ import (
 	"time"
 	"unicode/utf16"
 
+	"github.com/yetone/alma/server-go/internal/autopilot"
 	"github.com/yetone/alma/server-go/internal/jsonx"
 )
 
 // Columns is board.ts COLUMNS, in order.
 var Columns = []string{"todo", "doing", "review", "done"}
 
-var agents = []string{"claude", "codex", "pi", "agy"}
+var agents = []string{
+	"claude", "codex", "pi", "omp", "amp", "opencode",
+	"devin", "hermes", "agy", "grok", "codebuddy", "alma",
+}
+
+func isValidAgent(s string) bool {
+	if contains(agents, s) {
+		return true
+	}
+	return strings.HasPrefix(s, "acp:") && len(s) > 4 && !hasSpace(s)
+}
 
 const (
 	// DefaultParallel: auto-run is on for a new board; clients show it as
@@ -65,6 +77,21 @@ type Board struct {
 	Pause       string
 	Follow      bool
 	ArchiveDone *bool
+	// Worktrees: each card starts in a git worktree and branch of its own.
+	Worktrees *bool
+	// WorktreeBase is the optional base git ref for new card worktrees (e.g. origin/main).
+	WorktreeBase string
+	// FollowTarget is an optional chat thread/group id to report progress into when Follow is on.
+	FollowTarget string
+	// SquadID optionally binds the board to a Legion squad for multi-track autopilot.
+	SquadID string
+	// Verify is the default host-enforced verification spec inherited by cards.
+	Verify *autopilot.VerifySpec
+	// Autopilot is the default unattended iteration / multi-track policy inherited by cards.
+	Autopilot *autopilot.Policy
+	// WorkspaceFolder is the folder Workspace had when it was picked: it
+	// tells which workspace is meant (place.go).
+	WorkspaceFolder string
 	// ProjectDir is the project folder whose .alma/boards.json keeps the
 	// board too (project.go); "" = only boards.json.
 	ProjectDir string
@@ -123,10 +150,18 @@ type Card struct {
 	Column          string
 	Order           int
 	Workspace       string
+	WorkspaceFolder string // as Board's
 	Cwd             string
 	Agent           string
 	Model           string
 	ReasoningEffort string `json:"reasoningEffort,omitempty"`
+	WorktreeMode    string // "" (inherit), "new", "reuse", "none"
+	WorktreePath    string
+	WorktreeBase    string
+	AccountID       string
+	ComputerID      string
+	Verify          *autopilot.VerifySpec
+	Autopilot       *autopilot.Policy
 	Chat            *Chat
 	LastReply       *string
 	Error           *string
@@ -281,10 +316,148 @@ func optional(in *jsonx.Object, field string) (opt, error) {
 
 func agentOf(in *jsonx.Object) (opt, error) {
 	a, err := optional(in, "agent")
-	if err == nil && a.set && !contains(agents, a.v) {
-		err = bad("agent is claude, codex, pi or agy")
+	if err == nil && a.set && !isValidAgent(a.v) {
+		err = bad("agent is claude, codex, pi, omp, amp, opencode, devin, hermes, agy, grok, codebuddy, alma or acp:<name>")
 	}
 	return a, err
+}
+
+func worktreeModeOf(in *jsonx.Object) (opt, error) {
+	m, err := optional(in, "worktreeMode")
+	if err == nil && m.set {
+		m.v = strings.ToLower(m.v)
+		if !contains([]string{"new", "reuse", "none"}, m.v) {
+			err = bad("worktreeMode is new, reuse or none")
+		}
+	}
+	return m, err
+}
+
+func toJSONValue(v any) any {
+	if v == nil {
+		return nil
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	parsed, err := jsonx.Parse(raw)
+	if err != nil {
+		return nil
+	}
+	return parsed
+}
+
+func parseVerify(v any) (*autopilot.VerifySpec, error) {
+	if v == nil {
+		return nil, nil
+	}
+	o, ok := jsonx.AsObject(v)
+	if !ok {
+		return nil, bad("verify is an object")
+	}
+	var spec autopilot.VerifySpec
+	if err := json.Unmarshal(jsonx.Marshal(o), &spec); err != nil {
+		return nil, bad("invalid verify: " + err.Error())
+	}
+	spec.Command = trim(spec.Command)
+	if spec.Command == "" {
+		return nil, nil
+	}
+	if spec.TimeoutSec < 0 || spec.TimeoutSec > autopilot.MaxVerifyTimeoutSec {
+		return nil, bad("verify.timeoutSec must be between 0 and 3600")
+	}
+	if spec.Metric != nil {
+		spec.Metric.Name = trim(spec.Metric.Name)
+		spec.Metric.Direction = strings.ToLower(trim(spec.Metric.Direction))
+		if spec.Metric.Direction == "" {
+			spec.Metric.Direction = "lower"
+		}
+		if spec.Metric.Direction != "lower" && spec.Metric.Direction != "higher" {
+			return nil, bad("verify.metric.direction is lower or higher")
+		}
+		if spec.Metric.Parser == "" {
+			spec.Metric.Parser = "regex"
+		}
+	}
+	return &spec, nil
+}
+
+func parseAutopilot(v any) (*autopilot.Policy, error) {
+	if v == nil {
+		return nil, nil
+	}
+	o, ok := jsonx.AsObject(v)
+	if !ok {
+		return nil, bad("autopilot is an object")
+	}
+	var pol autopilot.Policy
+	if err := json.Unmarshal(jsonx.Marshal(o), &pol); err != nil {
+		return nil, bad("invalid autopilot: " + err.Error())
+	}
+	if pol.SyncMode != "" && pol.SyncMode != "independent" && pol.SyncMode != "evolve" {
+		return nil, bad("autopilot.syncMode is independent or evolve")
+	}
+	if pol.NotifyMode != "" && pol.NotifyMode != "digest" && pol.NotifyMode != "breakthrough" && pol.NotifyMode != "quiet" {
+		return nil, bad("autopilot.notifyMode is digest, breakthrough or quiet")
+	}
+	if pol.MaxAttempts < 0 || pol.MaxAttempts > autopilot.HardMaxAttempts {
+		return nil, bad("autopilot.maxAttempts must be between 0 and 500")
+	}
+	for i := range pol.Tracks {
+		if ag := trim(pol.Tracks[i].Agent); ag != "" && !isValidAgent(ag) {
+			return nil, bad("autopilot.tracks[" + strconv.Itoa(i) + "].agent is not supported")
+		}
+	}
+	return &pol, nil
+}
+
+func verifyFromAny(v any) *autopilot.VerifySpec {
+	spec, err := parseVerify(v)
+	if err != nil {
+		return nil
+	}
+	return spec
+}
+
+func autopilotFromAny(v any) *autopilot.Policy {
+	pol, err := parseAutopilot(v)
+	if err != nil {
+		return nil
+	}
+	return pol
+}
+
+func sameJSON(a, b any) bool {
+	if a == nil && b == nil {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	ba, _ := json.Marshal(a)
+	bb, _ := json.Marshal(b)
+	return string(ba) == string(bb)
+}
+
+func effectiveVerify(c *Card, b *Board) *autopilot.VerifySpec {
+	if c != nil && c.Verify != nil && c.Verify.Command != "" {
+		return c.Verify
+	}
+	if b != nil && b.Verify != nil && b.Verify.Command != "" {
+		return b.Verify
+	}
+	return nil
+}
+
+func effectiveAutopilot(c *Card, b *Board) *autopilot.Policy {
+	if c != nil && c.Autopilot != nil {
+		return c.Autopilot
+	}
+	if b != nil && b.Autopilot != nil {
+		return b.Autopilot
+	}
+	return nil
 }
 
 func modelOf(in *jsonx.Object) (opt, error) {
@@ -450,6 +623,8 @@ func ColumnPlace(col string) string {
 // set field (even "") wins.
 type Run struct {
 	Workspace, Cwd, Agent, Model *string
+	// Worktree: it runs in a git worktree of its own (Board.Worktrees).
+	Worktree bool
 }
 
 func pick(run *string, vals ...string) string {
@@ -474,8 +649,9 @@ func CardPrompt(c *Card, b *Board, cards []*Card, column string, run Run) string
 		fmt.Sprintf("You are the chat of card %s %s on the board %s (%s); when this chat started, the card stood in %s.", c.ID, q(c.Title), q(b.Name), b.ID, ColumnPlace(column)),
 		"The card moves while you work — Alma moves it to Review when this chat stops, and the user moves cards too — so when asked where it is now, run `alma board card` first and answer from that.",
 	}
-	workspace := pick(run.Workspace, c.Workspace, b.Workspace)
-	cwd := pick(run.Cwd, c.Cwd, b.Cwd)
+	at := placeOf(c, b, nil)
+	workspace := pick(run.Workspace, at.workspace)
+	cwd := pick(run.Cwd, at.cwd)
 	agent := pick(run.Agent, c.Agent, b.Agent)
 	model := pick(run.Model, CardModel(c, b))
 	var where []string
@@ -486,6 +662,16 @@ func CardPrompt(c *Card, b *Board, cards []*Card, column string, run Run) string
 	}
 	if len(where) > 0 {
 		lines = append(lines, "It runs in: "+strings.Join(where, ", ")+".")
+	}
+	if run.Worktree {
+		lines = append(lines, "This chat has a git worktree and branch of its own, made from that folder for this card: work and commit in the folder you are in, not in the one named above, and say in your last message which branch the change is on.")
+	}
+	if v := effectiveVerify(c, b); v != nil && v.Command != "" {
+		vLine := "Verification check for this task: `" + v.Command + "`"
+		if len(v.FrozenPaths) > 0 {
+			vLine += " (do NOT modify frozen paths: " + strings.Join(v.FrozenPaths, ", ") + ")"
+		}
+		lines = append(lines, vLine+".")
 	}
 	var others []*Card
 	for _, o := range cards {

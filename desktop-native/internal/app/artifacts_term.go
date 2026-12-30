@@ -7,6 +7,7 @@ package app
 
 import (
 	"encoding/json"
+	"strings"
 	"sync"
 	"time"
 
@@ -71,8 +72,11 @@ type artTermState struct {
 	copyReq    bool
 	copyClear  bool // let go of the selection once copied (artTermClipKey)
 	pasteReq   bool
-	metrics    artTermMetrics
-	close      artTermCloseAsk // ux60_term_close.go
+	// gridFocused: a session's screen has the keyboard, as of the last
+	// frame that built the tab (artTermCloseFocused).
+	gridFocused bool
+	metrics     artTermMetrics
+	close       artTermCloseAsk // ux60_term_close.go
 	// agentWant asks for the herdr agent's own terminal (hd_term.go) once
 	// the sessions are loaded: a load starts by clearing active.
 	agentWant bool
@@ -80,6 +84,14 @@ type artTermState struct {
 	// one; closing the last one then leaves the empty state until the tab
 	// is opened again (artTermAutoCreate).
 	autoDone bool
+
+	// areaCols, areaRows is the grid the tab's area holds, there before any
+	// session is, once areaKnown (0: it could not be measured), and sized
+	// the terminals waiting for it (artTermSized). areaAsked: the frame
+	// that lays the area out is drawn.
+	areaCols, areaRows   int
+	areaAsked, areaKnown bool
+	sized                []func(cols, rows int)
 }
 
 func (st *artTermState) bind(a *App, s *artState) {
@@ -211,8 +223,53 @@ func (a *App) artTermAutoCreate(s *artState, hasAgent bool) {
 		st.autoDone = hasAgent || len(st.sessions) > 0
 		return
 	}
+	if !st.areaKnown {
+		return // the frame that lays the area out comes first
+	}
 	st.autoDone = true
 	a.artTermCreate(s)
+}
+
+// artTermSizedWait is how long a terminal waits for the tab to be laid out.
+const artTermSizedWait = time.Second
+
+// artTermSized runs create with the grid its terminal will be drawn at: a
+// shell started at another size prints its prompt there and is then resized
+// under it, and on Windows the console and the screen part ways over where
+// that prompt is (postmortem 670). At once while the tab is on screen, else
+// when it has been laid out; with 0, 0 when it never is.
+func (a *App) artTermSized(st *artTermState, create func(cols, rows int)) {
+	if st.wasVisible && st.areaKnown {
+		create(st.areaCols, st.areaRows)
+		return
+	}
+	st.sized = append(st.sized, create)
+	go func() {
+		time.Sleep(artTermSizedWait)
+		a.update(st.runSized)
+	}()
+}
+
+func (st *artTermState) runSized() {
+	waiting := st.sized
+	st.sized = nil
+	for _, create := range waiting {
+		create(st.areaCols, st.areaRows)
+	}
+}
+
+// artTermArea measures the tab's area, laid out last frame, for the
+// terminals still to be made.
+func (a *App) artTermArea(c *ui.Context, st *artTermState, b ui.Rect) {
+	if b.W > 2*artTermInset && b.H > 2*artTermInset {
+		st.areaCols, st.areaRows = artTermFit(b.W-2*artTermInset, b.H-2*artTermInset, a.artTermMetrics(st))
+	} else if !st.areaAsked {
+		st.areaAsked = true
+		c.Invalidate()
+		return
+	}
+	st.areaKnown = true
+	st.runSized()
 }
 
 // add appends a session and connects it.
@@ -234,8 +291,9 @@ func (a *App) artTermCreate(s *artState) {
 	name := "Terminal " + itoa(st.counter)
 	st.creating = true
 	ws, th, seq, cwd := s.wsID, s.threadID, st.loadSeq, s.hdCwd // hdCwd: a herdr chat's folder (hd_art.go)
+	cols, rows := st.areaCols, st.areaRows
 	go func() {
-		id, err := c.ArtTerminalCreateIn(a.ctx, ws, th, name, cwd)
+		id, err := c.ArtTerminalCreateAt(a.ctx, ws, th, name, cwd, cols, rows)
 		a.update(func() {
 			st.creating = false
 			if err != nil {
@@ -329,8 +387,8 @@ func (a *App) artTermConnect(ss *artTermSession) {
 			})
 		},
 		func(m api.ArtTermMsg) {
-			switch m.Type {
-			case "terminal_output":
+			switch {
+			case m.Type == "terminal_output" && m.Cols == 0:
 				ss.mu.Lock()
 				ss.pending = append(ss.pending, m.Data...)
 				q := ss.queued
@@ -345,21 +403,9 @@ func (a *App) artTermConnect(ss *artTermSession) {
 				}
 			default:
 				a.update(func() {
-					if ss.gen != gen {
-						return
-					}
-					a.artTermFlush(ss)
-					switch m.Type {
-					case "terminal_exit":
-						ss.status = artTermDisconnected
-						ss.vt.Write([]byte("\r\n\x1b[90m" + i18n.T("artifactsUi.terminalExited", "Terminal process exited.") + "\x1b[0m\r\n"))
-					case "terminal_killed":
-						ss.status = artTermDisconnected
-					case "terminal_resize":
-						if m.Cols >= 2 && m.Rows >= 1 {
-							ss.sharedCols, ss.sharedRows = m.Cols, m.Rows
-							ss.applySize()
-						}
+					if ss.gen == gen {
+						a.artTermFlush(ss)
+						ss.take(m)
 					}
 				})
 			}
@@ -383,6 +429,35 @@ func (a *App) artTermFlush(ss *artTermSession) {
 	if len(b) == 0 || ss.vt == nil {
 		return
 	}
+	ss.write(b)
+}
+
+// take handles a frame that has to wait for the output before it.
+func (ss *artTermSession) take(m api.ArtTermMsg) {
+	switch m.Type {
+	case "terminal_output": // history, at the grid it was written at
+		if ss.vt != nil && m.Cols >= 2 && m.Rows >= 1 {
+			ss.vt.Resize(m.Cols, m.Rows)
+			ss.write([]byte(m.Data))
+		}
+	case "terminal_exit":
+		ss.status = artTermDisconnected
+		ss.vt.Write([]byte("\r\n\x1b[90m" + i18n.T("artifactsUi.terminalExited", "Terminal process exited.") + "\x1b[0m\r\n"))
+	case "terminal_killed":
+		ss.status = artTermDisconnected
+	case "terminal_resize":
+		if m.Pty != "" && ss.vt != nil {
+			ss.vt.conpty = m.Pty == "conpty"
+		}
+		if m.Cols >= 2 && m.Rows >= 1 {
+			ss.sharedCols, ss.sharedRows = m.Cols, m.Rows
+			ss.applySize()
+		}
+	}
+}
+
+// write puts output on the emulator and sends its answers back.
+func (ss *artTermSession) write(b []byte) {
 	ss.vt.Write(b)
 	if len(ss.vt.reply) > 0 {
 		if ss.conn != nil {
@@ -492,6 +567,7 @@ func (a *App) artTerminalTab(c *ui.Context, p *theme.Palette, s *artState, visib
 	if visible && !st.wasVisible {
 		st.focusReq = true // the visibility effect: fit, then focus
 		st.autoDone = false
+		st.areaCols, st.areaRows, st.areaAsked, st.areaKnown = 0, 0, false, false
 		if ss := st.activeSession(); ss != nil {
 			ss.sentCols, ss.sentRows = 0, 0
 		}
@@ -502,7 +578,6 @@ func (a *App) artTerminalTab(c *ui.Context, p *theme.Palette, s *artState, visib
 	}
 	agent, agentName := a.artHdAgentTerm(s) // hd_term.go: a herdr chat's agent
 	a.artHdAgentPick(s, agent)
-	a.artTermAutoCreate(s, agent != nil)
 	onAgent := agent != nil && st.active == artTermAgentID
 	ss := st.activeSession()
 	if ss == nil && !onAgent && len(st.sessions) > 0 {
@@ -512,7 +587,10 @@ func (a *App) artTerminalTab(c *ui.Context, p *theme.Palette, s *artState, visib
 	ui.Column(c.Key("art-term")).Grow(1).FillWidth().MinWidth(0).MinHeight(0).Children(func() {
 		a.artTermToolbar(c, p, s, ss, agent, agentName)
 		a.artTermCloseDialog(c, p, s) // ux60_term_close.go
-		ui.Column(c.Key("art-term-area")).Grow(1).FillWidth().MinWidth(0).MinHeight(0).Background(p.Background).Clip().Children(func() {
+		area := ui.Column(c.Key("art-term-area"))
+		a.artTermArea(c, st, area.LayoutBounds())
+		a.artTermAutoCreate(s, agent != nil)
+		area.Grow(1).FillWidth().MinWidth(0).MinHeight(0).Background(p.Background).Clip().Children(func() {
 			if onAgent {
 				a.artHdAgentScreen(c, p, s, agent)
 				return
@@ -521,12 +599,15 @@ func (a *App) artTerminalTab(c *ui.Context, p *theme.Palette, s *artState, visib
 				a.artTermEmpty(c, p, s)
 				return
 			}
-			ui.Column(c.Key("art-term-inset")).Grow(1).FillWidth().MinWidth(0).MinHeight(0).Padding(3.25).Children(func() {
+			ui.Column(c.Key("art-term-inset")).Grow(1).FillWidth().MinWidth(0).MinHeight(0).Padding(artTermInset).Children(func() {
 				a.artTermGrid(c.Key("grid-"+ss.id), p, s, ss)
 			})
 		})
 	})
 }
+
+// artTermInset is the terminal's padding inside the tab's area.
+const artTermInset = 3.25
 
 // artTermTextNudge moves the toolbar's labels down half a DIP: Chromium
 // puts their baseline a device pixel lower than the centered layout does.
@@ -535,6 +616,7 @@ const artTermTextNudge = 0.5
 // artTermToolbar is the session strip: tabs, +, status and Restart.
 func (a *App) artTermToolbar(c *ui.Context, p *theme.Palette, s *artState, active *artTermSession, agent *hdtPane, agentName string) {
 	st := &s.term
+	st.gridFocused = false // the grid, built after this, says so again
 	// h-9 is 29.25; Chromium snaps its bottom edge down to the device pixel
 	// and the native layout rounds it up, so 29 lands the border where it does.
 	ui.Row(c.Key("art-term-bar")).FillWidth().Height(29).Shrink(0).Padding(0, 3.25).AlignItems(ui.Center).
@@ -556,7 +638,7 @@ func (a *App) artTermToolbar(c *ui.Context, p *theme.Palette, s *artState, activ
 				a.artTermAskClose(s, kill) // ux60_term_close.go
 			}
 			label := i18n.T("artifactsUi.newTerminal", "New Terminal")
-			if artTermGhostBtn(c.Key("tt-plus"), p, artTIPlus, label) {
+			if artTermGhostBtn(c.Key("tt-plus"), p, artTIPlus, label, kbLabel(artTermNewKey())) {
 				a.artTermCreate(s)
 			}
 		})
@@ -569,7 +651,7 @@ func (a *App) artTermToolbar(c *ui.Context, p *theme.Palette, s *artState, activ
 			case artTermConnected:
 				dot, label = ui.RGB(0x22, 0xc5, 0x5e), i18n.T("artifactsUi.connected", "Connected")
 			case artTermConnecting:
-				label = i18n.T("artifactsUi.connecting", "Connecting...")
+				label = i18n.T("artifactsUi.connecting", "Connecting…")
 				dot = ui.RGB(0xea, 0xb3, 0x08) // yellow-500
 			}
 			ui.Box(c).Size(4.875, 4.875).Radius(4.875).Background(dot).Shrink(0)
@@ -629,9 +711,10 @@ func (a *App) artTermTabButton(c *ui.Context, p *theme.Palette, ss *artTermSessi
 }
 
 // artTermGhostBtn is a size="icon" h-7 w-7 ghost button with a 9.75 icon.
-func artTermGhostBtn(c *ui.Context, p *theme.Palette, icon *ui.SVG, label string) bool {
+// keys, its shortcut, follow the label in the tooltip.
+func artTermGhostBtn(c *ui.Context, p *theme.Palette, icon *ui.SVG, label string, keys ...string) bool {
 	b := ui.ButtonBase(c).Size(22.75, 22.75).Shrink(0).Radius(radiusXl).Justify(ui.Center).AlignItems(ui.Center).
-		Label(label).Tooltip(label)
+		Label(label).Tooltip(strings.Join(append([]string{label}, keys...), "  "))
 	if b.Hovered() {
 		b.Background(hoverFill(p))
 	}

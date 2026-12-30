@@ -1,10 +1,9 @@
 package app
 
 import (
-	"regexp"
-
 	"github.com/egoist/mygo/ui"
 
+	"github.com/yetone/alma/desktop-native/internal/lazyre"
 	"github.com/yetone/alma/desktop-native/internal/theme"
 )
 
@@ -12,7 +11,7 @@ import (
 // (refresh + prewarm), the optimistic setHotkey, the defensive re-arm,
 // and the error line with its Accessibility link.
 
-var asAXRe = regexp.MustCompile(`(?i)accessibility`)
+var asAXRe = lazyre.New(`(?i)accessibility`)
 
 // asSettingsMount is the mount effect: read the state now, and prewarm
 // the helper (warmingUp) so the first pick does not pay its cold start.
@@ -34,7 +33,7 @@ func (a *App) asSettingsMount(st *asState) {
 				st.err, st.errCode = st.snap.err.message, st.snap.err.code
 			}
 			if !ok && msg != "" && msg != "unsupported_platform" {
-				st.err, st.errCode = g4T("settings.appshots.helperUnreachable", "Computer Use helper unreachable: {{error}}", "error", msg), ""
+				st.err, st.errCode = g4T("settings.appshots.helperUnreachable", "Computer use helper unreachable: {{error}}", "error", msg), ""
 			}
 			st.warming = false
 		})

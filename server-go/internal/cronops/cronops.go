@@ -76,6 +76,9 @@ type Ops struct {
 	// Dingtalk sends to a DingTalk chat (dingtalk.Service.CronSend,
 	// yetone/alma-releases#960): the robot is Go's alone.
 	Dingtalk func(ctx context.Context, chatID, text string) error
+	// Plugin sends to an allowed chat of a plugin's channel
+	// ("plugin:<plugin>:<channel>", #512): Go's alone as well.
+	Plugin func(ctx context.Context, channel, chat, text string) error
 
 	once  sync.Once
 	queue chan func()
@@ -127,6 +130,11 @@ func (o *Ops) Handle(op string, b *jsonx.Object) (out *jsonx.Object, handled boo
 
 // ── post: cronPostToThread ──
 
+type silentKey struct{}
+
+// Silent is whether a post needs no notification: somebody sent it by hand.
+func Silent(ctx context.Context) bool { return ctx.Value(silentKey{}) != nil }
+
 func (o *Ops) post(ctx context.Context, b *jsonx.Object) (*jsonx.Object, error) {
 	if o.Post == nil {
 		return nil, errDefer
@@ -144,6 +152,9 @@ func (o *Ops) post(ctx context.Context, b *jsonx.Object) (*jsonx.Object, error) 
 		return nil, errDefer
 	}
 	cards, _ := b.Val("cards").([]any) // the run's cards (response), none for a failure notice
+	if jsonx.Truthy(b.Val("silent")) {
+		ctx = context.WithValue(ctx, silentKey{}, true)
+	}
 	id, err := o.Post(ctx, threadID, text, meta, b.Val("replyTo"), cards)
 	if errors.Is(err, threadshttp.ErrCronPostDefer) {
 		return nil, errDefer

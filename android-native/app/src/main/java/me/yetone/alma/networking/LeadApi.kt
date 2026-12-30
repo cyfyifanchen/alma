@@ -18,7 +18,7 @@ data class LeadOpen(val threadId: String? = null, val pane: String? = null, val 
 data class LeadChild(
     val ref: String,
     val n: Int,
-    /** alma, claude, codex, pi, omp, amp, opencode, devin, agy, grok. */
+    /** alma, claude, codex, pi, omp, amp, opencode, devin, hermes, agy, grok. */
     val agent: String,
     /** alma or herdr. */
     val kind: String,
@@ -33,6 +33,8 @@ data class LeadChild(
     val updatedAt: Long,
     val archived: Boolean,
     val open: LeadOpen,
+    /** The computer's Alma can delete it (POST /api/lead/delete). */
+    val deletable: Boolean = false,
     /** What it waits on the person for; null when it doesn't, or when the
      *  computer's Alma doesn't say. */
     val ask: LeadAsk? = null,
@@ -206,6 +208,7 @@ object LeadJson {
             updatedAt = j["updatedAt"]?.long ?: 0L,
             archived = j["archived"]?.bool ?: false,
             open = open(j["open"]),
+            deletable = j["deletable"]?.bool ?: false,
             ask = ask(j["ask"]),
             phase = j["phase"].str(),
             pr = j["pr"]?.let(HerdrPR::from),
@@ -275,6 +278,9 @@ object LeadJson {
             )
         )
     }
+
+    /** The id of every Alma chat a lead has started, put away ones too (none from an older Alma). */
+    fun childThreads(j: JsonValue?): List<String> = j?.get("childThreads")?.array.orEmpty().mapNotNull { it.string }
 
     fun all(j: JsonValue?): List<LeadSummary> = j?.get("leads")?.array.orEmpty().mapNotNull { l ->
         val ref = l["ref"].str() ?: return@mapNotNull null
@@ -346,7 +352,11 @@ class LeadApi(val backend: Backend) {
         return LeadJson.links(check(r))
     }
 
-    suspend fun all(): List<LeadSummary> = LeadJson.all(check(backend.get("/api/lead/all")))
+    /** Every lead, and the Alma chats leads have started ([LeadJson.childThreads]). */
+    suspend fun all(): Pair<List<LeadSummary>, List<String>> {
+        val j = check(backend.get("/api/lead/all"))
+        return LeadJson.all(j) to LeadJson.childThreads(j)
+    }
 
     suspend fun start(ref: String, goal: String? = null, title: String? = null): LeadInfo? =
         LeadJson.info(check(backend.post("/api/lead/start", JsonValue.of("ref" to ref, "goal" to goal, "title" to title).dropNulls())))
@@ -389,6 +399,11 @@ class LeadApi(val backend: Backend) {
 
     suspend fun archive(lead: String, child: String, archived: Boolean = true): LeadChild? =
         LeadJson.child(check(backend.post("/api/lead/archive", JsonValue.of("lead" to lead, "child" to child, "archived" to archived))))
+
+    /** Deletes a lead's thread with its chat. */
+    suspend fun delete(lead: String, child: String) {
+        check(backend.post("/api/lead/delete", JsonValue.of("lead" to lead, "child" to child)))
+    }
 
     suspend fun handoff(from: String, to: LeadHandoffTo, note: String? = null): LeadHandoffResult {
         val j = check(backend.post("/api/lead/handoff", LeadJson.handoffBody(from, to, note)))

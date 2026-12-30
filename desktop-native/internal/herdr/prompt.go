@@ -5,11 +5,12 @@ package herdr
 
 import (
 	"encoding/json"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/yetone/alma/desktop-native/internal/lazyre"
 )
 
 // PromptOption is one numbered choice.
@@ -120,10 +121,34 @@ func (p *PendingPrompt) StepsTo(row int) (int, bool) {
 	return row - p.Cursor, true
 }
 
+// writeInOpen is what agy's write-in field says while it is empty: the row
+// is "Write-in..." until Enter, or its number, opens the field.
+const writeInOpen = "Write-in reply"
+
+// IsWriteIn: agy's own row for the user's words. Claude Code's "Type
+// something" takes them as soon as the cursor is on it; here Enter opens a
+// field first, and until then letters are dropped and a digit picks a row.
+func (o PromptOption) IsWriteIn() bool {
+	return o.Label == "Write-in..." || o.Label == "Write-in…" || o.WriteInOpen()
+}
+
+// WriteInOpen: the write-in field is open and empty.
+func (o PromptOption) WriteInOpen() bool { return strings.HasPrefix(o.Label, writeInOpen) }
+
+// WriteInOpenOn: screen shows an open, empty write-in field.
+func WriteInOpenOn(screen string) bool {
+	return strings.Contains(PromptStripAnsi(screen), writeInOpen)
+}
+
+// NoWordsYet: a free text row that shows its own name, not what was typed.
+func (o PromptOption) NoWordsYet() bool {
+	return strings.HasPrefix(o.Label, "Type something") || o.IsWriteIn()
+}
+
 // IsFreeText is isFreeText.
 func (p *PendingPrompt) IsFreeText(i int) bool {
 	o := p.Options[i]
-	if strings.HasPrefix(o.Label, "Type something") {
+	if o.NoWordsYet() {
 		return true
 	}
 	if p.Submit == nil || o.Checked == nil {
@@ -309,11 +334,11 @@ func MoveKeys(n int) []string {
 var (
 	// A choice's text may start on the row under its number (agy wraps a
 	// long one there): the number alone is a row of it too.
-	rePromptOption  = regexp.MustCompile(`^([❯›>]\s*)?([↑↓]\s*)?(\d{1,3})[.)](?:\s+(.+))?$`)
-	rePromptMore    = regexp.MustCompile(`^… \+(\d+) \S+$`)
-	rePromptClosing = regexp.MustCompile(`^([❯›>]\s*)?(Submit|Next)(\s{3,}.*)?$`)
-	rePromptBox     = regexp.MustCompile(`^\[([ xX✓✔☒])\]\s+`)
-	reIndented3     = regexp.MustCompile(`^ {3}`)
+	rePromptOption  = lazyre.New(`^([❯›>]\s*)?([↑↓]\s*)?(\d{1,3})[.)](?:\s+(.+))?$`)
+	rePromptMore    = lazyre.New(`^… \+(\d+) \S+$`)
+	rePromptClosing = lazyre.New(`^([❯›>]\s*)?(Submit|Next)(\s{3,}.*)?$`)
+	rePromptBox     = lazyre.New(`^\[([ xX✓✔☒])\]\s+`)
+	reIndented3     = lazyre.New(`^ {3}`)
 )
 
 func trimFrame(s string) string {
@@ -534,7 +559,7 @@ func promptJoin(label, more string) string {
 }
 
 // reSpaceToggle: the keys line says Space ticks a box.
-var reSpaceToggle = regexp.MustCompile(`(?i)\bspace\s+(to\s+)?toggle\b`)
+var reSpaceToggle = lazyre.New(`(?i)\bspace\s+(to\s+)?toggle\b`)
 
 // keysRowAfter is the first keys line between the choices (ending on row start)
 // and row end, -1 when there is none.
@@ -550,7 +575,7 @@ func keysRowAfter(raw []string, start, end int) int {
 
 // reQuestionHeader is agy's header over its question's choices: "Question
 // 1/2: Which color?".
-var reQuestionHeader = regexp.MustCompile(`^Question \d+/\d+\b`)
+var reQuestionHeader = lazyre.New(`^Question \d+/\d+\b`)
 
 // isMenu: the numbered list on rows start..end is a menu waiting on a key,
 // not a list the agent wrote. A list above the agent's own input box is the

@@ -361,26 +361,38 @@ struct FocusedFieldHold: UIViewRepresentable {
     }
 }
 
-/// The words of hold-to-talk, in Chinese when the phone is (the app has no
-/// string catalog yet; these follow WeChat's wording).
+/// The words of hold-to-talk, in Chinese or Korean when the phone is (the app
+/// has no string catalog yet; the Chinese follows WeChat's wording).
 enum HoldToTalkWords {
     /// Read once: the composer's placeholder asks for it in every body, and
     /// `Locale.preferredLanguages` reads the preferences each time (PM-391).
     /// Changing the language restarts the app, so it can't go stale.
-    static let zh: Bool = Locale.preferredLanguages.first?.hasPrefix("zh") == true
-    static var placeholder: String { zh ? "按住 说话" : "Hold to talk" }
-    static var release: String { zh ? "松开 发送" : "Release to send" }
-    static var releaseToCancel: String { zh ? "松开 取消" : "Release to cancel" }
-    static var releaseToEdit: String { zh ? "松开 编辑" : "Release to edit" }
-    static var releaseToPolish: String { zh ? "松开 润色" : "Release to polish" }
-    static var cancel: String { zh ? "取消" : "Cancel" }
-    static var edit: String { zh ? "编辑" : "Edit" }
-    static var polish: String { zh ? "润色" : "Polish" }
-    static var polishing: String { zh ? "正在润色…" : "Polishing…" }
-    static var polishFailed: String { zh ? "没能润色，放入的是原话" : "Couldn't polish; these are your own words" }
-    static var starting: String { zh ? "正在准备…" : "Starting…" }
-    static var listening: String { zh ? "正在听…" : "Listening…" }
-    static var sending: String { zh ? "正在识别…" : "Finishing…" }
+    private static let tag = Locale.preferredLanguages.first ?? "en"
+    private static let lang = String(tag.prefix(2))
+    private static let traditional = isTraditional(tag)
+
+    /// `zh-Hant-*`, or a region that writes Traditional when no script is named.
+    static func isTraditional(_ tag: String) -> Bool {
+        let t = tag.lowercased().replacingOccurrences(of: "_", with: "-")
+        return ["zh-hant", "zh-tw", "zh-hk", "zh-mo"].contains { t.hasPrefix($0) }
+    }
+
+    static func pick(_ en: String, _ hans: String, _ hant: String, _ ko: String) -> String {
+        lang == "zh" ? (traditional ? hant : hans) : lang == "ko" ? ko : en
+    }
+    static var placeholder: String { pick("Hold to talk", "按住 说话", "按住 說話", "길게 눌러 말하기") }
+    static var release: String { pick("Release to send", "松开 发送", "放開 傳送", "손을 떼면 보내기") }
+    static var releaseToCancel: String { pick("Release to cancel", "松开 取消", "放開 取消", "손을 떼면 취소") }
+    static var releaseToEdit: String { pick("Release to edit", "松开 编辑", "放開 編輯", "손을 떼면 편집") }
+    static var releaseToPolish: String { pick("Release to polish", "松开 润色", "放開 潤飾", "손을 떼면 다듬기") }
+    static var cancel: String { pick("Cancel", "取消", "取消", "취소") }
+    static var edit: String { pick("Edit", "编辑", "編輯", "편집") }
+    static var polish: String { pick("Polish", "润色", "潤飾", "다듬기") }
+    static var polishing: String { pick("Polishing…", "正在润色…", "正在潤飾…", "다듬는 중…") }
+    static var polishFailed: String { pick("Couldn't polish; these are your own words", "没能润色，放入的是原话", "沒能潤飾，放入的是原話", "다듬지 못해 원래 말을 그대로 넣었어요") }
+    static var starting: String { pick("Starting…", "正在准备…", "正在準備…", "시작하는 중…") }
+    static var listening: String { pick("Listening…", "正在听…", "正在聆聽…", "듣는 중…") }
+    static var sending: String { pick("Finishing…", "正在识别…", "正在辨識…", "마무리하는 중…") }
 }
 
 /// In the field's place while the finger is down: the level and how long it
@@ -587,6 +599,9 @@ struct HoldToTalkPanel: View {
 
     private var aim: HoldToTalk.Aim { state.aim }
     private var busy: Bool { state.sending || state.polishing }
+    /// The computer is still working the words out, which can take a while:
+    /// Cancel stays, to stop waiting for them.
+    private var stoppable: Bool { state.sending && !state.polishing && dictation.wordsAfter }
     /// Letting go here sends.
     private var lit: Bool { aim == .none && !busy }
 
@@ -605,7 +620,6 @@ struct HoldToTalkPanel: View {
                     Spacer(minLength: 24)
                     buttons(width: w)
                         .padding(.bottom, 18)
-                        .opacity(busy ? 0 : 1)
                     semicircle(width: w, height: dome)
                         .offset(y: state.shown || reduceMotion ? 0 : dome)
                         .opacity(state.shown ? 1 : 0)
@@ -638,12 +652,22 @@ struct HoldToTalkPanel: View {
 
     private var words: String { state.settledWords ?? dictation.transcript }
 
+    /// What stands in the bubble before there are words: an engine that
+    /// gives them only at the end is still at work after letting go.
+    private var waiting: String {
+        switch dictation.state {
+        case .starting: HoldToTalkWords.starting
+        case .finishing: HoldToTalkWords.sending
+        default: HoldToTalkWords.listening
+        }
+    }
+
     private var bubble: some View {
         Group {
             if case .failed(let message) = dictation.state {
                 Text(message).foregroundStyle(Theme.Text.destructive)
             } else if words.isEmpty {
-                Text(dictation.state == .starting ? HoldToTalkWords.starting : HoldToTalkWords.listening)
+                Text(waiting)
                     .foregroundStyle(look.ink.opacity(0.45))
             } else {
                 Text(words).foregroundStyle(look.ink.opacity(aim.cancels ? 0.4 : 0.88))
@@ -676,17 +700,22 @@ struct HoldToTalkPanel: View {
                         target: .cancelButton, armed: aim == .cancelButton, action: onCancel)
                 .modifier(PanelRise(shown: state.shown, delay: 0.04, lift: 22, scale: 0.9, anchor: .bottom))
                 .frame(maxWidth: .infinity)
+                .opacity(busy && !stoppable ? 0 : 1)
+                .allowsHitTesting(!busy || stoppable)
             PanelButton(title: HoldToTalkWords.edit, symbol: "character.cursor.ibeam", id: "holdToTalkEdit",
                         target: .editButton, armed: aim == .editButton, action: onEdit)
                 .modifier(PanelRise(shown: state.shown, delay: 0.07, lift: 22, scale: 0.9, anchor: .bottom))
                 .frame(maxWidth: .infinity)
+                .opacity(busy ? 0 : 1)
+                .allowsHitTesting(!busy)
             PanelButton(title: HoldToTalkWords.polish, symbol: "wand.and.stars", id: "holdToTalkPolish",
                         target: .polishButton, armed: aim == .polishButton, action: onPolish)
                 .modifier(PanelRise(shown: state.shown, delay: 0.10, lift: 22, scale: 0.9, anchor: .bottom))
                 .frame(maxWidth: .infinity)
+                .opacity(busy ? 0 : 1)
+                .allowsHitTesting(!busy)
         }
         .padding(.horizontal, max(12, width * 0.06))
-        .allowsHitTesting(!busy)
     }
 
     // MARK: Semicircle
@@ -700,7 +729,6 @@ struct HoldToTalkPanel: View {
             VStack(spacing: 10) {
                 Text(status)
                     .font(.footnote.weight(.medium))
-                    .tracking(0.4)
                     .foregroundStyle(lit ? look.domeInk : Color.white.opacity(0.85))
                     .contentTransition(.opacity)
                 LevelMeter(level: dictation.level, active: dictation.state == .listening && !busy && !aim.cancels,

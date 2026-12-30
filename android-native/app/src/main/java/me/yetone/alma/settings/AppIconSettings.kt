@@ -26,7 +26,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import me.yetone.alma.app.AlmaApplication
 import me.yetone.alma.app.AppIconChoice
+import me.yetone.alma.app.AppIconImages
 import me.yetone.alma.app.AppIconManager
 import me.yetone.alma.design.AlertButton
 import me.yetone.alma.design.IosAlert
@@ -39,6 +41,10 @@ import me.yetone.alma.design.T
 import me.yetone.alma.design.Theme
 import me.yetone.alma.design.semibold
 import me.yetone.alma.support.Haptics
+import me.yetone.alma.support.Platform
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 private val AppIconPreviewSize = 56.dp
 private val AppIconRowRuleInset = SettingsGrid.cardPadX + AppIconPreviewSize + SettingsGrid.rowGapX
@@ -61,6 +67,15 @@ internal fun AppIconThumbnail(choice: AppIconChoice, size: Dp) {
     )
 }
 
+/** The pictures of [AppIconPicker], decoded while the finger is still on its row (postmortem 679). */
+internal fun warmAppIcons() {
+    val resources = Platform.context.resources
+    val px = (AppIconPreviewSize.value * resources.displayMetrics.density).roundToInt()
+    AlmaApplication.app.scope.launch(Dispatchers.IO) {
+        AppIconChoice.entries.forEach { AppIconImages.get(it.pickerDrawableRes, px, resources) }
+    }
+}
+
 /** Settings → Appearance → App Icon. */
 @Composable
 internal fun AppIconPicker() {
@@ -71,7 +86,7 @@ internal fun AppIconPicker() {
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { AppIconManager.refresh(context) }
 
-    SettingsPageScaffold("App Icon") {
+    SettingsPageScaffold("App icon") {
         IosSection(
             footer = "Changes Alma's icon on your Home Screen and in the app. Your launcher may take a moment to update.",
         ) {

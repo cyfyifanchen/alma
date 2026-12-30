@@ -38,7 +38,9 @@ type hdsArchive struct {
 }
 
 // hdsArchivablePane is the pane a tab's Archive acts on: the tab's only
-// pane, with an agent that can open its session again; "" otherwise.
+// pane, with an agent that can open its session again; "" otherwise. A chat
+// on a computer added over SSH stays open there: its session could not be
+// opened again from here.
 func hdsArchivablePane(snap herdr.Snapshot, tabID string) string {
 	var only *herdr.Pane
 	for i := range snap.Panes {
@@ -50,7 +52,7 @@ func hdsArchivablePane(snap herdr.Snapshot, tabID string) string {
 		}
 		only = &snap.Panes[i]
 	}
-	if only == nil || only.SessionID == "" {
+	if only == nil || only.SessionID == "" || hdsPaneMachine(snap, *only) != "" {
 		return ""
 	}
 	agent := only.Agent
@@ -61,6 +63,15 @@ func hdsArchivablePane(snap herdr.Snapshot, tabID string) string {
 		return ""
 	}
 	return only.ID
+}
+
+// hdsPaneMachine names the added computer a chat runs on; "" for the one its
+// list is read from (a WSL distro is that one's own).
+func hdsPaneMachine(snap herdr.Snapshot, pane herdr.Pane) string {
+	if ws := snap.FindWorkspace(pane.WorkspaceID); ws != nil {
+		return ws.Machine
+	}
+	return ""
 }
 
 // hdsArchivePane archives a chat: its tab closes, and it goes on the list.
@@ -79,6 +90,7 @@ func (a *App) hdsArchivePane(sel hdsSel, paneID string) {
 		a.update(func() {
 			if sel.Host != nil {
 				a.hdsUnpinArchived(sel.Host.ID, snap, paneID)
+				a.hdsUnlaterArchived(sel.Host.ID, snap, paneID)
 			}
 			if shown == paneID && a.hds.shownPane == paneID {
 				a.navigate("/agents")
@@ -515,7 +527,7 @@ func (a *App) hdsArchiveItem(c *ui.Context, p *theme.Palette, ch herdr.ArchivedC
 				if said := s.find.said[ch.ID]; said != "" {
 					at.LineHeight(lhXs) // on the words' line
 					ui.Column(c.Key("said")).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-						palSnippet(c, p, said, s.find.typed)
+						a.palSnippet(c, p, said, s.find.typed)
 					})
 				}
 			})

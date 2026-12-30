@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/yetone/alma/server-go/internal/realpath"
 )
 
 // DBFile is the database's name inside the data directory.
@@ -69,10 +71,24 @@ func desktopDataDirFor(goos string, getenv func(string) string, userHome func() 
 	return filepath.Join(home, ".config", "alma")
 }
 
+// The SQLite VFS walks paths with filepath.EvalSymlinks, which on Windows
+// can treat a junction (e.g. Scoop's current and data) as a non-directory.
+// Resolve the parent by handle: the database itself may not exist yet.
+func databasePath(path string) string {
+	if runtime.GOOS == "windows" && filepath.IsAbs(path) {
+		// Not onto a network share: SQLite takes no file://server/share/ URI,
+		// and a mapped drive (Z:\) opens as it is.
+		if dir, err := realpath.Native(filepath.Dir(path)); err == nil && !strings.HasPrefix(dir, `\\`) {
+			return filepath.Join(dir, filepath.Base(path))
+		}
+	}
+	return path
+}
+
 // Open opens the database at path, with sqlite-vec loaded on every
 // connection (driver.go).
 func Open(path string) (*sql.DB, error) {
-	c, err := newConnector(DSN(path))
+	c, err := newConnector(DSN(databasePath(path)))
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +112,7 @@ func Open(path string) (*sql.DB, error) {
 // writes page 1). Open's DSN sets WAL first, after which auto_vacuum can no
 // longer change, so a new file goes through this first (internal/schema).
 func CreateIncremental(path string) error {
-	c, err := newConnector(uriPath(path))
+	c, err := newConnector(uriPath(databasePath(path)))
 	if err != nil {
 		return err
 	}
@@ -136,11 +152,16 @@ func TableExists(db *sql.DB, name string) (bool, error) {
 
 // DSN is path as a SQLite "file:" URI with the server's settings: Node's
 // busy timeout, WAL, SQLite's 2 MB page cache (CacheKiB), BEGIN IMMEDIATE
-// for every transaction, and time values left as the strings Node wrote
-// (driver.go).
+// for every transaction, foreign keys on as on Node's connection, and time
+// values left as the strings Node wrote (driver.go).
+//
+// Foreign keys are a setting of the connection, and the pool hands the same
+// connections to everybody. Nobody turns them off, not even for a moment:
+// from then on that connection's deletes leave rows behind
+// (TestNobodyTurnsForeignKeysOff).
 func DSN(path string) string {
 	return uriPath(path) +
-		"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=cache_size(-" + strconv.Itoa(CacheKiB) + ")&_txlock=immediate&_timefmt=sqlite"
+		"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(1)&_pragma=cache_size(-" + strconv.Itoa(CacheKiB) + ")&_txlock=immediate&_timefmt=sqlite"
 }
 
 // CacheKiB is each connection's page cache. Every connection is its own

@@ -38,6 +38,10 @@ func TestAgyPanel(t *testing.T) {
 	if got := AgyPanel(tasks); got != agySkillsPanel {
 		t.Errorf("under the running tasks: panel:\n%s", got)
 	}
+	subagents := strings.Replace(s, rule+"\nSkills", rule+"\n  ● Swarm(Cards)  9 posts\n  ● Agent(worker: ui)  Running · 1m\n  ↓ 1 more\n"+rule+"\nSkills", 1)
+	if got := AgyPanel(subagents); got != agySkillsPanel {
+		t.Errorf("under subagents and overflow: panel:\n%s", got)
+	}
 	draft := strings.Replace(s, rule+"\n>\n"+rule, rule+"\n> a draft\n  on two rows\n"+rule, 1)
 	if got := AgyPanel(draft); got != agySkillsPanel {
 		t.Errorf("under a draft: panel:\n%s", got)
@@ -124,5 +128,36 @@ func TestWithCommandEchoesOutput(t *testing.T) {
 	recorded := append(items[:2:2], ChatItem{ID: "u2", Kind: KindUser, Text: "/skills"})
 	if got := WithCommandEchoes(recorded, nil, echoes[:1]); len(got) != 3 {
 		t.Fatalf("recorded: %d items, want 3", len(got))
+	}
+}
+
+// TestPluginSkillByItsShortName: Claude Code records a plugin's skill typed
+// by its own name alone under its full one, and the chat, looking for the
+// name that was typed, added "Shown on the terminal" beside it (X: @JingDi21).
+func TestPluginSkillByItsShortName(t *testing.T) {
+	recorded := func(text string) []ChatItem {
+		return []ChatItem{{ID: "a1", Kind: KindAssistant, Text: "hello"}, {ID: "n1", Kind: KindNotice, Command: "input", Text: text}}
+	}
+	for _, c := range []struct {
+		name, text string
+		want       int
+	}{
+		{"hello", "/demo:hello Ann", 1},
+		{"hello", "/hello Ann", 1},
+		{"hello", "/demo:hello", 1},
+		{"demo:hello", "/demo:hello\nAnn", 1},
+		{"demo:hello", "/other:hello Ann", 0},
+		{"demo:hello", "/hello", 0},
+		{"hello", "/demo:greet hello", 0},
+		{"hello", "demo:hello", 0},
+		{"hello", "", 0},
+	} {
+		if got := CommandCount(recorded(c.text), nil, c.name); got != c.want {
+			t.Errorf("/%s in %q: %d, want %d", c.name, c.text, got, c.want)
+		}
+	}
+	echo := []LocalCommandEcho{{ID: "e1", Name: "hello", Text: "/hello Ann", AfterID: "a1"}}
+	if got := WithCommandEchoes(recorded("/demo:hello Ann"), nil, echo); len(got) != 2 {
+		t.Errorf("%d items, want the recorded two", len(got))
 	}
 }

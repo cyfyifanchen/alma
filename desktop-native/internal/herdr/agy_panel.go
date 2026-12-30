@@ -1,10 +1,11 @@
 package herdr
 
 import (
-	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/yetone/alma/desktop-native/internal/lazyre"
 )
 
 // agyPrompted are the agyCommands that are no panel of agy's: they go to the
@@ -48,12 +49,12 @@ func (p ChatPane) LocalCommand(message string) string {
 }
 
 var (
-	// A row of agy's panel of tasks and subagents at work:
-	// "● Agent(self: S5 Shell Runner)  Blocked · Bash · 6s".
-	reAgyWorkRow = regexp.MustCompile(`^[●○◉◌•]\s`)
+	// A row of agy's panel of tasks, subagents, and swarm status at work:
+	// "● Agent(self: S5 Shell Runner)  Blocked · Bash · 6s", "↓ 1 more".
+	reAgyWorkRow = lazyre.New(`^(?:[●○◉◌•]\s|[↑↓]\s+\d+\s+more\b)`)
 	// agy's status at the right edge of its last row, nothing left of it:
 	// "accept-edits · Gemini Neon · xhigh".
-	reAgyStatusRow = regexp.MustCompile(`^\s{20,}\S.*\s·\s`)
+	reAgyStatusRow = lazyre.New(`^\s{20,}\S.*\s·\s`)
 )
 
 // AgyPanel is what agy shows under its input box for a command of its own,

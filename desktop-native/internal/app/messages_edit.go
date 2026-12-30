@@ -83,13 +83,13 @@ func (a *App) msgUser(c *ui.Context, p *theme.Palette, ts *threadState, msgs []a
 				if btn.build(c, p, msgIcPencil, i18n.T("common.edit", "Edit")).Clicked() {
 					a.msgStartEdit(ts.id, m)
 				}
-				a.versionNav(c, p, ts, m)
 				more := btn.build(c, p, luEllipsis, i18n.T("chat.messageMenu.more", "More"))
 				if more.Clicked() {
 					a.msgMenu = m.ID
 				}
 				a.messageMenu(c, p, ts, m, more)
 			})
+			a.versionNav(c, p, ts, m) // outside the hover row, as under a reply (msgFooter)
 			a.n1SteerStatusBadge(c, p, n1SteerDeliveryState(msgs, i, a.generating[ts.id]))
 			a.turnFoldButton(c, p, ts, msgs, i, ghostIcon{w: iconBtn, radius: radiusXl, icon: 9.8, fg: p.MutedForeground, hoverBg: p.Muted.Alpha(.5)})
 		})
@@ -248,7 +248,7 @@ func (a *App) msgResendEdit(text string) bool {
 				if ts := a.states[threadID]; ts != nil && ts.data != nil && indexOf(ts.data.Messages, id) >= 0 {
 					a.writeLive(ts, orig)
 				}
-				a.showToast("Couldn't send: " + err.Error())
+				a.sendFailedToast(err)
 			})
 		}
 	}()
@@ -295,7 +295,7 @@ func (a *App) msgSuggestionList(ts *threadState) []string {
 }
 
 // msgSuggestions is the chip row over the composer (`mb-2` > Suggestions
-// `py-1`, chips gap-2), hidden in edit mode or when
+// `py-1`, chips gap-2) without the one the box shows, hidden in edit mode or when
 // chat.autoSuggestions.enabled is off. A chip sends its text.
 func (a *App) msgSuggestions(c *ui.Context, p *theme.Palette, ts *threadState) {
 	if a.msgEditing(ts.id) != "" {
@@ -305,6 +305,9 @@ func (a *App) msgSuggestions(c *ui.Context, p *theme.Palette, ts *threadState) {
 		return
 	}
 	list := a.msgSuggestionList(ts)
+	if a.sgFirst(ts.id) != "" {
+		list = list[1:] // the empty box shows it (ux_sg_ghost.go)
+	}
 	if len(list) == 0 {
 		return
 	}

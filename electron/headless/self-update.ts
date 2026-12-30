@@ -49,6 +49,13 @@ export const INSTALL_TICK_MS = 15_000;
 export const CRON_MARGIN_MS = 2 * 60_000;
 export const HEALTHY_AFTER_MS = 30_000;
 export const DEFAULT_RELEASES_URL = 'https://api.github.com/repos/yetone/alma-releases/releases/latest';
+/**
+ * The same object from where the packages themselves are. GitHub answers 60
+ * requests an hour from one address, and servers behind a shared one were
+ * told HTTP 403 (Discord: Zhu_Low_Key).
+ */
+export const RELEASE_FEED_URL = 'https://updates.alma.now/latest-server.json';
+const FEED_WAIT_MS = 10_000;
 
 export type AutoMode = 'install' | 'download' | 'off';
 
@@ -174,6 +181,8 @@ export interface SelfUpdaterOptions {
     versionsDir: string;
     /** The root of the copy running (the launcher's ALMA_SERVER_HOME). */
     home?: string;
+    /** The launcher script supervising this process (default: parentLauncher); cleanup keeps its copy. */
+    launcher?: () => string | null;
     mode: () => AutoMode;
     /** The latest release object (GitHub's shape); injected in tests. */
     latestRelease: (signal: AbortSignal) => Promise<unknown>;
@@ -206,6 +215,42 @@ const run = (file: string, args: string[], timeout: number) =>
             else resolve(stdout);
         });
     });
+
+/**
+ * The script this process's parent, the launcher, was started as, links
+ * followed: "/bin/sh <script> <args>" is its process. null when the parent
+ * runs no script.
+ */
+export function parentLauncher(proc = '/proc', pid = process.ppid): string | null {
+    const dir = path.join(proc, String(pid));
+    try {
+        const arg = fs.readFileSync(path.join(dir, 'cmdline'), 'utf8').split('\0')[1];
+        if (!arg || arg.startsWith('-')) return null;
+        let p = path.isAbsolute(arg) ? arg : path.join(fs.readlinkSync(path.join(dir, 'cwd')), arg);
+        for (let i = 0; i < 16; i++) {
+            // not realpath: the file may be gone
+            let to: string;
+            try {
+                to = fs.readlinkSync(p);
+            } catch {
+                break;
+            }
+            p = path.resolve(path.dirname(p), to);
+        }
+        return p;
+    } catch {
+        return null;
+    }
+}
+
+/** p is launcherCopy's link, to a copy that is there. */
+function linked(p: string): boolean {
+    try {
+        return fs.lstatSync(p).isSymbolicLink() && fs.existsSync(path.join(p, 'bin', 'alma-server'));
+    } catch {
+        return false;
+    }
+}
 
 /** The environment a probe runs in: none of this server's own wiring. */
 function probeEnv(): NodeJS.ProcessEnv {
@@ -254,7 +299,7 @@ export class SelfUpdater {
     private waitWhy: string | undefined;
     private timers: ReturnType<typeof setTimeout>[] = [];
     private ticking = false;
-    private readonly o: Required<Pick<SelfUpdaterOptions, 'extract' | 'probe' | 'freeBytes' | 'log' | 'now'>> & SelfUpdaterOptions;
+    private readonly o: Required<Pick<SelfUpdaterOptions, 'extract' | 'probe' | 'freeBytes' | 'log' | 'now' | 'launcher'>> & SelfUpdaterOptions;
 
     constructor(options: SelfUpdaterOptions) {
         this.o = {
@@ -263,6 +308,7 @@ export class SelfUpdater {
             freeBytes: defaultFreeBytes,
             log: m => console.log(`[self-update] ${m}`),
             now: Date.now,
+            launcher: () => parentLauncher(),
             ...options,
         };
     }
@@ -513,9 +559,41 @@ export class SelfUpdater {
     }
 
     /**
+     * The downloaded copy the launcher runs from; null when it runs from
+     * elsewhere (the package). A service may start one of those: the server
+     * then runs a newer version, but the service's next start needs that file
+     * (systemd fails with 203/EXEC without it). An older cleanup removed it;
+     * its place then gets a link to the copy running.
+     */
+    private launcherCopy(): string | null {
+        const script = this.o.launcher();
+        if (!script) return null;
+        const versions = path.resolve(this.o.versionsDir);
+        try {
+            const root = path.dirname(path.dirname(fs.realpathSync(script)));
+            return path.dirname(root) === fs.realpathSync(versions) ? path.join(versions, path.basename(root)) : null;
+        } catch {
+            // gone
+        }
+        const root = path.dirname(path.dirname(script));
+        const name = path.basename(root);
+        const running = this.runningCopy();
+        if (!running || running === root || !parseVersion(name) || script !== path.join(versions, name, 'bin', 'alma-server')) return null;
+        try {
+            if (fs.lstatSync(root, { throwIfNoEntry: false })?.isSymbolicLink()) fs.unlinkSync(root);
+            fs.symlinkSync(path.basename(running), root);
+            this.o.log(`the service starts ${script}, which was gone; linked it to ${path.basename(running)}`);
+        } catch (error) {
+            this.o.log(`could not link ${root}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+        return null;
+    }
+
+    /**
      * Drops what no launch would take: versions older than the one running
      * (the launcher falls back to the running one, or to the package's own),
-     * bad ones, and the leftovers of an interrupted download.
+     * bad ones, and the leftovers of an interrupted download. The launcher's
+     * own copy stays.
      */
     cleanup(): void {
         let names: string[];
@@ -525,9 +603,10 @@ export class SelfUpdater {
             return;
         }
         const running = this.runningCopy();
+        const launcher = this.launcherCopy();
         for (const name of names) {
             const full = path.join(this.o.versionsDir, name);
-            if (full === running) continue;
+            if (full === running || full === launcher || linked(full)) continue;
             const leftover = (name.startsWith('.download-') || name.startsWith('.tmp-')) && !this.downloading;
             const cmp = compareVersions(name, this.o.current);
             const stale = cmp !== null && (cmp < 0 || fs.existsSync(this.badMarker(name)));
@@ -541,14 +620,28 @@ export class SelfUpdater {
     }
 }
 
-/** GitHub's latest release (or ALMA_SERVER_UPDATE_URL's object of the same shape). */
-export function releaseFetcher(url = process.env.ALMA_SERVER_UPDATE_URL || DEFAULT_RELEASES_URL, fetchImpl: typeof fetch = fetch) {
+/** url's release when the server was given one, else the feed's, and GitHub's while the feed has none to say. */
+export function latestRelease(url = process.env.ALMA_SERVER_UPDATE_URL, fetchImpl: typeof fetch = fetch) {
+    if (url) return releaseFetcher(url, fetchImpl);
+    const feed = releaseFetcher(RELEASE_FEED_URL, fetchImpl);
+    const github = releaseFetcher(DEFAULT_RELEASES_URL, fetchImpl);
+    return async (signal: AbortSignal): Promise<unknown> => {
+        const release = await feed(AbortSignal.any([signal, AbortSignal.timeout(FEED_WAIT_MS)])).catch(() => null);
+        return release ?? github(signal);
+    };
+}
+
+/** GitHub's latest release (or url's object of the same shape). */
+export function releaseFetcher(url = DEFAULT_RELEASES_URL, fetchImpl: typeof fetch = fetch) {
     return async (signal: AbortSignal): Promise<unknown> => {
         const res = await fetchImpl(url, {
             headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'alma-server' },
             signal,
         });
         if (res.status === 404) return null; // no release yet
+        if (!res.ok && res.headers?.get('x-ratelimit-remaining') === '0') {
+            throw new Error(`Update check failed: too many requests to GitHub from this network, try again in an hour (HTTP ${res.status})`);
+        }
         if (!res.ok) throw new Error(`Update check failed: HTTP ${res.status}`);
         return res.json();
     };
@@ -602,7 +695,7 @@ export function startSelfUpdater(options: {
         versionsDir: launch.versionsDir,
         home: launch.home,
         mode: () => autoModeOf(process.env.ALMA_AUTO_UPDATE, options.general()),
-        latestRelease: releaseFetcher(),
+        latestRelease: latestRelease(),
         busy: options.busy,
         paused: options.paused,
         relaunch: relaunchProcess,

@@ -6,7 +6,6 @@ package herdr
 
 import (
 	"math"
-	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/yetone/alma/server-go/internal/herdrtranscript"
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 )
 
 // typedRecentlyMS is TYPED_RECENTLY_MS: keys sent this soon after typing
@@ -56,6 +56,15 @@ type procLoad struct {
 	inline  bool
 	pending func()
 	loading chan struct{}
+	// at is when the list in hand was asked for, in ms.
+	at float64
+}
+
+// listedAt is when the process list in hand was asked for; 0 for none.
+func (s *CoreSource) listedAt() float64 {
+	s.procs.mu.Lock()
+	defer s.procs.mu.Unlock()
+	return s.procs.at
 }
 
 var errNoAttach = &RPCError{Code: "method_not_found", Message: "this core client can't attach to terminals"}
@@ -108,8 +117,12 @@ func (s *CoreSource) askProcesses() {
 	done := make(chan struct{})
 	run := func() {
 		defer close(done)
+		asked := s.now()
 		if p, err := list(); err == nil {
 			s.Claude.SetProcesses(p)
+			l.mu.Lock()
+			l.at = asked
+			l.mu.Unlock()
 		}
 	}
 	l.loading = done
@@ -124,12 +137,14 @@ func (s *CoreSource) askProcesses() {
 
 // awaitProcesses is `await this.refreshProcesses()`: the list asked for
 // when it is due, and waited for, as is one already under way.
-func (s *CoreSource) awaitProcesses() {
+func (s *CoreSource) awaitProcesses() { s.awaitProcessList(false) }
+
+func (s *CoreSource) awaitProcessList(force bool) {
 	l := &s.procs
 	l.mu.Lock()
 	l.inline = true
 	l.mu.Unlock()
-	s.Claude.RefreshProcesses(false)
+	s.Claude.RefreshProcesses(force)
 	l.mu.Lock()
 	l.inline = false
 	run, loading := l.pending, l.loading
@@ -306,10 +321,10 @@ func copyKey(o *jsonx.Object, to string, from *jsonx.Object, k string) {
 	}
 }
 
-// readText is `(await call('terminal.read', ...))?.text`: ok false when the
-// read failed or answered nothing.
-func (s *CoreSource) readText(address string, timeout time.Duration) (string, bool) {
-	r, err := s.client.Call("terminal.read", obj("terminal", address, "lines", 0.0), timeout)
+// readTextLines is `(await call('terminal.read', { terminal, lines }))?.text`:
+// ok false when the read failed or answered nothing.
+func (s *CoreSource) readTextLines(address string, lines int, timeout time.Duration) (string, bool) {
+	r, err := s.client.Call("terminal.read", obj("terminal", address, "lines", float64(lines)), timeout)
 	if err != nil || r == nil {
 		return "", false
 	}
@@ -317,10 +332,20 @@ func (s *CoreSource) readText(address string, timeout time.Duration) (string, bo
 	return text, true
 }
 
+// readText is `(await call('terminal.read', ...))?.text`: ok false when the
+// read failed or answered nothing.
+func (s *CoreSource) readText(address string, timeout time.Duration) (string, bool) {
+	return s.readTextLines(address, 0, timeout)
+}
+
 // screenText is screenText: the pane's screen as text; ok false when it
 // can't be read.
 func (s *CoreSource) screenText(pane string) (string, bool) {
 	return s.readText(pane, 3*time.Second)
+}
+
+func (s *CoreSource) screenTextLines(pane string, lines int) (string, bool) {
+	return s.readTextLines(pane, lines, 3*time.Second)
 }
 
 func (s *CoreSource) paneRead(p *jsonx.Object, pane string, timeout time.Duration) (any, error) {
@@ -360,17 +385,10 @@ func (s *CoreSource) paneRead(p *jsonx.Object, pane string, timeout time.Duratio
 		if err != nil {
 			return nil, err
 		}
-		read.Set("text", drawn.Text)
 		if wantsCursor {
-			j := drawn.JSON()
-			for _, k := range []string{"cursor", "mouse"} {
-				if v := j.Val(k); v != nil {
-					read.Set(k, v)
-				}
-			}
-			if drawn.Alt {
-				read.Set("alt", true)
-			}
+			setScreen(read, drawn)
+		} else {
+			read.Set("text", drawn.Text)
 		}
 		return obj("read", read), nil
 	}
@@ -387,6 +405,26 @@ func (s *CoreSource) paneRead(p *jsonx.Object, pane string, timeout time.Duratio
 }
 
 func (s *CoreSource) paneSendKeys(p *jsonx.Object, pane string, timeout time.Duration) (any, error) {
+	twice := s.stopsOnTwoEscs(pane, val(p, "keys"))
+	r, err := s.sendKeys(p, pane, timeout)
+	if err == nil && twice {
+		s.sleep(150)
+		return s.sendKeys(p, pane, timeout)
+	}
+	return r, err
+}
+
+// stopsOnTwoEscs is whether keys are the one Esc that stops an agent, sent to
+// a CodeBuddy at work: it stops only when Esc is pressed twice in a row.
+func (s *CoreSource) stopsOnTwoEscs(pane string, keys any) bool {
+	if raw, ok := RawKeys(keys, nil); !ok || raw != "\x1b" || MachineOf(pane) != "" {
+		return false
+	}
+	t, err := s.terminal(pane)
+	return err == nil && s.Claude.AgentOf(t) == "codebuddy" && s.Status.CodeBuddyWorks(t)
+}
+
+func (s *CoreSource) sendKeys(p *jsonx.Object, pane string, timeout time.Duration) (any, error) {
 	s.typing.mu.Lock()
 	recent := s.now()-s.typing.typedAt[pane] < typedRecentlyMS
 	s.typing.mu.Unlock()
@@ -455,7 +493,8 @@ func (s *CoreSource) paneProcessInfo(pane string) (any, error) {
 		return nil, err
 	}
 	fg := objOf(t.Val("foreground"))
-	if s.opts.Windows && IsShellTerminal(t) {
+	// (A distro's pids are its own: they name nothing in Windows's list.)
+	if shellMayHoldAgent(s.opts.Windows, t) {
 		// The agent under the shell is what runs in front of it.
 		s.awaitProcesses()
 		if pid, argv, ok := s.Claude.AgentUnderShell(t); ok {
@@ -563,7 +602,11 @@ func (s *CoreSource) agentPrompt(p *jsonx.Object, timeout time.Duration) (any, e
 				lastScreen, hasScreen = s.readText(address, timeout)
 			}
 			if hasScreen {
-				lastScreen = s.closeGoalPrompt(address, lastScreen, term, timeout)
+				held, err := s.takeOver(address, lastScreen, term, timeout)
+				if err != nil {
+					return nil, err
+				}
+				lastScreen = s.closeGoalPrompt(address, held, term, timeout)
 			}
 		}
 	}
@@ -573,7 +616,7 @@ func (s *CoreSource) agentPrompt(p *jsonx.Object, timeout time.Duration) (any, e
 			lastScreen, hasScreen, readAttempted = screen, true, true
 		}
 	}
-	text := paramStr(p, "text")
+	text := PlainPrompt(paramStr(p, "text"))
 	clearDraft := func(screen string, skipIfHolds bool) error {
 		if skipIfHolds && ComposerHolds(screen, text) {
 			return nil
@@ -798,7 +841,7 @@ func withStarted(sent any) *jsonx.Object {
 	return out
 }
 
-var agentKind = regexp.MustCompile(`^[\w-]+$`)
+var agentKind = lazyre.New(`^[\w-]+$`)
 
 // startAgent is startAgent: types the agent's command at the pane's shell
 // and waits until the agent is up, as herdr's agent.start does. The name it
@@ -808,7 +851,7 @@ func (s *CoreSource) startAgent(pane string, p *jsonx.Object) (any, error) {
 	if !agentKind.MatchString(kind) {
 		return nil, &RPCError{Code: "invalid_params", Message: "kind is required"}
 	}
-	t, err := s.terminal(pane)
+	t, err := s.shellNow(pane, true)
 	if err != nil {
 		return nil, err
 	}
@@ -821,7 +864,7 @@ func (s *CoreSource) startAgent(pane string, p *jsonx.Object) (any, error) {
 		if _, err := s.WakeShell(pane); err != nil {
 			return nil, err
 		}
-		if t, err = s.terminal(pane); err != nil {
+		if t, err = s.shellNow(pane, true); err != nil {
 			return nil, err
 		}
 	}
@@ -834,6 +877,14 @@ func (s *CoreSource) startAgent(pane string, p *jsonx.Object) (any, error) {
 		for _, a := range list {
 			args = append(args, jsonx.ToString(a))
 		}
+	}
+	account, onOne, err := AgentAccount{}, false, error(nil)
+	if asked := paramStr(p, "account"); MachineOf(pane) == "" {
+		if account, onOne, err = s.accounts.For(kind, args, asked); err != nil {
+			return nil, err
+		}
+	} else if asked != "" {
+		return nil, &RPCError{Code: "invalid_params", Message: "accounts are kept on each computer: this one's can't be used on another"}
 	}
 	if err := s.waitForShellPrompt(pane); err != nil {
 		return nil, err
@@ -883,8 +934,20 @@ func (s *CoreSource) startAgent(pane string, p *jsonx.Object) (any, error) {
 	if kind == "codex" {
 		goalAsk = s.goalAskFor(pane, args)
 	}
-	if err := s.typeInto(pane, strings.Join(words, " ")+"\r", t); err != nil {
+	line := strings.Join(words, " ")
+	if env := sanitizeAgentEnv(p.Val("env")); len(env) > 0 {
+		line = withEnvVars(shellNameOf(t), line, env)
+	}
+	if onOne {
+		line = onAccount(shellNameOf(t), line, account)
+	}
+	if err := s.typeInto(pane, line+"\r", t); err != nil {
 		return nil, err
+	}
+	// The terminal says which account it is on until its session's file
+	// does; one started on the default login takes an older one's off.
+	if had, _ := labelOf(t, AccountLabel); had != account.ID {
+		_, _ = s.client.Call("terminal.label", obj("terminal", pane, "labels", obj(AccountLabel, account.ID)), time.Second)
 	}
 	if SupportsPermissionMode(kind) {
 		startedMode := reqPerm
@@ -893,7 +956,7 @@ func (s *CoreSource) startAgent(pane string, p *jsonx.Object) (any, error) {
 			if cwd == "" {
 				cwd, _ = t.Val("cwd").(string)
 			}
-			if sm := s.claudeSettingsPerm(cwd, s.now()); sm != "" {
+			if sm := s.claudeSettingsPerm(cwd, account, s.now()); sm != "" {
 				startedMode = sm
 			}
 		}
@@ -915,13 +978,19 @@ func (s *CoreSource) startAgent(pane string, p *jsonx.Object) (any, error) {
 		wait = 30_000
 	}
 	deadline := s.now() + wait
+	shellPid := pidOrFg(t)
+	canFastFail := !s.opts.Windows && !isWindowsShell(t)
+	exitedScreen := ""
+	hasExitedScreen := false
 	seenAt := 0.0
 	for round := 1; s.now() < deadline; round++ {
 		s.sleep(250)
 		if s.opts.Windows {
 			s.awaitProcesses()
 		}
-		now, err := s.terminal(pane)
+		// (Without the status the agent before it left, which would have
+		// called this one up before it was, or though it never came.)
+		now, err := s.shellNow(pane, true)
 		if err != nil || s.Claude.AgentOf(now) == "" {
 			// The shell has no such command (an agent this computer has,
 			// asked for on another machine): say so now, in its words, not
@@ -933,6 +1002,20 @@ func (s *CoreSource) startAgent(pane string, p *jsonx.Object) (any, error) {
 				}
 				if conflicts := ArgConflict(screen); len(conflicts) > conflictsBefore {
 					return nil, &RPCError{Code: "invalid_args", Message: kind + " rejected launch arguments (check your shell alias or wrapper): " + conflicts[len(conflicts)-1]}
+				}
+				if canFastFail && now != nil && IsShellTerminal(now) && (shellPid == 0 || pidOrFg(now) == shellPid) && StartReturnedToShell(before, screen, kind) {
+					if hasExitedScreen && exitedScreen == screen {
+						detailScreen, ok := s.screenTextLines(pane, 80)
+						if !ok {
+							detailScreen = screen
+						}
+						return nil, startTimeoutError(kind, StartFailureDetail(before, detailScreen, kind))
+					}
+					exitedScreen = screen
+					hasExitedScreen = true
+				} else {
+					exitedScreen = ""
+					hasExitedScreen = false
 				}
 			}
 			continue
@@ -952,21 +1035,27 @@ func (s *CoreSource) startAgent(pane string, p *jsonx.Object) (any, error) {
 			return obj("agent", obj("name", p.Val("name"), "pane_id", coreID(pane))), nil
 		}
 	}
-	screen, _ := s.screenText(pane)
-	last := ""
-	for _, l := range lineBreak.Split(screen, -1) {
-		if r := jsTrim(l); r != "" {
-			last = r
-		}
+	detailScreen, _ := s.screenTextLines(pane, 80)
+	return nil, startTimeoutError(kind, StartFailureDetail(before, detailScreen, kind))
+}
+
+func isWindowsShell(t *jsonx.Object) bool {
+	switch shellNameOf(t) {
+	case "pwsh", "powershell", "cmd":
+		return true
 	}
+	return false
+}
+
+func startTimeoutError(kind, detail string) *RPCError {
 	msg := kind + " didn't start"
-	if last != "" {
+	if detail != "" {
 		// A cut through an emoji drops its first half, which JavaScript
 		// keeps (a lone surrogate Go strings cannot hold).
-		cut, _ := utf16Prefix(last, 200)
+		cut, _ := utf16Prefix(detail, 200)
 		msg += ": " + cut
 	}
-	return nil, &RPCError{Code: "timeout", Message: msg}
+	return &RPCError{Code: "timeout", Message: msg}
 }
 
 // runningWhy is runningWhy: what a refused pane is running, so the refusal

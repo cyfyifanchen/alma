@@ -2,18 +2,18 @@ package herdrtranscript
 
 import (
 	"math"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 )
 
 var (
 	reSystemNoticeWrap     = re(`(?s)^<system-notice>\s*(.*?)\s*</system-notice>$`)
 	reIRCWrap              = re(`(?s)^<irc>\s*(.*?)\s*</irc>$`)
-	reIRCFrom              = regexp.MustCompile("^Incoming IRC message from agent `([^`]+)`[^\\n]*:")
+	reIRCFrom              = lazyre.New("^Incoming IRC message from agent `([^`]+)`[^\\n]*:")
 	reHarnessEscaped       = re(`(?i)&lt;(\s*/?\s*(?:irc|system-[a-z][a-z-]*))([^a-zA-Z0-9_-]|$)`)
 	reAsyncSingleHead      = re(`^Background job (\S+)(?: \(([^\n]+)\))? has completed\.$`)
 	reAsyncSingleMultiHead = re(`(?s)^Background job (\S+) \((.*?)\) has completed\.(?:\r?\n|$)`)
@@ -447,7 +447,7 @@ func asyncResultItems(uuid, tm, rawText string, images []Image, details *jsonx.O
 				"id", tid,
 				"name", "Agent",
 				"input", inVal,
-				"result", orUndef(truncate(parsed.report, 6000)),
+				"result", orUndef(truncateResult(parsed.report, 6000)),
 				"result_images", piImagesVal(imgs),
 				"is_error", piErrorVal(failed),
 				"done", true,
@@ -490,7 +490,7 @@ func asyncResultItems(uuid, tm, rawText string, images []Image, details *jsonx.O
 				"id", tid,
 				"name", "Bash",
 				"input", inVal,
-				"result", orUndef(truncate(output, 6000)),
+				"result", orUndef(truncateResult(output, 6000)),
 				"result_images", piImagesVal(imgs),
 				"is_error", piErrorVal(failed),
 				"done", true,
@@ -508,7 +508,7 @@ func asyncResultItems(uuid, tm, rawText string, images []Image, details *jsonx.O
 		tool := newTool(
 			"id", tid,
 			"name", toolName,
-			"result", orUndef(truncate(output, 6000)),
+			"result", orUndef(truncateResult(output, 6000)),
 			"result_images", piImagesVal(imgs),
 			"is_error", piErrorVal(failed),
 			"done", true,
@@ -677,7 +677,7 @@ func lateDiagnosticItems(uuid, tm, rawText string, details *jsonx.Object) []*Ite
 	tool := newTool(
 		"id", uuid,
 		"name", "Diagnostics",
-		"result", orUndef(truncate(resultText, 6000)),
+		"result", orUndef(truncateResult(resultText, 6000)),
 		"is_error", piErrorVal(errored),
 		"done", true,
 	)
@@ -743,7 +743,7 @@ func asyncNotifyItems(uuid, tm string, details *jsonx.Object) []*Item {
 		tool := newTool(
 			"id", rid,
 			"name", "Monitor",
-			"result", orUndef(truncate(strings.Join(bodyLines, "\n"), 6000)),
+			"result", orUndef(truncateResult(strings.Join(bodyLines, "\n"), 6000)),
 			"done", true,
 		)
 		out = append(out, &Item{ID: itemID, Kind: "notice", Time: tm, Text: `Monitor "` + title + `" ` + verb, Tool: tool})
@@ -784,7 +784,7 @@ func tanResultItems(uuid, tm, rawText string, details *jsonx.Object) []*Item {
 		"id", tid,
 		"name", "Agent",
 		"input", inVal,
-		"result", orUndef(truncate(report, 6000)),
+		"result", orUndef(truncateResult(report, 6000)),
 		"is_error", piErrorVal(failed),
 		"done", true,
 		"started_at", orUndef(isoFromDuration(tm, details.Val("durationMs"))),

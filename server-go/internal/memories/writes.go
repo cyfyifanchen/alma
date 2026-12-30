@@ -23,6 +23,7 @@ package memories
 // POST /api/memories/search is search.go.
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -30,7 +31,6 @@ import (
 	"log"
 	"math/big"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -39,6 +39,7 @@ import (
 	"github.com/yetone/alma/server-go/internal/dbrow"
 	"github.com/yetone/alma/server-go/internal/httpx"
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 	"github.com/yetone/alma/server-go/internal/nodebridge"
 	"github.com/yetone/alma/server-go/internal/router"
 )
@@ -69,7 +70,7 @@ func (s *Service) writeDB(ctx context.Context) (*sql.DB, error) {
 
 // loneSurrogate matches a \uD800-\uDFFF escape: JSON.parse keeps a lone
 // surrogate that Go's decoder replaces.
-var loneSurrogate = regexp.MustCompile(`(?i)\\u[d][89a-f][0-9a-f]{2}`)
+var loneSurrogate = lazyre.New(`(?i)\\u[d][89a-f][0-9a-f]{2}`)
 
 func jsonBody(r *http.Request, body []byte, over bool) (*jsonx.Object, bool) {
 	in, ok := httpx.JSONBody(r, body, over)
@@ -95,10 +96,6 @@ func writeTx(ctx context.Context, db *sql.DB, fn func(tx *sql.Tx) error) error {
 		return errDefer
 	}
 	defer conn.Close()
-	if _, err := conn.ExecContext(ctx, `PRAGMA foreign_keys = ON`); err != nil {
-		return errDefer
-	}
-	defer conn.ExecContext(context.Background(), `PRAGMA foreign_keys = OFF`) //nolint:errcheck
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return errDefer
@@ -162,7 +159,13 @@ func optString(v any) (string, bool) {
 type addOpts struct {
 	threadID, messageID, userID string // "" = null
 	metadata                    *jsonx.Object
+	was                         *archivedMemory // of a memory coming back from the archive
 }
+
+// archivedMemory is what a memory was before it was archived: it comes back
+// under its own id (what refers to it still finds it) and with its own times
+// (it is not something learned today).
+type archivedMemory struct{ id, createdAt, updatedAt string }
 
 // buildMetadata is addMemory's
 // `{source: m?.source || 'manual', tags: m?.tags || [], importance:
@@ -201,7 +204,20 @@ func insertMemory(tx *sql.Tx, content string, emb *nodebridge.MemoryEmbedding, o
 		return nil, errDefer // FLOAT[0]: vec0's error text
 	}
 	id := generateID()
-	now := dbrow.Now()
+	created := dbrow.Now()
+	updated := created
+	if o.was != nil {
+		if o.was.id != "" {
+			var taken int
+			switch err := tx.QueryRow(`SELECT 1 FROM "memories" WHERE "id" = ?`, o.was.id).Scan(&taken); {
+			case errors.Is(err, sql.ErrNoRows):
+				id = o.was.id
+			case err != nil:
+				return nil, err
+			}
+		}
+		created, updated = cmp.Or(o.was.createdAt, created), cmp.Or(o.was.updatedAt, updated)
+	}
 	meta := string(jsonx.Marshal(buildMetadata(o.metadata)))
 	if emb != nil {
 		if err := ensureVectorTableDimensions(tx, emb.Dims); err != nil {
@@ -210,7 +226,7 @@ func insertMemory(tx *sql.Tx, content string, emb *nodebridge.MemoryEmbedding, o
 	}
 	insert := func(threadID string) error {
 		_, err := tx.Exec(`INSERT INTO "memories" ("id", "content", "metadata", "thread_id", "message_id", "user_id", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			id, content, meta, nullable(threadID), nullable(o.messageID), nullable(o.userID), now, now)
+			id, content, meta, nullable(threadID), nullable(o.messageID), nullable(o.userID), created, updated)
 		return err
 	}
 	if err := insert(o.threadID); err != nil {
@@ -232,24 +248,20 @@ func insertMemory(tx *sql.Tx, content string, emb *nodebridge.MemoryEmbedding, o
 	if _, err := tx.Exec(`INSERT INTO memory_embeddings (memory_id, embedding) VALUES (?, ?)`, id, emb.JSON); err != nil {
 		return nil, err
 	}
-	invalidateEmbedCache()
 	return row, nil
 }
 
 // ensureVectorTableDimensions: an empty memory_embeddings is recreated with
 // the embedding's dimensions (the same DDL Node runs).
 func ensureVectorTableDimensions(tx *sql.Tx, dims int) error {
-	var n int64
-	if err := tx.QueryRow(`SELECT COUNT(*) as cnt FROM memory_embeddings`).Scan(&n); err != nil {
+	// Not COUNT(*): that walks every vector, and each search comes by here.
+	var one int64
+	if err := tx.QueryRow(`SELECT 1 FROM memory_embeddings LIMIT 1`).Scan(&one); !errors.Is(err, sql.ErrNoRows) {
 		return err
-	}
-	if n > 0 {
-		return nil
 	}
 	if _, err := tx.Exec(`DROP TABLE IF EXISTS memory_embeddings`); err != nil {
 		return err
 	}
-	invalidateEmbedCache()
 	_, err := tx.Exec(`
             CREATE VIRTUAL TABLE memory_embeddings USING vec0(
                 memory_id TEXT PRIMARY KEY,
@@ -414,7 +426,6 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, body []byte, ov
 			_, err = tx.Exec(`DELETE FROM memory_embeddings WHERE memory_id = ?`, id)
 		}
 		if err == nil {
-			invalidateEmbedCache()
 		}
 		return err
 	}); err != nil {
@@ -444,7 +455,6 @@ func (s *Service) deleteOne(w http.ResponseWriter, r *http.Request, _ []byte, _ 
 		if _, err := tx.Exec(`DELETE FROM memory_embeddings WHERE memory_id = ?`, id); err != nil {
 			return err
 		}
-		invalidateEmbedCache()
 		res, err := tx.Exec(`DELETE FROM "memories" WHERE "memories"."id" = ?`, id)
 		if err != nil {
 			return err
@@ -483,7 +493,6 @@ func (s *Service) clear(w http.ResponseWriter, r *http.Request, _ []byte, _ bool
 			if _, err := tx.Exec(`DELETE FROM memory_embeddings`); err != nil {
 				return err
 			}
-			invalidateEmbedCache()
 			if _, err := tx.Exec(`DELETE FROM "memories"`); err != nil {
 				return err
 			}
@@ -520,7 +529,6 @@ func (s *Service) clear(w http.ResponseWriter, r *http.Request, _ []byte, _ bool
 		if _, err := tx.Exec(`DELETE FROM memory_embeddings WHERE memory_id IN (`+strings.Join(marks, ",")+`)`, ids...); err != nil {
 			return err
 		}
-		invalidateEmbedCache()
 		res, err := tx.Exec(`DELETE FROM "memories" WHERE "memories"."thread_id" = ?`, threadID)
 		if err != nil {
 			return err
@@ -605,6 +613,14 @@ func (s *Service) restore(w http.ResponseWriter, r *http.Request, _ []byte, _ bo
 		if !ok1 || !ok2 || !ok3 {
 			return errDefer
 		}
+		o.was = &archivedMemory{}
+		o.was.id, _ = cur.Val("originalId").(string)
+		o.was.createdAt, _ = cur.Val("originalCreatedAt").(string)
+		o.was.updatedAt, _ = cur.Val("originalUpdatedAt").(string)
+		if meta == nil {
+			meta = jsonx.NewObject()
+		}
+		meta.Set("restoredAt", dbrow.Now()) // the nightly run leaves it alone
 		o.metadata = meta
 		// restoreFromArchive adds the row it re-read; the embedding is of
 		// listArchive's copy, as in Node.

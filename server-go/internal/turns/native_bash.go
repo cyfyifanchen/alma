@@ -26,7 +26,6 @@ import (
 	"log"
 	"os"
 	"os/exec"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -38,6 +37,7 @@ import (
 
 	"github.com/yetone/alma/server-go/ai/jsjson"
 	"github.com/yetone/alma/server-go/internal/jsurl"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 	"github.com/yetone/alma/server-go/internal/nodebridge"
 )
 
@@ -96,7 +96,7 @@ var (
 
 const jsSpaceClass = `\t\n\v\f\r \x{a0}\x{feff}\x{2028}\x{2029}\p{Zs}`
 
-func jsRe(src string) *regexp.Regexp {
+func jsRe(src string) *lazyre.Regexp {
 	var b strings.Builder
 	inClass := false
 	for i := 0; i < len(src); i++ {
@@ -124,11 +124,11 @@ func jsRe(src string) *regexp.Regexp {
 		}
 		b.WriteByte(c)
 	}
-	return regexp.MustCompile(b.String())
+	return lazyre.New(b.String())
 }
 
-func jsRes(srcs ...string) []*regexp.Regexp {
-	out := make([]*regexp.Regexp, len(srcs))
+func jsRes(srcs ...string) []*lazyre.Regexp {
+	out := make([]*lazyre.Regexp, len(srcs))
 	for i, s := range srcs {
 		out[i] = jsRe(s)
 	}
@@ -144,8 +144,8 @@ var bashSafeRes = jsRes(
 	`^ls(\s|$)`, `^pwd(\s|$)`, `^cat(\s|$)`, `^head(\s|$)`, `^tail(\s|$)`, `^wc(\s|$)`, `^du(\s|$)`, `^df(\s|$)`, `^file\s`, `^stat\s`,
 	`^date(\s|$)`, `^cal(\s|$)`, `^uptime(\s|$)`, `^whoami(\s|$)`, `^id(\s|$)`, `^groups(\s|$)`, `^hostname(\s|$)`, `^uname(\s|$)`,
 	`^env$`, `^cd(\s|$)`, `^(exit|true|false|sleep|test)(\s|$)`, `^printenv(\s|$)`, `^which\s`, `^whereis\s`, `^type\s`, `^echo\s`, `^printf\s`, `^grep\s`, `^egrep\s`, `^fgrep\s`,
-	`^sort(\s|$)`, `^uniq(\s|$)`, `^cut\s`, `^tr\s`, `^diff\s`, `^comm\s`,
-	`^git\s+status(\s|$)`, `^git\s+log(\s|$)`, `^git\s+diff(\s|$)`, `^git\s+branch(\s|$)`, `^git\s+show(\s|$)`, `^git\s+remote\s+-v(\s|$)`,
+	bashSortSafe, bashUniqSafe, `^cut\s`, `^tr\s`, `^diff\s`, `^comm\s`,
+	`^git\s+status(\s|$)`, `^git\s+log(\s|$)`, `^git\s+diff(\s|$)`, `^git\s+branch(\s|$)`, `^git\s+show(\s|$)`, `^git\s+remote\s+-v(\s*\d*[<>]|$)`,
 	`^npm\s+list(\s|$)`, `^npm\s+ls(\s|$)`, `^pnpm\s+list(\s|$)`, `^pnpm\s+ls(\s|$)`,
 	`^node\s+--version(\s|$)`, `^node\s+-v(\s|$)`, `^python\s+--version(\s|$)`, `^python3?\s+-V(\s|$)`,
 	`^cargo\s+--version(\s|$)`, `^rustc\s+--version(\s|$)`, `^ps(\s|$)`, `^pgrep\s`, `^jobs(\s|$)`,
@@ -160,20 +160,32 @@ var bashSafeRes = jsRes(
 	`^alma\s+thread\s+info(\s|$)`,
 )
 
+// sort and uniq can write a file or run a program, so only the options that
+// can't are listed; uniq takes one file, its second one is written.
+const (
+	bashSortSafe = `^sort(?:\s+(?:-[bCcdfghiMmnRrsuVz]*(?:k\s*[\w.,]+|t\s*(?:'[^']*'|"[^"$` + "`" + `\\]*"|\$'\\t'|[^\s"'$` + "`" + `\\]+))?|--(?:reverse|unique|numeric-sort|human-numeric-sort|version-sort|general-numeric-sort|month-sort|random-sort|ignore-case|stable|check)|'[^'-][^']*'|"[^"$` + "`" + `\\-][^"$` + "`" + `\\]*"|[^-\s"'$` + "`" + `\\{*?\[][^\s"'$` + "`" + `\\{]*))*$`
+	bashUniqSafe = `^uniq(?:\s+(?:-(?:[cdDiuz]+(?:[fsw]\s*\d+)?|[fsw]\s*\d+)|--(?:count|repeated|all-repeated|unique|ignore-case)))*(?:\s+(?:'[^'-][^']*'|"[^"$` + "`" + `\\-][^"$` + "`" + `\\]*"|[^-\s"'$` + "`" + `\\{*?\[<>0-9][^\s"'$` + "`" + `\\{<>]*))?(?:\s*\d*(?:>>?|<)\s*(?:'[^']*'|"[^"$` + "`" + `\\]*"|[^\s"'$` + "`" + `\\{<>]+))*$`
+)
+
+// bashUnsureRes is UNSURE_COMMAND_PATTERNS: safe by name, but the arguments
+// are more than they look: the shell writes git's options out itself, or a
+// variable's index runs a command.
+var bashUnsureRes = jsRes(`^git\s.*(\$'|\{[^}]*(,|\.\.))`, "^(printf|test)\\s.*-v.*(`|\\$\\()")
+
 // bashDangerRes is DANGEROUS_COMMAND_PATTERNS.
 var bashDangerRes = jsRes(
 	`^rm\s`, `^sudo\s`, `^su(\s|$)`, `^chmod\s`, `^chown\s`, `^kill\s`, `^killall\s`, `^pkill\s`,
 	`^git\s+push(\s|$)`, `^git\s+commit(\s|$)`, `^git\s+add(\s|$)`, `^git\s+checkout(\s|$)`, `^git\s+merge(\s|$)`,
 	`^git\s+rebase(\s|$)`, `^git\s+reset(\s|$)`,
 	`^git\s+branch\s+(.*\s)?(-[a-zA-Z]*[dDmMcCf][a-zA-Z]*|--delete|--move|--copy|--force)(\s|$)`,
-	`^git\s+(log|diff|show)\s+(.*\s)?--output`,
-	`^sort\s+(.*\s)?(-[a-zA-Z]*o|--output)`,
+	`^git\s+(log|diff|show)\s.*--ou`, // git takes a shortened --output
+	`^sort\s+(.*\s)?(-[a-zA-Z]*o|--o)`,
 	`^npm\s+install(\s|$)`, `^npm\s+i(\s|$)`, `^pnpm\s+install(\s|$)`, `^pnpm\s+i(\s|$)`, `^pnpm\s+add\s`,
 	`^yarn\s+install(\s|$)`, `^yarn\s+add\s`, `^pip\s+install\s`, `^brew\s+install\s`, `^apt\s+install\s`, `^apt-get\s+install\s`,
 )
 
 var (
-	bashRedirectRe = jsRe(`(?:>>?)\s*["']?([^"'\s|&;><]+)["']?`)
+	bashRedirectRe = jsRe(`>>?&?\s*["']?([^"'\s|&;><]+)["']?`)
 	bashSedRe      = jsRe(`\bsed\s+(?:-[^i\s]*\s+)*-i(?:\.[^\s]*)?\s+(?:["'][^"']*["']\s+)*["']?([^"'\s|&;><]+)["']?\s*$`)
 )
 
@@ -190,9 +202,7 @@ func bashWithoutHarmlessRedirects(command string) string {
 func bashWriteTargets(command string) []string {
 	var targets []string
 	for _, m := range bashRedirectRe.FindAllStringSubmatch(command, -1) {
-		if m[1] != "" && !strings.HasPrefix(m[1], "&") {
-			targets = append(targets, m[1])
-		}
+		targets = append(targets, m[1])
 	}
 	if m := bashSedRe.FindStringSubmatch(command); m != nil && m[1] != "" {
 		targets = append(targets, m[1])
@@ -238,8 +248,8 @@ func bashSkipsGate(command, root string, extra []string) bool {
 // rtkBridge.ts maybeApplyRtk / isRtkPrefixed for a bash shell.
 
 var (
-	rtkCompoundRe = regexp.MustCompile("[|&;`$(){}]")
-	rtkAssignRe   = regexp.MustCompile(`^[A-Za-z_]\w*=`)
+	rtkCompoundRe = lazyre.New("[|&;`$(){}]")
+	rtkAssignRe   = lazyre.New(`^[A-Za-z_]\w*=`)
 	rtkWordRe     = jsRe(`\S+`)
 	rtkBinaries   = map[string]bool{"git": true, "npm": true, "pnpm": true, "yarn": true, "bun": true, "cargo": true, "grep": true, "rg": true,
 		"find": true, "fd": true, "ls": true, "tree": true, "cat": true, "tsc": true, "eslint": true, "vitest": true, "jest": true,
@@ -326,7 +336,7 @@ var (
 	rtkRewriteMu    sync.Mutex
 	rtkRewriteCache = map[string]rtkRewriteHit{}
 	rtkRewriteOrder []string
-	rtkMentionRe    = regexp.MustCompile(`(^|[\s;&|(])rtk\s`)
+	rtkMentionRe    = lazyre.New(`(^|[\s;&|(])rtk\s`)
 	// rtkRewriteRun runs `rtk rewrite -- command`: its exit code and stdout
 	// (a test stands in for the binary).
 	rtkRewriteRun = func(binary, command string) (int, string) {
@@ -1345,7 +1355,7 @@ func (s *bashStreamer) close() {
 // ---------------------------------------------------------------------------
 // The tools.
 
-var prURLRe = regexp.MustCompile(`https://github\.com/[^/]+/[^/]+/pull/(\d+)`)
+var prURLRe = lazyre.New(`https://github\.com/[^/]+/[^/]+/pull/(\d+)`)
 
 func bashBackgroundResult(s *bashShell, notice string) *jsjson.Object {
 	o := jsjson.NewObject()
@@ -1482,7 +1492,7 @@ func (t *turn) nativeBash(ctx context.Context, b BashBridge, cfg *nodebridge.Tur
 		if toolCallID != "" {
 			extra["ALMA_TOOL_CALL_ID"] = toolCallID
 		}
-		if cfg.ChatID != "" {
+		if cfg.ChatID != "" && !t.sentFromApp() {
 			extra["ALMA_CHAT_ID"] = cfg.ChatID
 		}
 	}

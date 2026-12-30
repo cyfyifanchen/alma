@@ -89,7 +89,7 @@ func (r *Runtime) searchArchived(ctx context.Context, chat *jsonx.Object, find *
 	if file.Code != "" || !chatFormat(file.Format) {
 		return "", false, false
 	}
-	t := &herdrtranscript.Transcript{Path: file.Path, Format: file.Format}
+	t := (&herdrtranscript.Transcript{Path: file.Path, Format: file.Format}).Words()
 	if t.Format == herdrtranscript.Agy {
 		// What a line of agy's shows depends on the lines around it.
 		if _, err := t.AgyIndexed(herdrtranscript.AgyIndexEntry(t.Path), nil); err != nil {
@@ -108,6 +108,20 @@ func (r *Runtime) searchArchived(ctx context.Context, chat *jsonx.Object, find *
 			}
 			end = page.Start
 		}
+	}
+	if file.Packed {
+		// Unpacked from its start on: the last message found is the newest.
+		cut, err := herdrtranscript.PackedLines(ctx, t.Path, archiveSearchBytes, func(line []byte) {
+			if !t.MayHoldMessage(line) || !find.mayMatch(line) {
+				return
+			}
+			if items, err := t.Parse(line, nil); err == nil {
+				if s, hit := find.newest(items); hit {
+					snippet, ok = s, true
+				}
+			}
+		})
+		return snippet, ok, cut && err == nil
 	}
 	cut, err := t.LinesBack(ctx, archiveSearchBytes, func(line []byte) bool {
 		if !t.MayHoldMessage(line) || !find.mayMatch(line) {

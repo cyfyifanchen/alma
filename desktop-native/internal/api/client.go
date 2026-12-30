@@ -8,11 +8,12 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/yetone/alma/desktop-native/internal/lazyre"
 )
 
 // Client talks to the Alma REST API (electron/server.ts). There is no auth;
@@ -25,6 +26,10 @@ type Client struct {
 	// big reads are revalidated (revalidate.go).
 	Remote bool
 
+	// repo is the repository inside a workspace its git calls are for
+	// (InRepo), "" for the workspace folder.
+	repo string
+
 	reval *revalidateCache // shared by copies of the Client (y1.go)
 }
 
@@ -33,15 +38,17 @@ func NewClient(base string) *Client {
 	return &Client{Base: strings.TrimRight(base, "/"), HTTP: &http.Client{Timeout: 60 * time.Second}, reval: &revalidateCache{}}
 }
 
-// Error is a non-2xx response ({"error": "..."}).
+// Error is a non-2xx response ({"error": "..."}). Code is the reason's name
+// when the server gives one ({"error": {"code", "message"}}).
 type Error struct {
 	Status  int
 	Message string
+	Code    string
 }
 
 // loopbackAPI is a URL a server writes for itself: its own /api/ route on
 // localhost, whatever port it runs on.
-var loopbackAPI = regexp.MustCompile(`(?i)^https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(/api/.*)$`)
+var loopbackAPI = lazyre.New(`(?i)^https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(/api/.*)$`)
 
 // Own is the address of u for this client. A remote server names its own
 // files (an uploaded image, a gallery-cache file) as http://localhost:port/api/…,
@@ -86,6 +93,7 @@ func (c *Client) doReq(ctx context.Context, method, path string, body, out any, 
 	if c == nil {
 		return fmt.Errorf("alma api: not connected (%s %s)", method, path)
 	}
+	path = c.inRepoPath(path)
 	var rd io.Reader
 	ctype := "application/json"
 	if rb, ok := body.(rawBody); ok {
@@ -132,19 +140,37 @@ func (c *Client) doReq(ctx context.Context, method, path string, body, out any, 
 		}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		var e struct {
-			Error string `json:"error"`
-		}
-		_ = json.Unmarshal(data, &e)
-		if e.Error == "" {
-			e.Error = strings.TrimSpace(string(data))
-		}
-		return &Error{Status: resp.StatusCode, Message: e.Error}
+		msg, code := parseAPIError(data)
+		return &Error{Status: resp.StatusCode, Message: msg, Code: code}
 	}
 	if out == nil || len(data) == 0 {
 		return nil
 	}
 	return json.Unmarshal(data, out)
+}
+
+// parseAPIError extracts a readable message, and the reason's code when there
+// is one, from non-2xx responses carrying either {"error":"..."} or
+// {"error":{"code":"...","message":"..."}}, falling back to the raw trimmed
+// body.
+func parseAPIError(data []byte) (msg, code string) {
+	var e struct {
+		Error json.RawMessage `json:"error"`
+	}
+	if json.Unmarshal(data, &e) == nil && len(e.Error) > 0 {
+		var s string
+		if json.Unmarshal(e.Error, &s) == nil && s != "" {
+			return s, ""
+		}
+		var obj struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		}
+		if json.Unmarshal(e.Error, &obj) == nil && obj.Message != "" {
+			return obj.Message, obj.Code
+		}
+	}
+	return strings.TrimSpace(string(data)), ""
 }
 
 // Threads lists sidebar threads (server order: favorites, pins, updatedAt).
@@ -291,11 +317,47 @@ func (c *Client) BranchThread(ctx context.Context, sourceID, targetMessageID str
 // BranchThreadTitled is BranchThread with the new thread's title ("" lets
 // the server name it).
 func (c *Client) BranchThreadTitled(ctx context.Context, sourceID, targetMessageID, title string) (*ThreadWithMessages, error) {
-	var out ThreadWithMessages
 	body := map[string]any{"targetMessageId": targetMessageID}
 	if title != "" {
 		body["title"] = title
 	}
+	return c.branchThread(ctx, sourceID, body)
+}
+
+// BranchSideChat branches a thread into a side chat beside it: a branch
+// marked with what it is beside, how much of it is copied, and run, whether
+// it may run commands (metadata.side; an older server leaves the mark out).
+func (c *Client) BranchSideChat(ctx context.Context, sourceID, targetMessageID, title string, run bool) (*ThreadWithMessages, error) {
+	return c.branchThread(ctx, sourceID, map[string]any{"targetMessageId": targetMessageID, "title": title, "side": map[string]any{"run": run}})
+}
+
+// SideChat is a row of GET /api/side-chats.
+type SideChat struct {
+	ID        string          `json:"id"`
+	Title     string          `json:"title"`
+	Parent    string          `json:"parent"`
+	Base      int             `json:"base"`
+	Run       bool            `json:"run"`
+	UpdatedAt string          `json:"updatedAt"`
+	SideChat  json.RawMessage `json:"sideChat"`
+}
+
+// SideChats is the side chats beside parent: a thread's ID, or
+// "agent:<host>:<session>". An older server has no such route (404).
+func (c *Client) SideChats(ctx context.Context, parent string) ([]SideChat, error) {
+	var out []SideChat
+	return out, c.do(ctx, http.MethodGet, "/api/side-chats?parent="+url.QueryEscape(parent), nil, &out)
+}
+
+// ThreadsByID is GET /api/threads?ids=…: those of ids that are there, the
+// ones no list shows too.
+func (c *Client) ThreadsByID(ctx context.Context, ids []string) ([]Thread, error) {
+	var out []Thread
+	return out, c.do(ctx, http.MethodGet, "/api/threads?ids="+url.QueryEscape(strings.Join(ids, ",")), nil, &out)
+}
+
+func (c *Client) branchThread(ctx context.Context, sourceID string, body map[string]any) (*ThreadWithMessages, error) {
+	var out ThreadWithMessages
 	if err := c.do(ctx, http.MethodPost, "/api/threads/"+url.PathEscape(sourceID)+"/branch", body, &out); err != nil {
 		return nil, err
 	}
@@ -508,6 +570,16 @@ type ThreadSearchResult struct {
 	Thread
 	MatchCount int       `json:"matchCount"`
 	Messages   []Message `json:"messages"`
+
+	// Hits are up to five of the matched messages, best first; empty for a
+	// thread found by its title alone.
+	Hits []ThreadSearchHit `json:"hits"`
+}
+
+// ThreadSearchHit is one matched message and the words around the match.
+type ThreadSearchHit struct {
+	MessageID string `json:"messageId"`
+	Snippet   string `json:"snippet"`
 }
 
 // SearchThreads is chatApiClient.searchThreads: the threads whose
@@ -518,7 +590,7 @@ func (c *Client) SearchThreads(ctx context.Context, q string) ([]ThreadSearchRes
 		return nil, nil
 	}
 	var out []ThreadSearchResult
-	return out, c.do(ctx, http.MethodGet, "/api/search/threads?q="+url.QueryEscape(q), nil, &out)
+	return out, c.do(ctx, http.MethodGet, "/api/search/threads?hits=5&q="+url.QueryEscape(q), nil, &out)
 }
 
 // FsEntry is a folder GET /api/fs/browse lists.

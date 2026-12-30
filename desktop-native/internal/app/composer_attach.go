@@ -55,6 +55,16 @@ func cmpMediaType(name string) string {
 		return "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 	case ".heic", ".heif", ".avif": // ux_heic.go: not in every system's table
 		return "image/" + ext[1:]
+	// The kinds every chat sees are named here, not by the system's table:
+	// on Windows that is the registry, where any program may write its own
+	// name for .svg (image/svg, image/svg-xml) and make it a picture to
+	// compress, which failed (X: @JcPu121734).
+	case ".svg", ".svgz":
+		return "image/svg+xml"
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	case ".png", ".gif", ".webp", ".bmp":
+		return "image/" + ext[1:]
 	}
 	if t := mime.TypeByExtension(ext); t != "" {
 		if i := strings.IndexByte(t, ';'); i >= 0 {
@@ -70,7 +80,7 @@ func cmpMediaType(name string) string {
 // reads; compressing it failed every one with "Failed to attach"
 // (Discord: fyqiao).
 func cmpBitmap(mt string) bool {
-	return strings.HasPrefix(mt, "image/") && mt != "image/svg+xml"
+	return strings.HasPrefix(mt, "image/") && !strings.HasPrefix(mt, "image/svg")
 }
 
 // cmpPickFiles is the paperclip: the system open panel, then processFile
@@ -137,7 +147,7 @@ func (a *App) cmpAddPath(key, path string) {
 		a.update(func() { a.showError(fmt.Sprintf("Failed to attach %q. Please try again.", name)) })
 		return
 	}
-	a.cmpAddImage(key, name, data, "image/jpeg", st.Size())
+	a.cmpAddImageOr(key, name, data, "image/jpeg", st.Size(), path)
 }
 
 // cmpAddImage is compressAndUploadImage: down to 2000×2000 at most (a
@@ -145,6 +155,14 @@ func (a *App) cmpAddPath(key, path string) {
 // mediaType is what the draft records (a drop says image/jpeg, a paste
 // keeps the clipboard's type).
 func (a *App) cmpAddImage(key, name string, data []byte, mediaType string, size int64) {
+	a.cmpAddImageOr(key, name, data, mediaType, size, "")
+}
+
+// cmpAddImageOr is cmpAddImage of the file at path ("": of no file). One
+// whose type says image and whose bytes nothing here can draw (a Photoshop
+// or CAD file, a format the system has no codec for) goes as a document,
+// like any other file, where it used to be refused.
+func (a *App) cmpAddImageOr(key, name string, data []byte, mediaType string, size int64, path string) {
 	cl := a.client
 	if cl == nil {
 		return
@@ -171,7 +189,17 @@ func (a *App) cmpAddImage(key, name string, data []byte, mediaType string, size 
 		}
 		parts, err := d1CompressSlices(data)
 		if err != nil {
-			fail() // not an image it can read: retrying would not help
+			if path == "" {
+				fail() // not an image it can read: retrying would not help
+				return
+			}
+			const doc = "application/octet-stream"
+			if a.rcRemote() || webFileUI {
+				a.rcAttachFile(key, path, name, doc, size) // its chip first: a held send waits for it
+				a.update(func() { a.cmpRemoveAtt(key, ph.id) })
+				return
+			}
+			a.update(func() { a.ux24Replace(key, ph, []*cmpAtt{{name: name, mediaType: doc, size: size, filePath: path}}) })
 			return
 		}
 		a.cmpUploadParts(cl, key, &ph, name, mt, size, parts)
@@ -370,7 +398,7 @@ func cmpFileSize(n int64) string {
 }
 
 // cmpFileGlyph is the white document glyph on the pink tile.
-var cmpFileGlyph = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 2l5 5h-5V4zM6 20V4h5v7h7v9H6z"/></svg>`))
+var cmpFileGlyph = svgLit(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 2l5 5h-5V4zM6 20V4h5v7h7v9H6z"/></svg>`)
 
 // cmpAttachments is PromptInputAttachments: the chips over the textarea.
 func (a *App) cmpAttachments(c *ui.Context, p *theme.Palette, key string) {
@@ -476,10 +504,10 @@ func cmpDataURLText(mt, text string) string {
 const cmpRadiusLg = 8.125 // rounded-lg
 
 // cmpZapFill is Zap with fill-current (Fast on).
-var cmpZapFill = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>`))
+var cmpZapFill = svgLit(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>`)
 
 // cmpSquareFill is Square with fill-current (the stop button).
-var cmpSquareFill = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"></rect></svg>`))
+var cmpSquareFill = svgLit(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"></rect></svg>`)
 
 // cmpDraftWithPath appends path to the draft, quoted when it has a space,
 // with a space on each side.

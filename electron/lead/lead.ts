@@ -59,6 +59,7 @@ const HERDR_AGENT_EFFORTS: Readonly<Record<string, { efforts: readonly string[];
     omp: { efforts: ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'], args: e => ['--thinking', e] },
     agy: { efforts: ['low', 'medium', 'high', 'xhigh', 'max'], args: e => ['--effort', e] },
     grok: { efforts: ['low', 'medium', 'high', 'xhigh'], args: e => ['--reasoning-effort', e] },
+    codebuddy: { efforts: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'], args: e => ['--effort', e] },
 };
 
 function resolveLeadEffort(agent: LeadAgent, effort: string | undefined): { effort?: string; herdrArgs: string[] } {
@@ -708,6 +709,7 @@ export class LeadService {
             children: string[];
             childItems: { ref: string; n: number; agent: LeadAgent; kind: 'alma' | 'herdr'; title: string; state: ChildState; open: LeadOpen }[];
         })[];
+        childThreads: string[];
     } {
         const leads = Object.values(this.store.leads)
             .filter(l => l.active || l.children.some(c => !c.archived))
@@ -741,7 +743,17 @@ export class LeadService {
                     }),
                 };
             });
-        return { leads };
+        // Every Alma chat some lead has as a thread, archived ones and those of
+        // a lead not listed above included: a client keeps them out of its
+        // unread list (postmortem 627).
+        const childThreads = new Set<string>();
+        for (const l of Object.values(this.store.leads)) {
+            for (const c of l.children) {
+                const p = parseRef(c.ref);
+                if (p?.kind === 'alma' && p.threadId && c.ref !== l.ref) childThreads.add(p.threadId);
+            }
+        }
+        return { leads, childThreads: [...childThreads] };
     }
 
     // ── Children ─────────────────────────────────────────────────────
@@ -832,7 +844,7 @@ export class LeadService {
         const isolated = b.isolated === true;
         let agent: LeadAgent;
         if (b.agent !== undefined) {
-            if (!isAgent(b.agent)) throw new LeadError(400, 'agent is alma, claude, codex, pi, omp, amp, opencode, devin, agy or grok');
+            if (!isAgent(b.agent)) throw new LeadError(400, 'agent is alma, claude, codex, pi, omp, amp, opencode, devin, hermes, agy, grok or codebuddy');
             agent = b.agent;
         } else if (isolated && !cwd && !workspace && !computer) {
             agent = 'alma';
@@ -930,7 +942,7 @@ export class LeadService {
             const o = r.body as { result?: { pane_id?: string }; error?: { message?: string } } | null;
             if (o?.result?.pane_id) return o.result.pane_id;
             const msg = o?.error?.message ?? `HTTP ${r.status}`;
-            const m = /--pane (\S+)/.exec(msg);
+            const m = /--pane ([^\s`]+)/.exec(msg);
             if (m) return m[1];
             throw new LeadError(r.status >= 400 ? r.status : 502, `${computer.label}: ${msg}`);
         }
@@ -945,7 +957,7 @@ export class LeadService {
             const msg = err instanceof Error ? err.message : String(err);
             // A chat that opened but stopped at its trust or sign-in screen is
             // still the thread: it needs the user.
-            const m = /--pane (\S+)/.exec(msg);
+            const m = /--pane ([^\s`]+)/.exec(msg);
             if (m) return m[1];
             const opened = [...(this.snapPanes()?.entries() ?? [])].filter(([id, p]) => !before.has(id) && (!p.agent || p.agent === body.agent));
             if (opened.length === 1) return opened[0][0];
@@ -1655,7 +1667,7 @@ export class LeadService {
     async handoff(b: Record<string, unknown>): Promise<{ target: LinkRef; child: ChildView | null }> {
         const { ref: fromRef, p: fromP } = this.ref(b.from, 'from');
         const to = (b.to && typeof b.to === 'object' ? b.to : {}) as Record<string, unknown>;
-        if (!isAgent(to.agent)) throw new LeadError(400, 'to.agent is alma, claude, codex, pi, omp, amp, opencode, devin, agy or grok');
+        if (!isAgent(to.agent)) throw new LeadError(400, 'to.agent is alma, claude, codex, pi, omp, amp, opencode, devin, hermes, agy, grok or codebuddy');
         const agent = to.agent;
         const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
         const computer = await this.findComputer(to.computer);

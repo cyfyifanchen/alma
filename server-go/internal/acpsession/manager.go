@@ -57,9 +57,16 @@ type SessionConfig struct {
 	// SpawnCwd is where the process starts when that is not Cwd (an SSH
 	// project's ssh).
 	SpawnCwd string
+	// StdinFirst is what the process reads before the protocol: an SSH
+	// project's agent's environment.
+	StdinFirst string
 	// AdditionalDirectories are the project's additional folders, the
 	// session's additionalDirectories.
 	AdditionalDirectories []string
+	// Ephemeral asks Codex not to save the session under ~/.codex/sessions
+	// (EphemeralFromSettings). Part of the agent's identity: switched, the
+	// thread's next turn opens a new session with the history Alma has.
+	Ephemeral bool
 	// CompactWindow is the Context Window set on the model, for any agent:
 	// past it Alma compacts the session (g_compactguard.go). Not part of
 	// the agent's identity (sameAgent).
@@ -118,6 +125,15 @@ type Session struct {
 	// ctxUsed is the agent's last usage_update.used (g_compactguard.go).
 	ctxUsed   int
 	ctxUsedOK bool
+	// liveCtxUsed is the latest matching main-session usage_update.used (never a child's).
+	liveCtxUsed int
+}
+
+// LiveContextUsed returns the latest matching main-session usage_update.used.
+func (s *Session) LiveContextUsed() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.liveCtxUsed
 }
 
 // CurrentModelID is Alma's id of the model the session runs.
@@ -142,6 +158,8 @@ type SpawnRequest struct {
 	// the new agent picks it up (session/resume or session/load) rather
 	// than starting over.
 	ResumeSessionID string
+	// ResumeSystem is the system prompt that session had.
+	ResumeSystem string
 }
 
 // ManagerDeps are the manager's effects; tests fake them.
@@ -191,6 +209,7 @@ type ManagerDeps struct {
 // next agent resumes it.
 type parkedSession struct {
 	id                   string
+	system               string // the system prompt it had
 	threadID, providerID string
 	cfg                  SessionConfig
 	at                   time.Time
@@ -201,6 +220,12 @@ const maxParked = 256
 
 // sessionIDer is an Agent that knows its ACP session id.
 type sessionIDer interface{ AgentSessionID() string }
+
+// systemPrompter is an Agent that knows the system prompt its session had.
+type systemPrompter interface{ SessionSystemPrompt() string }
+
+// ephemeralAgent is an Agent that knows its session is not saved.
+type ephemeralAgent interface{ SessionEphemeral() bool }
 
 // Manager is ACPSessionManager's lifecycle half.
 type Manager struct {
@@ -278,12 +303,16 @@ func envJSON(m map[string]*string) string {
 }
 
 func (c SessionConfig) sameAgent(o SessionConfig) bool {
-	return c.Cwd == o.Cwd && envJSON(c.APIProviderEnv) == envJSON(o.APIProviderEnv) &&
+	return c.Cwd == o.Cwd && c.Ephemeral == o.Ephemeral && envJSON(c.APIProviderEnv) == envJSON(o.APIProviderEnv) &&
 		strings.Join(c.AdditionalDirectories, "\x00") == strings.Join(o.AdditionalDirectories, "\x00")
 }
 
+// stoppedPromptWait is how long a turn sent after Stop waits for the stopped
+// prompt to end in the agent before a fresh agent takes over.
+var stoppedPromptWait = 3 * time.Second
+
 // GetOrCreate is getOrCreateSession: the thread's agent for providerID,
-// reused unless its cwd or API-provider env changed.
+// reused unless its cwd, API-provider env or Ephemeral changed.
 func (m *Manager) GetOrCreate(threadID, providerID string, cfg SessionConfig) (*Session, error) {
 	key := SessionKey(threadID, providerID)
 	m.mu.Lock()
@@ -298,11 +327,12 @@ func (m *Manager) GetOrCreate(threadID, providerID string, cfg SessionConfig) (*
 			cfg.CompactionMark = pre.Config.CompactionMark
 		}
 	}
-	var claudeEnv map[string]string
-	if pre == nil || !pre.Config.sameAgent(cfg) || pre.secretsStamp != stamp {
-		claudeEnv = m.d.ClaudeExecutableEnv(cfg.Command, cfg.Args, cfg.APIProviderEnv)
+	// Send right after Stop: the agent is most often still ending the stopped
+	// prompt. Replacing it at once lost its context, its cache and its
+	// background tasks, so it gets a moment first.
+	if pre != nil && pre.Guard != nil && pre.secretsStamp == stamp && pre.Config.sameAgent(cfg) {
+		pre.Guard.waitCancelled(stoppedPromptWait)
 	}
-
 	m.mu.Lock()
 	if ex := m.sessions[key]; ex != nil {
 		secretsChanged := ex.secretsStamp != stamp
@@ -312,7 +342,10 @@ func (m *Manager) GetOrCreate(threadID, providerID string, cfg SessionConfig) (*
 		// Alma compacted the thread since the agent started: the agent's own
 		// history is the one that was too long.
 		compacted := ex.Config.CompactionMark != cfg.CompactionMark
-		if ex.Config.sameAgent(cfg) && !secretsChanged && !overWindow && !compacted {
+		stopping := ex.Guard != nil && ex.Guard.cancelledInflight()
+		agent, isModel := ex.Agent.(*ModelAgent)
+		disconnected := isModel && agent.disconnected()
+		if ex.Config.sameAgent(cfg) && !secretsChanged && !overWindow && !compacted && !stopping && !disconnected {
 			ex.mu.Lock()
 			ex.lastActiveAt = m.d.Now()
 			ex.mu.Unlock()
@@ -326,16 +359,22 @@ func (m *Manager) GetOrCreate(threadID, providerID string, cfg SessionConfig) (*
 		if compacted {
 			m.d.Log("[ACP] Alma compacted the thread; starting a fresh session with the compacted history (%s)", key)
 		}
+		if stopping {
+			m.d.Log("[ACP] The stopped prompt is still running in the agent; starting a fresh one (%s)", key)
+		}
+		if disconnected {
+			m.d.Log("[ACP] The agent's connection is closed; starting it again (%s)", key)
+		}
 		if secretsChanged {
 			m.d.Log("[ACP] Injected secrets changed, recreating session (%s)", key)
 		}
 		if !ex.Config.sameAgent(cfg) {
-			m.d.Log("[ACP] CWD or API provider env changed, recreating session (%s)", key)
+			m.d.Log("[ACP] CWD, API provider env or temporary mode changed, recreating session (%s)", key)
 		}
 		m.dropLocked(key, ex)
+		m.d.RemoveTurnFile(ex.TurnFile)
 		m.mu.Unlock()
 		m.disposeSession(ex, false)
-		m.d.RemoveTurnFile(ex.TurnFile)
 	} else {
 		m.mu.Unlock()
 	}
@@ -349,7 +388,7 @@ func (m *Manager) GetOrCreate(threadID, providerID string, cfg SessionConfig) (*
 	for k, v := range m.d.Host.BuildAcpEnv(cfg.Command, cfg.APIProviderEnv, cfg.Args) {
 		env[k] = v
 	}
-	for k, v := range claudeEnv {
+	for k, v := range m.d.ClaudeExecutableEnv(cfg.Command, cfg.Args, cfg.APIProviderEnv) {
 		env[k] = v
 	}
 	alma := cfg.RequestThreadID
@@ -361,13 +400,13 @@ func (m *Manager) GetOrCreate(threadID, providerID string, cfg SessionConfig) (*
 	for k, v := range ThreadEnv(alma, turnFile, m.d.APIPort) {
 		env[k] = v
 	}
-	resume := m.unparkFor(key, cfg)
+	resume, resumeSystem := m.unparkFor(key, cfg)
 	if resume != "" {
 		m.d.Log("[ACP] Resuming reaped session %s for thread %s, provider %s (command %s)", resume, threadID, providerID, cfg.Command)
 	} else {
 		m.d.Log("[ACP] Creating new session for thread %s, provider %s (command %s)", threadID, providerID, cfg.Command)
 	}
-	agent, err := m.d.Spawn(SpawnRequest{Key: key, Command: cfg.Command, Args: cfg.Args, Cwd: cfg.Cwd, Env: env, Config: cfg, ResumeSessionID: resume})
+	agent, err := m.d.Spawn(SpawnRequest{Key: key, Command: cfg.Command, Args: cfg.Args, Cwd: cfg.Cwd, Env: env, Config: cfg, ResumeSessionID: resume, ResumeSystem: resumeSystem})
 	if err != nil {
 		m.d.RemoveTurnFile(turnFile)
 		return nil, err
@@ -408,6 +447,12 @@ func (m *Manager) RecordLinkedProviderModels(linkedID, targetModelID string, pas
 
 // Prompt runs one prompt turn under the Stop guard (guardAcpModel).
 func (m *Manager) Prompt(ctx context.Context, s *Session, sessionID string, prompt func() (any, error)) (any, error) {
+	m.mu.Lock()
+	current := s != nil && m.sessions[s.Key] == s
+	m.mu.Unlock()
+	if !current {
+		return nil, context.Canceled
+	}
 	var tid, mid string
 	if m.d.TurnContext != nil {
 		tid, mid = m.d.TurnContext(ctx)
@@ -421,6 +466,11 @@ func (m *Manager) Prompt(ctx context.Context, s *Session, sessionID string, prom
 func (m *Manager) hooks(s *Session) TurnHooks {
 	return TurnHooks{
 		OnPromptStart: func() {
+			m.mu.Lock()
+			if m.sessions[s.Key] != s {
+				m.mu.Unlock()
+				return
+			}
 			s.mu.Lock()
 			s.activePrompts++
 			s.lastActiveAt = m.d.Now()
@@ -440,6 +490,7 @@ func (m *Manager) hooks(s *Session) TurnHooks {
 			}
 			s.mu.Unlock()
 			m.d.WriteTurnState(s.TurnFile, TurnStateFor(s.AlmaThreadID, tid, mid))
+			m.mu.Unlock()
 			go func() {
 				r.tree = m.readAgentTree(s)
 				close(r.done)
@@ -455,7 +506,11 @@ func (m *Manager) hooks(s *Session) TurnHooks {
 			}
 			s.mu.Unlock()
 			if done {
-				m.d.WriteTurnState(s.TurnFile, TurnState{ThreadID: s.AlmaThreadID})
+				m.mu.Lock()
+				if m.sessions[s.Key] == s {
+					m.d.WriteTurnState(s.TurnFile, TurnState{ThreadID: s.AlmaThreadID})
+				}
+				m.mu.Unlock()
 			}
 			m.ReapIdle(m.d.Now())
 		},
@@ -557,11 +612,22 @@ func agentSessionID(s *Session) string {
 	return ""
 }
 
-// park remembers a reaped session's agent session id for its key.
-func (m *Manager) park(s *Session, id string, now time.Time) {
+func agentSystemPrompt(s *Session) string {
+	if a, ok := s.Agent.(systemPrompter); ok {
+		return strings.Clone(a.SessionSystemPrompt())
+	}
+	return ""
+}
+
+// park remembers a reaped session's agent session id, and the system prompt
+// it had, for its key. One the agent didn't save ended with it.
+func (m *Manager) park(s *Session, id, system string, now time.Time) {
 	// One past the window with no compact command is not resumed: the next
 	// turn starts afresh (g_compactguard.go).
 	if id == "" || s.needsFresh(s.Config) {
+		return
+	}
+	if a, ok := s.Agent.(ephemeralAgent); ok && a.SessionEphemeral() {
 		return
 	}
 	m.mu.Lock()
@@ -569,7 +635,13 @@ func (m *Manager) park(s *Session, id string, now time.Time) {
 	if m.sessions[s.Key] != nil {
 		return // a new agent took the key meanwhile
 	}
-	m.parked[s.Key] = parkedSession{id: id, threadID: s.ThreadID, providerID: s.ProviderID, cfg: s.Config, at: now}
+	for _, p := range m.parked {
+		if p.system == system { // most threads of a provider share one text
+			system = p.system
+			break
+		}
+	}
+	m.parked[s.Key] = parkedSession{id: id, system: system, threadID: s.ThreadID, providerID: s.ProviderID, cfg: s.Config, at: now}
 	for len(m.parked) > maxParked {
 		oldest := ""
 		for k, p := range m.parked {
@@ -581,20 +653,20 @@ func (m *Manager) park(s *Session, id string, now time.Time) {
 	}
 }
 
-// unparkFor takes key's parked session id when it ran the same agent
-// (command, cwd, API-provider env); "" otherwise.
-func (m *Manager) unparkFor(key string, cfg SessionConfig) string {
+// unparkFor takes key's parked session id, and the system prompt it had,
+// when it ran the same agent (command, cwd, API-provider env); "" otherwise.
+func (m *Manager) unparkFor(key string, cfg SessionConfig) (id, system string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	p, ok := m.parked[key]
 	if !ok {
-		return ""
+		return "", ""
 	}
 	delete(m.parked, key)
 	if p.cfg.Command != cfg.Command || !p.cfg.sameAgent(cfg) || p.cfg.CompactionMark != cfg.CompactionMark {
-		return ""
+		return "", ""
 	}
-	return p.id
+	return p.id, p.system
 }
 
 // unpark forgets the parked sessions match picks (a thread deleted, a
@@ -640,10 +712,14 @@ func (m *Manager) disposeSession(s *Session, immediate bool) {
 
 func (m *Manager) dispose(s *Session, immediate bool) {
 	m.mu.Lock()
+	if m.sessions[s.Key] != s {
+		m.mu.Unlock()
+		return
+	}
 	m.dropLocked(s.Key, s)
+	m.d.RemoveTurnFile(s.TurnFile)
 	m.mu.Unlock()
 	m.disposeSession(s, immediate)
-	m.d.RemoveTurnFile(s.TurnFile)
 }
 
 func (m *Manager) ensureReaper() {
@@ -781,10 +857,10 @@ func (m *Manager) ReapIdle(now time.Time) []string {
 			note = ", over idle cap"
 		}
 		m.d.Log("[ACP] Reaping idle agent %s (idle %ds%s)", e.s.Key, int(idleFor.Round(time.Second)/time.Second), note)
-		id := agentSessionID(e.s) // before dispose: cleanup forgets it
+		id, system := agentSessionID(e.s), agentSystemPrompt(e.s) // before dispose: cleanup forgets them
 		m.disposeSession(e.s, false)
 		m.d.RemoveTurnFile(e.s.TurnFile)
-		m.park(e.s, id, now)
+		m.park(e.s, id, system, now)
 		reaped = append(reaped, e.s.Key)
 	}
 	return reaped
@@ -872,6 +948,7 @@ func (m *Manager) Get(threadID, providerID string) *Session {
 	defer m.mu.Unlock()
 	return m.sessions[SessionKey(threadID, providerID)]
 }
+
 // CancelForSteer sends a soft session/cancel to any active session for
 // threadID that has a prompt in flight, without disposing the agent if it
 // ignores cancellation.
@@ -1003,4 +1080,21 @@ func IdleLimitsFromSettings(raw []byte) (time.Duration, int) {
 	}
 	mins := num(v.Chat.Timeout, MinIdleTimeoutMinutes, MaxIdleTimeoutMinutes)
 	return time.Duration(mins) * time.Minute, num(v.Chat.MaxIdle, MinMaxIdleSessions, MaxMaxIdleSessions)
+}
+
+// EphemeralFromSettings reads the scenes whose Codex sessions are not saved
+// under ~/.codex/sessions from the app settings JSON: the user's chats
+// (chat.codexEphemeralChats) and the runs Alma starts on a schedule
+// (chat.codexEphemeralScheduled). Unset is off: saved, as ever.
+func EphemeralFromSettings(raw []byte) (chats, scheduled bool) {
+	var v struct {
+		Chat struct {
+			Chats     any `json:"codexEphemeralChats"`
+			Scheduled any `json:"codexEphemeralScheduled"`
+		} `json:"chat"`
+	}
+	if json.Unmarshal(raw, &v) != nil {
+		return false, false
+	}
+	return v.Chat.Chats == true, v.Chat.Scheduled == true
 }

@@ -6,7 +6,6 @@ package app
 
 import (
 	"fmt"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/yetone/alma/desktop-native/internal/api"
 	"github.com/yetone/alma/desktop-native/internal/i18n"
+	"github.com/yetone/alma/desktop-native/internal/lazyre"
 	"github.com/yetone/alma/desktop-native/internal/theme"
 )
 
@@ -92,8 +92,8 @@ func (a *App) msgLoadTrace(id string) {
 }
 
 var (
-	msgReasonLength = regexp.MustCompile(`^(length|max_tokens|MAX_TOKENS)$`)
-	msgReasonFilter = regexp.MustCompile(`^(content_filter|SAFETY|RECITATION)$`)
+	msgReasonLength = lazyre.New(`^(length|max_tokens|MAX_TOKENS)$`)
+	msgReasonFilter = lazyre.New(`^(content_filter|SAFETY|RECITATION)$`)
 )
 
 // msgFmtTok is fmtTok: 1480 → "1.5k".
@@ -261,9 +261,9 @@ func msgTraceReason(p *theme.Palette, reason string) (string, ui.Color, bool) {
 }
 
 var (
-	msgMdMarks = regexp.MustCompile("\\*\\*|__|`+")
-	msgMdLead  = regexp.MustCompile(`(?m)^\s*(#{1,6}\s+|>\s*|[-*+]\s+)`)
-	msgSpaces  = regexp.MustCompile(`\s+`)
+	msgMdMarks = lazyre.New("\\*\\*|__|`+")
+	msgMdLead  = lazyre.New(`(?m)^\s*(#{1,6}\s+|>\s*|[-*+]\s+)`)
+	msgSpaces  = lazyre.New(`\s+`)
 )
 
 // msgTracePreview is a step's text as a line of prose: the markdown marks
@@ -488,5 +488,21 @@ func msgDialog(c *ui.Context, p *theme.Palette, key string, pres *presence, open
 				ui.Scroll(c.Key("scroll")).Shrink(1).MinHeight(0).Children(fn)
 			})
 		})
+	})
+}
+
+// teamRadio is RadioGroupItem: size-4 rounded-full border-input
+// shadow-xs, a size-2 fill-primary dot when checked.
+func teamRadio(c *ui.Context, p *theme.Palette, on bool) ui.Element {
+	r := ui.Box(c).Size(13, 13).Radius(6.5).Border(1, p.Input).
+		Justify(ui.Center).AlignItems(ui.Center).Shrink(0)
+	if p.Dark {
+		r.Background(p.Input.Alpha(0.3))
+	}
+	return r.Children(func() {
+		if on {
+			// lucide Circle r=10 with its 2px stroke, at size-2.
+			ui.Box(c).Size(5.96, 5.96).Radius(2.98).Background(p.Primary)
+		}
 	})
 }

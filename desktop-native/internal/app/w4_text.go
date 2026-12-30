@@ -5,7 +5,6 @@ package app
 // the reference label, and the live-turn test behind Delete.
 
 import (
-	"regexp"
 	"strings"
 	"time"
 
@@ -13,14 +12,14 @@ import (
 
 	"github.com/yetone/alma/desktop-native/internal/api"
 	"github.com/yetone/alma/desktop-native/internal/i18n"
+	"github.com/yetone/alma/desktop-native/internal/lazyre"
 	"github.com/yetone/alma/desktop-native/internal/theme"
 )
 
 // w4CopyButton is the toolbar's Copy: the plain text, completion answer
 // included, and no button at all when there is none (canCopy).
 func (a *App) w4CopyButton(c *ui.Context, p *theme.Palette, btn ghostIcon, m *api.Message) {
-	txt := n3aPlainText(m)
-	if strings.TrimSpace(txt) == "" {
+	if !n3aHasText(m) {
 		return
 	}
 	copied := a.copiedMsg == m.ID && c.Now().Before(a.copiedUntil)
@@ -36,19 +35,19 @@ func (a *App) w4CopyButton(c *ui.Context, p *theme.Palette, btn ghostIcon, m *ap
 		}
 	}
 	if cb.build(c, p, icon, i18n.T("chat.messageMenu.copy", "Copy")).Clicked() {
-		c.WriteClipboard(txt)
+		c.WriteClipboard(n3aPlainText(m))
 		a.copiedMsg, a.copiedUntil = m.ID, c.Now().Add(1500*time.Millisecond)
 	}
 }
 
 var (
-	w4AppshotRe = regexp.MustCompile(`\s*<appshot\b[^>]*>[\s\S]*?</appshot>\s*`)
-	w4PickedRe  = regexp.MustCompile(`\s*<picked-element\b[^>]*>[\s\S]*?</picked-element>\s*`)
-	w4NewlineRe = regexp.MustCompile(`\n{3,}`)
+	w4AppshotRe = lazyre.New(`\s*<appshot\b[^>]*>[\s\S]*?</appshot>\s*`)
+	w4PickedRe  = lazyre.New(`\s*<picked-element\b[^>]*>[\s\S]*?</picked-element>\s*`)
+	w4NewlineRe = lazyre.New(`\n{3,}`)
 )
 
 // w4StripBlocks is stripAppshotBlocks / stripElementPickBlocks.
-func w4StripBlocks(s string, re *regexp.Regexp) string {
+func w4StripBlocks(s string, re *lazyre.Regexp) string {
 	s = re.ReplaceAllString(s, "\n")
 	return strings.TrimSpace(w4NewlineRe.ReplaceAllString(s, "\n\n"))
 }

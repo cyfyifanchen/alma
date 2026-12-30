@@ -96,8 +96,7 @@ func (a *App) msgPtcLive(c *ui.Context, p *theme.Palette, callID string) {
 		return
 	}
 	ui.Column(c).Padding(6.5, 13, 0, 13).Gap(3.25).Children(func() {
-		ui.Text(c, strings.ToUpper(msgCallsLabel(len(calls)))).FontSize(11).LineHeight(1.4).FontWeight(500).
-			LetterSpacing(11 * .025).TextColor(p.MutedForeground.Alpha(.6)).Unselectable()
+		mgLabelText(c, p, msgCallsLabel(len(calls))).Unselectable()
 		a.msgPtcList(c, p, "live:"+callID, calls)
 	})
 }
@@ -134,6 +133,7 @@ func (a *App) msgPtcRow(c *ui.Context, p *theme.Palette, key string, k *msgPtcCa
 		b.Background(rowHover(p))
 	}
 	if has && b.Clicked() {
+		a.w5FloorLetGo(c)
 		s.open[key] = !open
 	}
 	b.Children(func() {
@@ -175,7 +175,7 @@ func (a *App) msgPtcRow(c *ui.Context, p *theme.Palette, key string, k *msgPtcCa
 				lang = "json"
 			}
 			ui.Column(c.Key(label)).Gap(1.625).Children(func() {
-				ui.Text(c, strings.ToUpper(label)).FontSize(10).LineHeight(1.4).LetterSpacing(10 * .025).TextColor(p.MutedForeground.Alpha(.6)).Unselectable()
+				mgLabelText(c, p, label).Unselectable()
 				ui.Column(c).Radius(radiusXs).Border(1, p.Muted).Background(p.Muted.Alpha(.4)).Clip().Children(func() {
 					ui.Scroll(c).MaxHeight(156).Children(func() { markdown.View(c, msgFence(code, lang), &md.code) })
 				})
@@ -259,6 +259,7 @@ func (a *App) msgScriptResult(c *ui.Context, p *theme.Palette, pt *api.Part, r *
 					fgc = p.Foreground
 				}
 				if b.Clicked() {
+					a.w5FloorLetGo(c)
 					s.open[key] = !show
 				}
 				b.Children(func() {

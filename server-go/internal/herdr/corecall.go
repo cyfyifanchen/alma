@@ -7,12 +7,12 @@ import (
 	"log"
 	"math"
 	"os"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 )
 
 // The old herdr's methods on hc's terminals and Herdr.app's window
@@ -96,7 +96,7 @@ func asRPCError(err error) (*RPCError, bool) {
 	return e, ok
 }
 
-var layoutConflict = regexp.MustCompile(`version|conflict|stale`)
+var layoutConflict = lazyre.New(`version|conflict|stale`)
 
 // docOf is the layout doc's value, {spaces: []} when there is none, with
 // spaces always there.
@@ -255,7 +255,7 @@ func targetOf(m *jsonx.Object) string {
 	return t
 }
 
-var wslTarget = regexp.MustCompile(`^wsl\.exe -d ([\w.-]+) -e sh -c$`)
+var wslTarget = lazyre.New(`^wsl\.exe -d ([\w.-]+) -e sh -c$`)
 
 // hostFolder is hostFolder: a terminal's folder as a new shell here takes
 // it; a WSL distro's /home/u is \\wsl.localhost\<distro>\home\u.
@@ -266,9 +266,8 @@ func (s *CoreSource) hostFolder(t *jsonx.Object) string {
 		return cwd
 	}
 	m := s.machineTarget(func(m *jsonx.Object) bool { return val(m, "name") == machine })
-	d := wslTarget.FindStringSubmatch(targetOf(m))
-	if d != nil && strings.HasPrefix(cwd, "/") {
-		return `\\wsl.localhost\` + d[1] + strings.ReplaceAll(cwd, "/", `\`)
+	if d := wslDistroOf(m); d != "" && strings.HasPrefix(cwd, "/") {
+		return wslUnc(d, cwd)
 	}
 	return cwd
 }
@@ -323,6 +322,78 @@ func (s *CoreSource) findTab(id string) (space, tab *jsonx.Object, err error) {
 	return space, obj("id", want, "name", nil, "root", obj("children", children)), nil
 }
 
+// listedTabs is listedTabs: puts the tabs only space's terminals name into
+// the window's spaces, in the order the snapshot shows them, when want is one
+// of them. Another computer's terminals are in no window, so the name or the
+// place such a tab was given had nowhere to go: the call said ok and changed
+// nothing (GitHub: #950).
+func (s *CoreSource) listedTabs(space *jsonx.Object, want string) (func(spaces []any) []any, error) {
+	spaceID, _ := strAt(space, "id")
+	tabs, _ := val(space, "tabs").([]any)
+	laidOut, ids := map[string]bool{}, map[string]bool{}
+	for _, v := range tabs {
+		t := objOf(v)
+		id, _ := val(t, "id").(string)
+		ids[id] = true
+		for _, a := range terminalsIn(val(t, "root"), nil) {
+			laidOut[a] = true
+		}
+	}
+	if spaceID == "" || ids[want] {
+		return func(spaces []any) []any { return spaces }, nil
+	}
+	live, err := s.liveTerminals()
+	if err != nil {
+		return nil, err
+	}
+	var order []string
+	blocks := map[string][]any{}
+	for _, t := range live {
+		label, _ := labelOf(t, SpaceLabel)
+		id, _ := labelOf(t, TabLabel)
+		a := addressOf(t)
+		if id == "" {
+			id = "new-" + a
+		}
+		if label != spaceID || laidOut[a] || ids[id] {
+			continue
+		}
+		if blocks[id] == nil {
+			order = append(order, id)
+		}
+		blocks[id] = append(blocks[id], obj("id", "p"+s.newHex(), "type", "block", "content", obj("terminal", a)))
+	}
+	return func(spaces []any) []any {
+		var sp *jsonx.Object
+		for _, v := range spaces {
+			if o := objOf(v); o != nil && val(o, "id") == spaceID {
+				sp = o
+				break
+			}
+		}
+		if sp == nil {
+			// Herdr.app reads both as strings.
+			folder, _ := strAt(space, "folder")
+			name, _ := strAt(space, "name")
+			sp = obj("id", spaceID, "folder", folder, "name", name)
+			spaces = append(spaces, sp)
+		}
+		tabs, _ := val(sp, "tabs").([]any)
+		has := map[string]bool{}
+		for _, v := range tabs {
+			id, _ := val(objOf(v), "id").(string)
+			has[id] = true
+		}
+		for _, id := range order {
+			if !has[id] {
+				tabs = append(tabs, obj("id", id, "name", "", "root", obj("id", id, "type", "row", "children", blocks[id])))
+			}
+		}
+		sp.Set("tabs", tabs)
+		return spaces
+	}, nil
+}
+
 // appRunning is appRunning: whether Herdr.app is open, when it adds and
 // removes tabs for the terminals itself.
 func (s *CoreSource) appRunning() bool {
@@ -360,12 +431,35 @@ func (s *CoreSource) terminal(id string) (*jsonx.Object, error) {
 	if t == nil {
 		t = jsonx.NewObject()
 	}
+	if MachineOf(addressOf(t)) == "" {
+		s.followAgentFolders([]*jsonx.Object{t})
+	}
+	return t, nil
+}
+
+// shellNow is terminal(id) for whoever asks whether an agent still runs in
+// it: without the status of one that is gone, which hc keeps and only the
+// list dropped (CoreStatus.DropLeftStatus). A restart that quit its agent was
+// told it is still there, waited, and was then refused its shell: "is not an
+// available shell: agy is running" (X: @JingDi21, GitHub: #242). On Windows
+// that is the process list's to say; fresh asks for a new one now rather than
+// every few seconds.
+func (s *CoreSource) shellNow(id string, fresh bool) (*jsonx.Object, error) {
+	t, err := s.terminal(id)
+	if err != nil {
+		return nil, err
+	}
+	if statusAtShell(t) && liveLocal(t) && shellMayHoldAgent(s.opts.Windows, t) {
+		s.awaitProcessList(fresh)
+	}
+	s.Status.DropLeftStatus([]*jsonx.Object{t})
 	return t, nil
 }
 
 // tabCreateTarget resolves a space's remote ssh machine (if any) and effective
-// folder in a single terminal.list call, matching core-source.ts tabCreateTarget.
-func (s *CoreSource) tabCreateTarget(space *jsonx.Object) (far, farCwd string, isFar bool, folder string) {
+// folder in a single terminal.list call, matching core-source.ts tabCreateTarget;
+// terms are the space's terminals, in the window's order.
+func (s *CoreSource) tabCreateTarget(space *jsonx.Object) (far, farCwd string, isFar bool, folder string, terms []*jsonx.Object) {
 	spaceID, _ := strAt(space, "id")
 	live, _ := s.liveTerminals()
 	byAddr := make(map[string]*jsonx.Object, len(live))
@@ -405,7 +499,7 @@ func (s *CoreSource) tabCreateTarget(space *jsonx.Object) (far, farCwd string, i
 	if firstLabeled == nil && len(ordered) == 0 {
 		// Emptied by its last tab's closing: no terminal says where it is.
 		if name, dir := keptMachine(space); name != "" {
-			return name, dir, true, dir
+			return name, dir, true, dir, nil
 		}
 	}
 	if firstLabeled != nil {
@@ -417,11 +511,92 @@ func (s *CoreSource) tabCreateTarget(space *jsonx.Object) (far, farCwd string, i
 		}
 	}
 	folder, _ = resolveSpaceFolder(space, ordered, s.home)
-	return far, farCwd, isFar, folder
+	return far, farCwd, isFar, folder, ordered
 }
 
-var wslGuestRe = regexp.MustCompile(`(?i)^[\\/]{2}(?:wsl\.localhost|wsl\$)[\\/]([^\\/]+)(?:[\\/](.*))?$`)
-var slashes = regexp.MustCompile(`[\\/]+`)
+// wslFolder is cwd as openShellParams takes it on Windows, for a new tab
+// beside these terminals: a WSL workspace's folder is /home/u to hc, and to
+// the clients that send it back, so nothing in it says which distro it is in
+// and Windows' own shell was started there: "cannot start pwsh.exe: (os error
+// 267)" (Discord: -。-). It is the distro of the terminal in that folder, else
+// of the space's first one in WSL; with no terminals left, the one kept by
+// keptSpace. No cwd is where the first terminal is, when that is in WSL.
+func (s *CoreSource) wslFolder(space *jsonx.Object, terms []*jsonx.Object, cwd string) string {
+	if !s.opts.Windows || (cwd != "" && (!strings.HasPrefix(cwd, "/") || strings.HasPrefix(cwd, "//"))) {
+		return cwd
+	}
+	distro := ""
+	if len(terms) == 0 {
+		distro = keptDistro(space)
+	}
+	known := map[string]string{}
+	for i, t := range terms {
+		name := MachineOf(addressOf(t))
+		if name == "" {
+			continue
+		}
+		d, asked := known[name]
+		if !asked {
+			d = wslDistroOf(s.machineTarget(func(m *jsonx.Object) bool { return val(m, "name") == name }))
+			known[name] = d
+		}
+		if d == "" {
+			continue
+		}
+		at := coreTerminalFolder(t, s.home)
+		if cwd == "" {
+			if i == 0 && strings.HasPrefix(at, "/") {
+				return wslUnc(d, at)
+			}
+			return cwd
+		}
+		if distro == "" {
+			distro = d
+		}
+		if sameSnapPath(at, cwd) {
+			distro = d
+			break
+		}
+	}
+	if distro == "" || cwd == "" {
+		return cwd
+	}
+	return wslUnc(distro, cwd)
+}
+
+// WslFolder is wslFolder for a folder asked for on its own, a new workspace's
+// or a worktree's repository: the distro of any terminal in it, else the first
+// one that is in WSL, else one hc knows. A folder starting with / is in some
+// distro: Windows has none.
+func (s *CoreSource) WslFolder(cwd string) string {
+	if !s.opts.Windows || !strings.HasPrefix(cwd, "/") || strings.HasPrefix(cwd, "//") {
+		return cwd
+	}
+	live, _ := s.liveTerminals()
+	if at := s.wslFolder(nil, live, cwd); at != cwd {
+		return at
+	}
+	if d := wslDistroOf(s.machineTarget(func(m *jsonx.Object) bool { return wslDistroOf(m) != "" })); d != "" {
+		return wslUnc(d, cwd)
+	}
+	return cwd
+}
+
+// wslDistroOf is the WSL distro hc's machine m is ("" for another computer).
+func wslDistroOf(m *jsonx.Object) string {
+	if d := wslTarget.FindStringSubmatch(targetOf(m)); d != nil {
+		return d[1]
+	}
+	return ""
+}
+
+// wslUnc is a distro's /home/u as Windows writes it.
+func wslUnc(distro, posix string) string {
+	return `\\wsl.localhost\` + distro + strings.ReplaceAll(posix, "/", `\`)
+}
+
+var wslGuestRe = lazyre.New(`(?i)^[\\/]{2}(?:wsl\.localhost|wsl\$)[\\/]([^\\/]+)(?:[\\/](.*))?$`)
+var slashes = lazyre.New(`[\\/]+`)
 
 // wslGuestFolder is files.ts wslGuestFolder: \\wsl.localhost\Ubuntu\home\u
 // is /home/u in Ubuntu.
@@ -531,9 +706,22 @@ func (s *CoreSource) openShellFor(spaceID, cwd, machine, parent string) (string,
 	return s.openShellParams(spaceID, cwd, nil)
 }
 
+// openShellOn is openShell on another machine. Herdr Core starts it in its
+// home when no folder is given, and takes a folder as it is: "~/app" is
+// looked up there first (farFolder).
 func (s *CoreSource) openShellOn(spaceID, cwd, machine string) (string, error) {
-	labels := obj(SpaceLabel, spaceID)
-	r, err := s.client.Call("terminal.run", obj("argv", []any{}, "cwd", cwd, "keep", true, "labels", labels, "on", machine), 30*time.Second)
+	params := obj("argv", []any{}, "keep", true, "labels", obj(SpaceLabel, spaceID), "on", machine)
+	if strings.HasPrefix(cwd, "~/") {
+		at, err := s.farFolder(machine, cwd)
+		if err != nil {
+			return "", err
+		}
+		cwd = at
+	}
+	if cwd != "" && cwd != "~" {
+		params.Set("cwd", cwd)
+	}
+	r, err := s.client.Call("terminal.run", params, 30*time.Second)
 	if err != nil {
 		return "", err
 	}
@@ -614,8 +802,8 @@ type wslMachineEntry struct {
 	name string
 }
 
-var wslDistroName = regexp.MustCompile(`^[\w.-]+$`)
-var notMachineWord = regexp.MustCompile(`[^\w-]+`)
+var wslDistroName = lazyre.New(`^[\w.-]+$`)
+var notMachineWord = lazyre.New(`[^\w-]+`)
 
 // wslMachine is wslMachine: Windows, a WSL distro as one of hc's machines
 // (wsl-ubuntu), reached with `wsl.exe -d <distro> -e sh -c`; "" when it
@@ -664,19 +852,35 @@ func (s *CoreSource) wslMachine(distro string) string {
 	return name
 }
 
+// isGone is whether hc says it has no such terminal.
+func isGone(err error) bool {
+	var e *RPCError
+	return errors.As(err, &e) && e.Code == "not_found"
+}
+
 // closeTerminals is closeTerminals: the terminals ended and removed, and
-// with Herdr.app closed taken out of the window too.
+// with Herdr.app closed taken out of the window too. One on a computer that
+// can't be reached runs on there and would be back with it: that is an error.
 func (s *CoreSource) closeTerminals(addresses []string, tidy func(spaces []any) []any) error {
 	var wg sync.WaitGroup
-	for _, a := range addresses {
+	left := make([]error, len(addresses))
+	for i, a := range addresses {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, _ = s.client.Call("terminal.kill", obj("terminal", a), 15*time.Second)
-			_, _ = s.client.Call("terminal.rm", obj("terminal", a), 5*time.Second)
+			_, kill := s.client.Call("terminal.kill", obj("terminal", a), 15*time.Second)
+			_, rm := s.client.Call("terminal.rm", obj("terminal", a), 5*time.Second)
+			if MachineOf(a) != "" && kill != nil && rm != nil && !isGone(kill) && !isGone(rm) {
+				left[i] = kill
+			}
 		}()
 	}
 	wg.Wait()
+	for _, err := range left {
+		if err != nil {
+			return err
+		}
+	}
 	if s.appRunning() {
 		return nil
 	}
@@ -685,8 +889,8 @@ func (s *CoreSource) closeTerminals(addresses []string, tidy func(spaces []any) 
 }
 
 var (
-	terminalWord = regexp.MustCompile(`(?i)terminal`)
-	paneMethod   = regexp.MustCompile(`^(pane|agent)\.`)
+	terminalWord = lazyre.New(`(?i)terminal`)
+	paneMethod   = lazyre.New(`^(pane|agent)\.`)
 )
 
 // Call is call(): one of the old herdr's methods, on hc's terminals and
@@ -738,7 +942,7 @@ func (s *CoreSource) callCore(method string, p *jsonx.Object, timeout time.Durat
 		return s.paneSendText(p, pane)
 
 	case "pane.get":
-		t, err := s.terminal(pane)
+		t, err := s.shellNow(pane, false)
 		if err != nil {
 			return nil, err
 		}
@@ -783,7 +987,7 @@ func (s *CoreSource) callCore(method string, p *jsonx.Object, timeout time.Durat
 		spaceID, _ := strAt(space, "id")
 		asked, _ := strAt(p, "cwd")
 		var address string
-		if far, farCwd, isFar, folder := s.tabCreateTarget(space); isFar {
+		if far, farCwd, isFar, folder, terms := s.tabCreateTarget(space); isFar {
 			cwd := farCwd
 			if folder != "" && (strings.HasPrefix(folder, "/") || strings.HasPrefix(folder, "~")) {
 				cwd = folder
@@ -800,9 +1004,9 @@ func (s *CoreSource) callCore(method string, p *jsonx.Object, timeout time.Durat
 			cwd := asked
 			if cwd == "" {
 				cwd = folder
-				if cwd == "" {
-					cwd = s.home
-				}
+			}
+			if cwd = s.wslFolder(space, terms, cwd); cwd == "" {
+				cwd = s.home
 			}
 			address, err = s.openShellFor(spaceID, cwd, "", paramStr(p, CoreParentParam))
 		}
@@ -812,8 +1016,11 @@ func (s *CoreSource) callCore(method string, p *jsonx.Object, timeout time.Durat
 		return obj("tab", obj("workspace_id", coreID(spaceID)), "root_pane", obj("pane_id", coreID(address))), nil
 
 	case "workspace.create":
+		if machine, _ := strAt(p, MachineParam); machine != "" {
+			return s.createOn(machine, p)
+		}
 		cwd, _ := strAt(p, "cwd")
-		if cwd == "" {
+		if cwd = s.WslFolder(cwd); cwd == "" {
 			cwd = s.home
 		}
 		id := "sp" + s.newHex()
@@ -830,11 +1037,17 @@ func (s *CoreSource) callCore(method string, p *jsonx.Object, timeout time.Durat
 		return obj("workspace", obj("workspace_id", coreID(id)), "root_pane", obj("pane_id", coreID(address))), nil
 
 	case "tab.rename":
-		if _, _, err := s.findTab(paramStr(p, "tab_id")); err != nil {
+		space, _, err := s.findTab(paramStr(p, "tab_id"))
+		if err != nil {
 			return nil, err
 		}
 		want := fromCoreID(jsString(p, "tab_id"))
+		listed, err := s.listedTabs(space, want)
+		if err != nil {
+			return nil, err
+		}
 		return s.editLayout(func(spaces []any) ([]any, any) {
+			spaces = listed(spaces)
 			for _, v := range spaces {
 				tabs, _ := val(objOf(v), "tabs").([]any)
 				for _, tv := range tabs {
@@ -847,15 +1060,26 @@ func (s *CoreSource) callCore(method string, p *jsonx.Object, timeout time.Durat
 		})
 
 	case "workspace.rename":
-		if _, err := s.findSpace(paramStr(p, "workspace_id")); err != nil {
+		space, err := s.findSpace(paramStr(p, "workspace_id"))
+		if err != nil {
 			return nil, err
 		}
 		want := fromCoreID(jsString(p, "workspace_id"))
 		return s.editLayout(func(spaces []any) ([]any, any) {
+			named := false
 			for _, v := range spaces {
 				if sp := objOf(v); sp != nil && val(sp, "id") == want {
 					sp.Set("name", paramStr(p, "label"))
+					named = true
 				}
+			}
+			if !named {
+				// One only its terminals name: a workspace of another
+				// computer. The window has no place for its name, so it is
+				// given one, as createOn does; the rename had said ok and
+				// changed nothing (Discord: kars).
+				space.Set("name", paramStr(p, "label"))
+				spaces = append(spaces, space)
 			}
 			return spaces, okResult()
 		})
@@ -866,7 +1090,12 @@ func (s *CoreSource) callCore(method string, p *jsonx.Object, timeout time.Durat
 			return nil, err
 		}
 		want := fromCoreID(jsString(p, "tab_id"))
+		listed, err := s.listedTabs(space, want)
+		if err != nil {
+			return nil, err
+		}
 		return s.editLayout(func(spaces []any) ([]any, any) {
+			spaces = listed(spaces)
 			for _, v := range spaces {
 				sp := objOf(v)
 				if sp == nil || val(sp, "id") != val(space, "id") {

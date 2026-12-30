@@ -24,14 +24,15 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/yetone/alma/server-go/internal/gallery"
 	"github.com/yetone/alma/server-go/internal/httpx"
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 	"github.com/yetone/alma/server-go/internal/router"
 )
 
@@ -93,6 +94,9 @@ func (s *Service) resolvePath(w http.ResponseWriter, r *http.Request, _ []byte, 
 	if name == "" {
 		httpx.Error(w, r, 404, "not found")
 		return nil
+	}
+	if whole := gallery.Joined(s.cacheDir(), dec); whole != "" { // a cut picture, opened as one
+		name = whole
 	}
 	abs := filepath.Join(s.cacheDir(), name)
 	if _, err := os.Stat(abs); err != nil {
@@ -284,8 +288,8 @@ func writeOnce(dir, name string, b []byte) (string, error) {
 	return p, f.Close()
 }
 
-var unsafeName = regexp.MustCompile(`[^a-zA-Z0-9._-]+`)
-var unsafeExt = regexp.MustCompile(`[^a-z0-9.]`)
+var unsafeName = lazyre.New(`[^a-zA-Z0-9._-]+`)
+var unsafeExt = lazyre.New(`[^a-z0-9.]`)
 
 // attachmentName is persistBinaryAttachment's filename for the bytes'
 // hash and the X-Alma-Filename header. ok=false where Node's path

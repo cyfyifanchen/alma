@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/yetone/alma/server-go/internal/embedrun"
+	"github.com/yetone/alma/server-go/internal/gctune"
 	"github.com/yetone/alma/server-go/internal/jsonx"
 )
 
@@ -165,7 +166,9 @@ func (r *Runner) Embed(ctx context.Context, model, text string) ([]float32, erro
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	done := gctune.Wide()
 	v, err := gm.m.EmbedContext(ctx, text)
+	done()
 	if err != nil && ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
@@ -214,6 +217,18 @@ func (r *Runner) Runs(model string) bool {
 	defer r.mu.Unlock()
 	f, bad := r.failed[hfID]
 	return !bad || f != (fileStamp{st.Size(), st.ModTime()})
+}
+
+// Warm loads model if its files are here, so that the Embed about to come
+// does not wait for that. It downloads nothing.
+func (r *Runner) Warm(model string) {
+	if !r.Runs(model) {
+		return
+	}
+	hfID, _ := r.goHF(model)
+	if _, err := r.get(hfID); err == nil {
+		r.touch(hfID)
+	}
 }
 
 // Loaded says whether model is loaded here (isModelLoaded for it).
@@ -292,7 +307,9 @@ func (r *Runner) get(hfID string) (*goModel, error) {
 		load = embedrun.Load
 	}
 	t0 := time.Now()
+	done := gctune.Wide()
 	m, err := load(dir)
+	done()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err != nil {

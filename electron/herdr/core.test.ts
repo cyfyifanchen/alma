@@ -27,11 +27,18 @@ const home = os.homedir();
 
 describe('herdr-core sockets', () => {
     it('looks where hc does, then in the default session', () => {
-        expect(herdrCoreSocketCandidates([{} as NodeJS.ProcessEnv], 'linux')).toEqual([
+        const none = () => undefined;
+        const pipes = () => [];
+        expect(herdrCoreSocketCandidates([{} as NodeJS.ProcessEnv], 'linux', pipes, none)).toEqual([
             path.join(home, '.local', 'state', 'herdr-core', 'default', 'default.sock'),
         ]);
+        // Started without XDG_RUNTIME_DIR, Core still listens in systemd's folder.
+        const run = () => '/run/user/7';
+        expect(herdrCoreSocketCandidates([{} as NodeJS.ProcessEnv], 'linux', pipes, run)[1]).toBe('/run/user/7/herdr-core/default.sock');
+        expect(herdrCoreSocketCandidates([{ XDG_RUNTIME_DIR: '/r' } as unknown as NodeJS.ProcessEnv], 'linux', pipes, run)[1]).toBe('/r/herdr-core/default.sock');
+        expect(herdrCoreSocketCandidates([{} as NodeJS.ProcessEnv], 'darwin', pipes, run)).toHaveLength(1);
         expect(
-            herdrCoreSocketCandidates([{ HC_SOCKET: '/s.sock' }, { XDG_STATE_HOME: '/st', HC_SESSION: 'work' }] as unknown as NodeJS.ProcessEnv[], 'linux')
+            herdrCoreSocketCandidates([{ HC_SOCKET: '/s.sock' }, { XDG_STATE_HOME: '/st', HC_SESSION: 'work' }] as unknown as NodeJS.ProcessEnv[], 'linux', pipes, none)
         ).toEqual([
             '/s.sock',
             path.join('/st', 'herdr-core', 'work', 'work.sock'),
@@ -159,12 +166,21 @@ describe('coreSnapshot', () => {
         expect(coreAgentOf(fg(['/Users/u/.local/share/devin/cli/_versions/2026.12.1/bin/devin']))).toBe('devin');
         expect(coreAgentOf(fg(['devin', '--continue']))).toBe('devin');
         expect(coreAgentOf(fg(['C:\\Users\\u\\AppData\\Local\\devin\\bin\\devin.exe']))).toBe('devin');
+        // Hermes: its launcher is Python run with the code that imports its CLI (X: @0x0000001b).
+        const hermes = 'import sys\nimport hermes_bootstrap\nfrom hermes_cli.main import main\nsys.exit(main())';
+        expect(coreAgentOf(fg(['/Users/u/.hermes/hermes-agent/venv/bin/python3', '-I', '-c', hermes, '--yolo']))).toBe('hermes');
+        expect(coreAgentOf(fg(['python3', '-m', 'hermes_cli.main']))).toBe('hermes');
+        expect(coreAgentOf(fg(['C:\\Users\\u\\.hermes\\bin\\hermes.exe']))).toBe('hermes');
+        expect(coreAgentOf(fg(['python3', '-c', 'print(1)', 'hermes_cli']))).toBeNull();
+        expect(coreAgentOf(fg(['python3', '-m', 'http.server']))).toBeNull();
         // Grok Build: its installer links ~/.local/bin/grok to ~/.grok/bin/grok (Discord: KazeM).
         expect(coreAgentOf(fg(['/Users/u/.grok/bin/grok']))).toBe('grok');
         expect(coreAgentOf(fg(['grok', '--continue']))).toBe('grok');
         expect(coreAgentOf(fg(['pnpm', 'dlx', '@openai/codex']))).toBe('codex');
         expect(coreAgentOf(fg(['bunx', '@mariozechner/pi-coding-agent']))).toBe('pi');
         expect(coreAgentOf(fg(['npx', '@earendil-works/pi-coding-agent@latest']))).toBe('pi');
+        expect(coreAgentOf(fg(['bunx', '@oh-my-pi/pi-coding-agent']))).toBe('omp');
+        expect(coreAgentOf(fg(['bun', '/Users/u/.bun/install/global/node_modules/@oh-my-pi/pi-coding-agent/dist/cli.js']))).toBe('omp');
         // pi's own script, as a command line shows it where its process title doesn't (Windows).
         expect(coreAgentOf(fg(['/usr/bin/node', '/usr/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js']))).toBe('pi');
         const windowsPi = ['C:\\Program Files\\nodejs\\node.exe', 'C:\\npm\\node_modules\\@mariozechner\\pi-coding-agent\\dist\\cli.js', '-c'];
@@ -181,6 +197,7 @@ describe('coreSnapshot', () => {
         expect(app('kiro-cli')).toBe('kiro');
         expect(app('agy')).toBe('agy');
         expect(app('qodercli')).toBe('qodercli');
+        expect(app('qoderclicn')).toBe('qodercli');
         expect(app('cursor-agent')).toBe('cursor');
         for (const name of ['grok', 'hermes', 'amp', 'kimi', 'mastracode', 'droid', 'opencode']) expect(app(name)).toBe(name);
         expect(app('zsh')).toBeNull();
@@ -1312,6 +1329,28 @@ describe('HerdrCoreSource', () => {
             );
             expect(((await source.snapshot()).panes as { blocked_kind?: string }[])[0]?.blocked_kind).toBe('approve');
         });
+
+        it("reads what Hermes does off its screen: it tells hc nothing (X: @0x0000001b)", async () => {
+            const shot = (name: string) =>
+                fs.readFileSync(path.join(__dirname, '..', '..', 'server-go', 'internal', 'herdr', 'testdata', 'hermes-screens', `${name}.txt`), 'utf8');
+            const look = async (name: string, status: string) => {
+                core.readText = shot(name);
+                await vi.waitFor(
+                    async () => {
+                        core.terminals.set(
+                            't1',
+                            term('t1', { labels, status: null, foreground: { pid: 0, name: 'hermes', argv: ['hermes'], cwd: '/work/app' } })
+                        );
+                        expect(await statusOf()).toBe(status);
+                    },
+                    { timeout: 4_000, interval: 50 }
+                );
+            };
+            await look('working', 'working');
+            await look('approval', 'blocked');
+            expect(((await source.snapshot()).panes as { blocked_kind?: string }[])[0]?.blocked_kind).toBe('approve');
+            await look('idle', 'done');
+        }, 15_000);
 
         it('leaves a working pi working when its screen asks nothing', async () => {
             core.terminals.set(

@@ -18,7 +18,7 @@ export const PROJECT_BOARDS_FILE = path.join('.alma', 'boards.json');
 export const PROJECT_FILE_VERSION = 1;
 
 /** The board fields the project file shares (besides `id` and `cards`). */
-export const SHARED_BOARD_FIELDS = ['name', 'agent', 'model', 'pause', 'archiveDone', 'issues', 'projectSync', 'createdAt', 'updatedAt'] as const;
+export const SHARED_BOARD_FIELDS = ['name', 'agent', 'model', 'pause', 'archiveDone', 'worktrees', 'issues', 'projectSync', 'createdAt', 'updatedAt'] as const;
 /** The card fields the project file shares (besides `id`). */
 export const SHARED_CARD_FIELDS = ['title', 'body', 'column', 'order', 'agent', 'model', 'issue', 'item', 'createdAt', 'updatedAt', 'startedAt', 'finishedAt'] as const;
 
@@ -95,6 +95,8 @@ export interface WorkspaceFolder {
     id: string;
     label: string;
     folder: string | null;
+    /** Its repo's main folder, which a worktree's folder is not. */
+    repo: string | null;
 }
 
 /** herdr's workspaces and the folder each one's code is in (as herdr/task.ts folderOf: its configured folder or repo, else the folder most of its panes are in). */
@@ -115,6 +117,6 @@ export function workspaceFolders(snapshot: unknown): WorkspaceFolder[] {
                 for (const p of panes) if (p?.workspace_id === w.workspace_id && p.cwd) counts.set(trim(p.cwd), (counts.get(trim(p.cwd)) ?? 0) + 1);
                 for (const [dir, n] of counts) if (folder === null || n > (counts.get(folder) ?? 0)) folder = dir;
             }
-            return { id: w.workspace_id!, label: w.label || w.workspace_id!, folder };
+            return { id: w.workspace_id!, label: w.label || w.workspace_id!, folder, repo: w.worktree?.repo_root ? trim(w.worktree.repo_root) : null };
         });
 }

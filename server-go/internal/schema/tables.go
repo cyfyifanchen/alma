@@ -7,12 +7,13 @@
 package schema
 
 import (
-	"regexp"
 	"strings"
+
+	"github.com/yetone/alma/server-go/internal/lazyre"
 )
 
 // /["']?chat_messages_old["']?/g
-var chatMessagesOldRe = regexp.MustCompile(`["']?chat_messages_old["']?`)
+var chatMessagesOldRe = lazyre.New(`["']?chat_messages_old["']?`)
 
 func (m *migrator) createTables() {
 	createThreadsTable := `
@@ -1543,6 +1544,11 @@ func (m *migrator) createTables() {
 	m.try(func() {
 		m.must(`ALTER TABLE workspaces ADD COLUMN is_session INTEGER NOT NULL DEFAULT 0`)
 	})
+	// Migration: Remove CHECK constraint from providers.type to allow any provider type
+	// This replaces the old deepseek/copilot specific migrations. It copies
+	// the table with its first columns only, so it goes before every column
+	// added below.
+	m.migrateProvidersTableRemoveTypeConstraint()
 	// Migration: Add api_version column to providers for Azure OpenAI
 	m.try(func() {
 		m.must(`ALTER TABLE providers ADD COLUMN api_version TEXT`)
@@ -1646,12 +1652,7 @@ func (m *migrator) createTables() {
 	})
 	// Create FTS5 virtual table for full-text search on messages
 	m.createFtsTable()
-	// Migration: Remove CHECK constraint from providers.type to allow any provider type
-	// This replaces the old deepseek/copilot specific migrations
-	m.migrateProvidersTableRemoveTypeConstraint()
 	// Custom image services may submit a task first and require status polling.
-	// Run this after the legacy table recreation above so the column cannot be
-	// dropped during that one-time migration.
 	m.try(func() {
 		m.must(`ALTER TABLE providers ADD COLUMN image_generation_mode TEXT DEFAULT 'sync'`)
 	})
@@ -1743,6 +1744,11 @@ func (m *migrator) createTables() {
 	// Migration: a chat that /continue attached to a desktop thread (channel-continue.ts)
 	m.try(func() {
 		m.must(`ALTER TABLE channel_mappings ADD COLUMN attached INTEGER NOT NULL DEFAULT 0`)
+	})
+	// column already exists
+	// Migration: the order the user arranged the bots in (null = never arranged)
+	m.try(func() {
+		m.must(`ALTER TABLE bots ADD COLUMN sort_order INTEGER`)
 	})
 	// column already exists
 }

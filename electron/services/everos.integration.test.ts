@@ -13,6 +13,7 @@ const db = vi.hoisted(() => ({
     hidden: false,
     memory: true,
     deleted: false,
+    fromWebhook: false,
     update: '',
     time: new Date(2026, 11, 25, 9, 30).getTime(),
     row(thread: string) {
@@ -20,6 +21,7 @@ const db = vi.hoisted(() => ({
         return {
             id: 'msg-' + thread,
             threadId: thread,
+            metadata: this.fromWebhook && first ? { webhook: 'team' } : undefined,
             createdAt: new Date(first ? new Date(2026, 11, 24, 9, 0).getTime() : this.time - 1000).toISOString(),
             message: { role: 'user', parts: [{ type: 'text', text: first ? '明天下午面试，我有点紧张。' : this.update || '早上好。' }] },
         };
@@ -66,6 +68,14 @@ it.skipIf(!process.env.TEST_EVEROS_PYTHON)(
             vi.stubEnv('ALMA_EVEROS_BRIDGE', path.resolve('integrations/everos/bridge.py'));
             db.time -= 86400000;
             vi.setSystemTime(db.time);
+            // A routed user row must not be mirrored to Markdown, even with plans-only turned off.
+            db.fromWebhook = true;
+            expect((await run()).snapshot).not.toContain('面试');
+            const files = fs.readdirSync(db.root, { recursive: true }) as string[];
+            for (const f of files.filter(f => f.endsWith('.md'))) {
+                expect(fs.readFileSync(path.join(db.root, f), 'utf8')).not.toContain('面试');
+            }
+            db.fromWebhook = false;
             await run();
             await run();
             const dir = path.join(db.root, 'everos-personal');
@@ -93,6 +103,10 @@ it.skipIf(!process.env.TEST_EVEROS_PYTHON)(
             db.workspace = 'other';
             expect((await run()).snapshot).not.toContain('面试');
             db.workspace = 'studio';
+            // Notes from an earlier build are checked against the live author's metadata.
+            db.fromWebhook = true;
+            expect((await run()).snapshot).not.toContain('面试');
+            db.fromWebhook = false;
             db.deleted = true;
             expect((await run()).snapshot).not.toContain('面试');
             db.deleted = false;
@@ -108,6 +122,7 @@ it.skipIf(!process.env.TEST_EVEROS_PYTHON)(
             vi.stubEnv('ALMA_EVEROS_PYTHON', path.join(db.root, 'missing'));
             expect((await run()).snapshot).toContain('面试取消了');
         } finally {
+            db.fromWebhook = false;
             vi.useRealTimers();
         }
     },

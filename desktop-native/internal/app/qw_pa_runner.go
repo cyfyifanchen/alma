@@ -87,7 +87,7 @@ type qwPaRunner struct {
 func (a *App) qwPaOpenRunner(id string) {
 	// c2: every launch is a window of its own (windowId = id-Date.now()).
 	if a.client == nil {
-		a.showToast(i18n.T("common.loading", "Loading..."))
+		a.showToast(i18n.T("common.loading", "Loading…"))
 		return
 	}
 	cl := a.client
@@ -424,8 +424,8 @@ func (r *qwPaRunner) send(payload map[string]any) {
 		return
 	}
 	go func() {
-		if err := sock.Send(ch.ctx, "generate_response", payload); err != nil {
-			ch.update(func() { r.busy, r.err = false, err.Error() })
+		if err := sock.SendWait(ch.ctx, nil, "generate_response", payload); err != nil {
+			ch.update(func() { r.busy, r.err = false, sendWhy(err) })
 		}
 	}()
 }

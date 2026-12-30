@@ -28,15 +28,16 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 	"github.com/yetone/alma/server-go/internal/nodepath"
 	"github.com/yetone/alma/server-go/internal/store"
 )
@@ -58,7 +59,7 @@ func OpencodeDataDir(env, home string) string {
 // OpencodeDb is opencodeDb: the database in OpenCode's data folder.
 func OpencodeDb(dir string) string { return filepath.Join(dir, "opencode.db") }
 
-var reOpencodeSession = regexp.MustCompile(`^ses_[A-Za-z0-9]+$`)
+var reOpencodeSession = lazyre.New(`^ses_[A-Za-z0-9]+$`)
 
 // ocConn is open()'s better-sqlite3 handle: one read-only connection with
 // a 200 ms busy timeout.
@@ -324,8 +325,41 @@ func (e *ocEmit) user(key string, at any, text string) {
 	e.push(key, []any{"type", "user"}, at, "message", obj("role", "user", "content", text))
 }
 
-func (e *ocEmit) assistant(key string, at, model any, block *jsonx.Object) {
-	e.push(key, []any{"type", "assistant"}, at, "message", obj("role", "assistant", "model", model, "content", []any{block}))
+func (e *ocEmit) assistant(key string, at any, model ocModel, block *jsonx.Object) {
+	tail := []any{"message", obj("role", "assistant", "model", model.id, "content", []any{block})}
+	if model.provider != "" {
+		tail = append(tail, "provider", model.provider)
+	}
+	if model.variant != "" {
+		tail = append(tail, "effort", model.variant)
+	}
+	e.push(key, []any{"type", "assistant"}, at, tail...)
+}
+
+// switched is the session put on a model: a line for the settings
+// (readAgentSettings), not shown in the chat.
+func (e *ocEmit) switched(key string, at any, model ocModel) {
+	if id, _ := model.id.(string); id == "" || model.provider == "" {
+		return
+	}
+	e.push(key, []any{"type", "system", "subtype", "model_switched"}, at, "model", model.id, "provider", model.provider, "effort", model.variant)
+}
+
+// ocModel is the model a message ran on: id is undefined when unknown, and
+// variant "" when none was chosen.
+type ocModel struct {
+	id                any
+	provider, variant string
+}
+
+// ocModelOf is modelOf: OpenCode 2's {id, providerID, variant}.
+func ocModelOf(v any) ocModel {
+	o := grokObj(v)
+	m := ocModel{id: orUndef(grokStr(get(o, "id"))), provider: grokStr(get(o, "providerID")), variant: grokStr(get(o, "variant"))}
+	if m.variant == "default" {
+		m.variant = ""
+	}
+	return m
 }
 
 func (e *ocEmit) result(key string, at any, id, text string, failed bool) {
@@ -345,7 +379,7 @@ func (e *ocEmit) error(key string, at any, text string) {
 
 // tool is one tool call: its use as soon as its input is whole, its result
 // once it finished.
-func (e *ocEmit) tool(key string, at, model any, id, name string, state *jsonx.Object, doneAt any) {
+func (e *ocEmit) tool(key string, at any, model ocModel, id, name string, state *jsonx.Object, doneAt any) {
 	status := grokStr(get(state, "status"))
 	if id == "" || status == "pending" || status == "streaming" || status == "" {
 		return
@@ -429,6 +463,13 @@ func ocV2(c *ocConn, id string, e *ocEmit) error {
 			partsByMsg[mid] = append(partsByMsg[mid], po)
 		}
 	}
+	// What the session began on: a chat started on a model says so before
+	// its first message.
+	begun, at, err := ocStartModel(c, id, rows)
+	if err != nil {
+		return err
+	}
+	e.switched(id+":model", at, begun)
 	for _, r := range rows {
 		parsed, ok := ocParse(r[2])
 		if !ok {
@@ -453,10 +494,14 @@ func ocV2(c *ocConn, id string, e *ocEmit) error {
 			e.user(rid, at, strings.Join(parts, "\n"))
 			continue
 		}
+		if typ == "model-switched" {
+			e.switched(rid, at, ocModelOf(get(d, "model")))
+			continue
+		}
 		if typ != "assistant" {
 			continue
 		}
-		model := orUndef(grokStr(get(grokObj(get(d, "model")), "id")))
+		model := ocModelOf(get(d, "model"))
 		var content []*jsonx.Object
 		if pr := partsByMsg[rid]; len(pr) > 0 {
 			content = append(content, pr...)
@@ -504,6 +549,31 @@ func ocV2(c *ocConn, id string, e *ocEmit) error {
 		}
 	}
 	return nil
+}
+
+// ocStartModel is startModel: the model a session began on: what its first
+// switch left, else the one it is on (none in databases without the column).
+func ocStartModel(c *ocConn, id string, rows [][]any) (m ocModel, at any, err error) {
+	for _, r := range rows {
+		if typ, _ := r[1].(string); typ == "model-switched" {
+			v, _ := ocParse(r[2])
+			d := grokObj(v)
+			at, err = ocISO(get(grokObj(get(d, "time")), "created"))
+			return ocModelOf(get(d, "previous")), at, err
+		}
+	}
+	cols, err := c.all("SELECT name FROM pragma_table_info('session_v2') WHERE name IN ('model', 'time_created')")
+	if err != nil || len(cols) < 2 {
+		return ocModel{}, nil, err
+	}
+	now, err := c.all("SELECT model, time_created FROM session_v2 WHERE id = ?", id)
+	if err != nil || len(now) == 0 {
+		return ocModel{}, nil, err
+	}
+	v, _ := ocParse(now[0][0])
+	made, _ := ocParse(now[0][1])
+	at, err = ocISO(made)
+	return ocModelOf(v), at, err
 }
 
 type ocPart struct {
@@ -568,7 +638,7 @@ func ocV1(c *ocConn, id string, e *ocEmit) error {
 		if role != "assistant" {
 			continue
 		}
-		model := orUndef(grokStr(get(d, "modelID")))
+		model := ocModel{id: orUndef(grokStr(get(d, "modelID"))), provider: grokStr(get(d, "providerID"))}
 		ended := ocEnded(tm, d)
 		for i, p := range list {
 			final := ended || i < len(list)-1
@@ -708,24 +778,31 @@ type OpencodeSessionCandidate struct {
 // OpencodeTitleMatches reports whether an OpenCode terminal title
 // ("OC | <title>", truncated at 40 chars with "…") matches a session title.
 func OpencodeTitleMatches(paneTitle, sessionTitle string) bool {
-	trimmed := strings.TrimSpace(paneTitle)
-	if !strings.HasPrefix(trimmed, "OC | ") {
-		return false
-	}
-	want := strings.TrimSpace(trimmed[5:])
+	want, cut := opencodeTitle(paneTitle)
 	have := strings.TrimSpace(sessionTitle)
 	if want == "" || have == "" {
 		return false
 	}
-	if strings.HasSuffix(want, "…") {
-		prefix := strings.TrimSuffix(want, "…")
-		return prefix != "" && strings.HasPrefix(have, prefix)
-	}
-	if strings.HasSuffix(want, "...") {
-		prefix := strings.TrimSuffix(want, "...")
-		return prefix != "" && strings.HasPrefix(have, prefix)
+	if cut {
+		return strings.HasPrefix(have, want)
 	}
 	return have == want
+}
+
+// opencodeTitle is the session title in a terminal's title, "" when it has
+// none, and whether it is cut: only the title's beginning.
+func opencodeTitle(paneTitle string) (title string, cut bool) {
+	trimmed := strings.TrimSpace(paneTitle)
+	if !strings.HasPrefix(trimmed, "OC | ") {
+		return "", false
+	}
+	want := strings.TrimSpace(trimmed[5:])
+	for _, end := range []string{"…", "..."} {
+		if strings.HasSuffix(want, end) {
+			return strings.TrimSuffix(want, end), true
+		}
+	}
+	return want, false
 }
 
 func ocPosixDirs(cwd string) []string {
@@ -742,11 +819,6 @@ func OpencodeSessionsIn(db, cwd string, win bool, since float64) []OpencodeSessi
 	if cwd == "" {
 		return nil
 	}
-	c := ocOpen(db)
-	if c == nil {
-		return nil
-	}
-	defer c.close()
 	var args []any
 	where := "directory = ?"
 	if win {
@@ -761,6 +833,37 @@ func OpencodeSessionsIn(db, cwd string, win bool, since float64) []OpencodeSessi
 			where = "directory IN (?, ?)"
 		}
 	}
+	return ocSessionsWhere(db, where, args, since)
+}
+
+// OpencodeSessionsTitled returns the sessions of every folder that a
+// terminal's title names (OpencodeTitleMatches), newest first.
+func OpencodeSessionsTitled(db, paneTitle string) []OpencodeSessionCandidate {
+	want, cut := opencodeTitle(paneTitle)
+	if want == "" {
+		return nil
+	}
+	where, args := "trim(title) = ?", []any{want}
+	if cut {
+		where, args = "substr(ltrim(title), 1, ?) = ?", []any{utf8.RuneCountInString(want), want}
+	}
+	var out []OpencodeSessionCandidate
+	for _, c := range ocSessionsWhere(db, where, args, 0) {
+		if OpencodeTitleMatches(paneTitle, c.Title) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// ocSessionsWhere is the top-level non-archived sessions of a condition
+// updated at or after since (ms), newest first.
+func ocSessionsWhere(db, where string, args []any, since float64) []OpencodeSessionCandidate {
+	c := ocOpen(db)
+	if c == nil {
+		return nil
+	}
+	defer c.close()
 	args = append(args, since)
 	byID := map[string]OpencodeSessionCandidate{}
 	order := []string{}
@@ -980,6 +1083,29 @@ func OpencodeSessionsFor(cwd string, since float64, db string) []OpencodeSession
 	ocListInDir.trim()
 	return list
 }
+
+// OpencodeSessionsNamed is opencodeSessionsNamed: OpencodeSessionsTitled,
+// read again only when the database has changed.
+func OpencodeSessionsNamed(paneTitle, db string) []OpencodeSessionCandidate {
+	if want, _ := opencodeTitle(paneTitle); want == "" {
+		return nil
+	}
+	ocMu.Lock()
+	defer ocMu.Unlock()
+	stamp, ok := ocDBStamp(db)
+	if !ok {
+		return nil
+	}
+	key := db + "\x00\x00" + paneTitle
+	if known, ok := ocListInDir.get(key); ok && known.stamp == stamp {
+		return known.list
+	}
+	list := OpencodeSessionsTitled(db, paneTitle)
+	ocListInDir.set(key, ocFoundList{stamp: stamp, list: list})
+	ocListInDir.trim()
+	return list
+}
+
 // OpencodeTabStarts is OpencodeTabStarts: when each pane's agent (OpenCode,
 // or Grok Build) was first seen, the fence OpencodeSessionFor reads a
 // pane's session after. A pane already running it when Alma started (seen

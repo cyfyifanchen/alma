@@ -21,6 +21,7 @@ import { CHECK_IN_PROMPT } from '../personal/checkInPrompt';
 import type { Recall } from '../personal/everos';
 import { checkInPlan, checkInSettings, syncCheckInMemory } from '../personal/checkInPreview';
 import { checkInMemory } from '../personal/checkInMemory';
+import { isOthersWords } from '../personal/othersWords';
 import { forgetIntervalPhase, observeIntervalPhase, validateNativeInterval } from './liveIntervalPhases';
 import { routineReplyTo } from '../personal/replyTarget';
 import { getProjectRunDefaults } from '../projectCard';
@@ -28,7 +29,9 @@ import type { ChatMessageReplyTo, ReasoningEffort } from '../database-schema';
 
 export type ScheduleType = 'at' | 'every' | 'cron';
 export type ExecutionMode = 'main' | 'isolated';
-export type DeliveryPlatform = 'telegram' | 'discord' | 'weixin' | 'feishu' | 'lark';
+export type DeliveryPlatform = 'telegram' | 'discord' | 'weixin' | 'feishu' | 'lark' | PluginChannel;
+/** A plugin's channel (#512): Go sends to it, as to DingTalk. */
+type PluginChannel = `plugin:${string}`;
 
 const DELIVERY_CHANNEL: Record<DeliveryPlatform, string> = { telegram: 'Telegram', discord: 'Discord', weixin: 'WeChat', feishu: 'Feishu', lark: 'Lark' };
 
@@ -244,6 +247,7 @@ function getDeliveryPlatform(payload?: CronJobPayload): DeliveryPlatform {
     const platform = payload?.deliveryPlatform;
     if (platform === undefined || platform === 'telegram') return 'telegram';
     if (platform === 'discord' || platform === 'weixin' || platform === 'feishu' || platform === 'lark') return platform;
+    if (typeof platform === 'string' && platform.startsWith('plugin:')) return platform;
     throw new Error('deliveryPlatform must be telegram, discord, weixin, feishu or lark');
 }
 
@@ -459,7 +463,7 @@ export function prepareMainSession(
     let memory = '';
     try {
         const review = !thread.isIncognito && defaultCheckIn(job.payload, threadId);
-        const messages = databaseService.getActivePathMessages(threadId).filter(m => !review || !recalled?.excluded.has(m.id));
+        const messages = databaseService.getActivePathMessages(threadId).filter(m => !review || (!isOthersWords(m) && !recalled?.excluded.has(m.id)));
         // A user-selected plan filter is a dispatch decision, not a prompt.
         // A quiet run should not even leave a conversation file behind.
         if (gate && (!gate.enabled || !review || thread.metadata?.botId || checkInPlan(messages, recalled).reason !== 'ready')) return skipped;
@@ -903,6 +907,7 @@ export class CronService {
             case 'lark':
                 return this.sendToLark;
             default:
+                if (platform !== 'telegram') return null;
                 return this.sendToTelegram;
         }
     }
@@ -1067,7 +1072,7 @@ export class CronService {
             const platform = getDeliveryPlatform(job.payload);
             const deliver = this.deliveryFn(platform);
             if (!deliver) {
-                outcome = `[Failure Notice Not Sent] ${DELIVERY_CHANNEL[platform]} bot not configured or active`;
+                outcome = `[Failure Notice Not Sent] ${DELIVERY_CHANNEL[platform] ?? platform} bot not configured or active`;
             } else {
                 await deliver(target, `⚠️ Scheduled task "${job.name}" failed: ${reason}`);
                 outcome = '[Failure Notice Sent]';
@@ -1394,7 +1399,7 @@ export class CronService {
                     // A deliver-to target with no way to reach it is a failed
                     // delivery, not a plain success (the run history is the only
                     // place the user can learn why nothing arrived).
-                    const channel = DELIVERY_CHANNEL[platform];
+                    const channel = DELIVERY_CHANNEL[platform] ?? platform;
                     console.error(`[CronService] ${channel} delivery is unavailable — result not delivered`);
                     this.recordRun(jobId, deliveryText, `[Delivery Failed] ${channel} bot not configured or active (Settings → ${channel})`);
                 } else if (active?.deliverThreadId) {

@@ -83,11 +83,12 @@ interface SnapPane {
 export interface SwarmServiceOptions {
     dir: string;
     herdr: () => BoardHerdrHost | null;
+    branch?: (cwd: string, name: string) => Promise<string>;
     changed?: (id: string) => void;
     now?: () => number;
 }
 
-const AGENTS = ['claude', 'codex', 'pi'];
+const AGENTS = ['claude', 'codex', 'pi', 'codebuddy'];
 const TICK_MS = 5_000;
 /** A stop held this long ends a turn: chats flip through states as they answer. */
 const SETTLE_MS = 4_000;
@@ -571,9 +572,6 @@ export class SwarmService {
                 monitor: { alerts: 0 },
                 nextSeq: 1,
             };
-            this.swarms.set(s.id, s);
-            this.posts.set(s.id, []);
-            this.save(s);
             found = { s, m: s.members[COORDINATOR] };
         }
         const { s, m: adder } = found;
@@ -605,6 +603,12 @@ export class SwarmService {
             if (c !== MAIN && !s.channels.some(x => x.name === c && !x.archived)) throw new SwarmError(404, 'no_channel', `no channel #${c}; create it first`);
         const channels = [MAIN, ...(asked.length ? asked : liveChannels(s, adder.channels)).filter(c => c !== MAIN)];
         const home = channels.find(c => c !== MAIN);
+        // Kept only once the request stands: a refused first `add` leaves no board behind.
+        if (!this.swarms.has(s.id)) {
+            this.swarms.set(s.id, s);
+            this.posts.set(s.id, []);
+            this.save(s);
+        }
         const now = new Date(this.now()).toISOString();
         const l = this.liveOf(s.id);
 
@@ -641,9 +645,15 @@ export class SwarmService {
                       ? `${brief}\n\n(You are ${m.name}, one of ${names.length} doing this.)`
                       : brief;
                 try {
-                    if (workspace !== 'inherit') m.workdir = await this.workingCopy(s, m.name, cwd!, workspace as 'share' | 'branch');
+                    let branch = `swarm/${m.name}`;
+                    if (workspace !== 'inherit') {
+                        const generated = `${branch}-${s.id.slice(3, 9)}`;
+                        const copy = await this.workingCopy(s, m.name, cwd!, workspace as 'share' | 'branch', generated);
+                        m.workdir = copy.dir;
+                        if (copy.branch && copy.branch !== generated) branch = copy.branch;
+                    }
                     const where = m.workdir
-                        ? `\n\nYou work in your own ${workspace === 'share' ? 'git worktree' : 'clone'} of the repository, ${m.workdir} (branch swarm/${m.name}). Commit your change there; @${adder.name} lands it.`
+                        ? `\n\nYou work in your own ${workspace === 'share' ? 'git worktree' : 'clone'} of the repository, ${m.workdir} (branch ${branch}). Commit your change there; @${adder.name} lands it.`
                         : '';
                     intro = workerPrompt(s, m, briefPost.seq, own + where, adder.name);
                     const args = memberArgs(agent, model, agent === 'codex' ? await probeCodexNoDaemon() : false);
@@ -663,7 +673,7 @@ export class SwarmService {
                     const msg = err instanceof Error ? err.message : String(err);
                     // A chat that opened but stopped at its trust screen is still a member: its first
                     // message goes once the user answers the screen and the agent waits.
-                    const paneMatch = /--pane (\S+)/.exec(msg);
+                    const paneMatch = /--pane ([^\s`]+)/.exec(msg);
                     if (paneMatch) {
                         m.paneId = paneMatch[1];
                         m.intro = intro;
@@ -688,7 +698,7 @@ export class SwarmService {
     }
 
     /** A worker's own copy of the repository: a git worktree (share) or a local clone (branch), under the swarm's folder. */
-    private async workingCopy(s: SwarmState, name: string, cwd: string, kind: 'share' | 'branch'): Promise<string> {
+    private async workingCopy(s: SwarmState, name: string, cwd: string, kind: 'share' | 'branch', generated: string) {
         const git = (args: string[], dir: string) =>
             new Promise<string>((resolve, reject) =>
                 execFile('git', args, { cwd: dir, timeout: 120_000 }, (err, out, errOut) =>
@@ -700,15 +710,16 @@ export class SwarmService {
         });
         const rel = path.relative(root, cwd);
         const dest = path.join(this.dirOf(s.id), 'work', name);
-        if (fs.existsSync(dest)) return path.join(dest, rel);
+        const dir = path.join(dest, rel);
+        if (fs.existsSync(dest)) return { dir, branch: await git(['symbolic-ref', '--short', 'HEAD'], dest).catch(() => '') };
         fs.mkdirSync(path.dirname(dest), { recursive: true });
-        const branch = `swarm/${name}-${s.id.slice(3, 9)}`;
+        const branch = (await this.options.branch?.(root, generated)) ?? generated;
         if (kind === 'share') await git(['worktree', 'add', '-b', branch, dest, 'HEAD'], root);
         else {
             await git(['clone', '--local', '--no-hardlinks', root, dest], path.dirname(dest));
             await git(['checkout', '-b', branch], dest);
         }
-        return path.join(dest, rel);
+        return { dir, branch };
     }
 
     /** `alma swarm wait`: until a post (one naming the caller, unless mentions is false) comes after `since`, or the timeout. */

@@ -24,6 +24,8 @@ Each message supports:
 ### Text Input
 Type your message in the input field at the bottom. Press **Enter** to send or **Shift+Enter** for a new line.
 
+For a long message, click the arrows in the corner of the message box. It opens into a large page where **Enter** starts a new line and **Cmd+Enter** (**Ctrl+Enter** on Windows and Linux) sends. Sending, clicking the arrows again or pressing **Esc** closes it.
+
 ### Model Selection
 Click the model dropdown to switch between models mid-conversation.
 
@@ -44,12 +46,14 @@ Click the attachment button or drag files to attach:
 
 While the AI is responding:
 - **Stop**: Cancel the current generation
-- **Regenerate**: Get a new response
 
 After a response:
 - **Copy**: Copy the response text
+- **Regenerate**: Get a new response
 - **Edit**: Edit your message and regenerate
 - **Delete**: Remove a message
+
+Regenerating or editing keeps what was there before. The message then shows **‹ 2/2 ›**: press the arrows to go back to an earlier version and on again.
 
 ## Code Blocks
 
@@ -58,11 +62,6 @@ Code blocks have special features:
 - Copy button
 - Line numbers (optional)
 - Word wrap (optional)
-
-### Running Code
-Some code blocks can be executed directly:
-- JavaScript/TypeScript in sandbox
-- Shell commands (with permission)
 
 ## Artifacts
 

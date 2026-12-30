@@ -16,6 +16,8 @@ import (
 	"iter"
 	"math"
 	"os"
+	"slices"
+	"sync"
 
 	"github.com/yetone/alma/server-go/internal/jsonx"
 )
@@ -35,11 +37,13 @@ const (
 	Codex  = "codex"
 	// Agy (parse_agy.go) is Antigravity's.
 
-	// OpenCode and Grok are the copies of an opencode or Grok Build session
-	// written as Claude Code's lines (opencodehistory.go, grok's), read as
-	// Claude Code's; only their settings take the branch from the folder.
-	OpenCode = "opencode"
-	Grok     = "grok"
+	// OpenCode, Grok and CodeBuddy are the copies of an opencode, Grok Build or
+	// CodeBuddy Code session written as Claude Code's lines (opencodehistory.go,
+	// grok's, codebuddyhistory.go), read as Claude Code's; only their settings
+	// take the branch from the folder.
+	OpenCode  = "opencode"
+	Grok      = "grok"
+	CodeBuddy = "codebuddy"
 )
 
 // Transcript is HerdrTranscript: one session file.
@@ -50,6 +54,29 @@ type Transcript struct {
 	// Sidechain: a subagent's own file, where every line is a sidechain line.
 	Sidechain bool
 	Images    *ImageStore // nil stores no images
+	// noJobs: a background task's notice comes without its job (Words,
+	// WithoutJobs).
+	noJobs bool
+}
+
+// Words is t read for what was said alone: its items are the same, but a
+// picture is only noted, not stored, and a background task's notice comes
+// without its job, whose call is looked for back through the file.
+func (t *Transcript) Words() *Transcript {
+	w := t.WithoutJobs()
+	if w.Images != nil {
+		w.Images = notedImages
+	}
+	return w
+}
+
+// WithoutJobs is t read without what each background task ran and printed,
+// for a pass over a whole session that does not show it: every job is a look
+// back through the file.
+func (t *Transcript) WithoutJobs() *Transcript {
+	w := *t
+	w.noJobs = true
+	return &w
 }
 
 func (t *Transcript) format() string {
@@ -74,10 +101,18 @@ func (p *Page) JS() *jsonx.Object {
 	return o
 }
 
-func readAt(f *os.File, pos, n int64) ([]byte, error) {
-	buf := make([]byte, n)
+func readAt(f *os.File, pos, n int64) ([]byte, error) { return readInto(f, make([]byte, n), pos) }
+
+// sized is scratch's memory as n bytes, grown when it is too small.
+func sized(scratch *[]byte, n int64) []byte {
+	*scratch = slices.Grow((*scratch)[:0], int(n))
+	return (*scratch)[:n]
+}
+
+// readInto reads buf full from pos, or up to the file's end.
+func readInto(f *os.File, buf []byte, pos int64) ([]byte, error) {
 	read := 0
-	for int64(read) < n {
+	for read < len(buf) {
 		k, err := f.ReadAt(buf[read:], pos+int64(read))
 		read += k
 		if err == io.EOF || (err == nil && k == 0) {
@@ -151,6 +186,7 @@ func (t *Transcript) readBefore(end int64, want int) (*Page, error) {
 		return nil, err
 	}
 	chunk := firstChunk(want)
+	whole := false
 	for {
 		start, err := lineStart(f, max(0, end-chunk), end)
 		if err != nil {
@@ -178,7 +214,10 @@ func (t *Transcript) readBefore(end int64, want int) (*Page, error) {
 			}
 			items = append(head, items...)
 		}
-		if len(items) >= want || start == 0 || chunk >= 256*mb {
+		// Once: a record that names no summary here won't further back either.
+		cut := !whole && start > 0 && t.codexCutSummary(items)
+		whole = whole || cut
+		if len(items) >= want && !cut || start == 0 || chunk >= 256*mb {
 			return &Page{Items: items, Start: start, End: end}, nil
 		}
 		chunk *= 4
@@ -193,6 +232,12 @@ const readHeadMaxBytes int64 = 4 * mb
 func (t *Transcript) ReadHead(want int) (items []*Item, err error) {
 	defer guard(&err)
 	return t.readHead(want, readHeadMaxBytes)
+}
+
+// ReadHeadMax is readHead(want, maxBytes): ReadHead with its own limit.
+func (t *Transcript) ReadHeadMax(want int, maxBytes int64) (items []*Item, err error) {
+	defer guard(&err)
+	return t.readHead(want, maxBytes)
 }
 
 func (t *Transcript) readHead(want int, maxBytes int64) ([]*Item, error) {
@@ -383,6 +428,7 @@ func (t *Transcript) ReadSince(since int64, maxItems int, maxBytes int64) (page 
 				tools[item.Tool.ID()] = item
 			}
 		}
+		t.KeepSaid(tools, before.Items)
 	}
 	// A rewind among the lines since, or an index-only rewind ceiling active
 	// on this file: what the client holds is the abandoned branch, which
@@ -416,7 +462,11 @@ func (t *Transcript) tail(n int64) ([]byte, error) {
 }
 
 // tailAt is tail with the byte offset in the file where the returned slice starts.
-func (t *Transcript) tailAt(n int64) ([]byte, int64, error) {
+func (t *Transcript) tailAt(n int64) ([]byte, int64, error) { return t.tailInto(nil, n) }
+
+// tailInto is tailAt, read into scratch when there is one (it grows to fit
+// and stays the caller's: what is returned points into it).
+func (t *Transcript) tailInto(scratch *[]byte, n int64) ([]byte, int64, error) {
 	f, err := os.Open(t.Path)
 	if err != nil {
 		return nil, 0, err
@@ -427,7 +477,13 @@ func (t *Transcript) tailAt(n int64) ([]byte, int64, error) {
 		return nil, 0, err
 	}
 	start := max(0, sz-n)
-	buf, err := readAt(f, start, sz-start)
+	var buf []byte
+	if scratch == nil {
+		buf = make([]byte, sz-start)
+	} else {
+		buf = sized(scratch, sz-start)
+	}
+	buf, err = readInto(f, buf, start)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -456,14 +512,21 @@ func (t *Transcript) PendingQueue() (q []QueuedMessage, err error) {
 	return replayQueue(buf), nil
 }
 
+// settingsBufs are what AgentSettings reads the end of a transcript (up to
+// 2 MB) and its opening lines into, each time an open chat's transcript grows.
+var settingsBufs = sync.Pool{New: func() any { return new(struct{ tail, head []byte }) }}
+
 // AgentSettings is agentSettings: what the session runs on now.
 func (t *Transcript) AgentSettings() (s *Settings, err error) {
 	defer guard(&err)
 	f := t.format()
-	if f != Claude && f != Pi && f != Codex && f != OpenCode && f != Grok && f != Agy {
+	if f != Claude && f != Pi && f != Codex && f != OpenCode && f != Grok && f != CodeBuddy && f != Agy {
 		return &Settings{}, nil
 	}
-	buf, err := t.tail(settingsTail)
+	// Nothing in the settings points into what was read.
+	scratch := settingsBufs.Get().(*struct{ tail, head []byte })
+	defer settingsBufs.Put(scratch)
+	buf, _, err := t.tailInto(&scratch.tail, settingsTail)
 	if err != nil {
 		return nil, err
 	}
@@ -474,9 +537,9 @@ func (t *Transcript) AgentSettings() (s *Settings, err error) {
 	if f == Agy {
 		return withAgyLive(readAgySettings(buf), AgyLiveSettings(t.Path)), nil
 	}
-	if f == OpenCode || f == Grok {
+	if f == OpenCode || f == Grok || f == CodeBuddy {
 		s = readAgentSettings(buf)
-	} else if head, err := t.head(); err != nil {
+	} else if head, err := t.head(&scratch.head); err != nil {
 		return nil, err
 	} else if f == Pi {
 		s = readPiSettings(buf, head)
@@ -741,7 +804,7 @@ func (p *parser) done() []*Item {
 
 // setResult writes a call's result the way all three parsers do.
 func setResult(tool *Tool, text string, images []Image, isError any) {
-	tool.set("result", orUndef(truncate(text, 6000)))
+	tool.set("result", orUndef(truncateResult(text, 6000)))
 	if len(images) > 0 {
 		tool.set("result_images", images)
 	} else {

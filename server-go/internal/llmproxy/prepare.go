@@ -23,13 +23,13 @@ import (
 	"log"
 	"math"
 	"os"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf16"
 
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 )
 
 // PrepareInGo is false under ALMA_NODE_PROXY_PREPARE=1.
@@ -57,7 +57,7 @@ type Runtime struct {
 	GOOS, GOARCH string
 }
 
-var nodeVersionRe = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
+var nodeVersionRe = lazyre.New(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
 
 // ParseRuntime reads almapack's VERSION file ("alma-server X", "node vX",
 // "abi N", "platform os/arch").
@@ -405,6 +405,13 @@ func proxyBaseURL(typ string, v any) (string, bool) {
 		return or("http://localhost:11434/v1")
 	}
 	return or("https://api.openai.com/v1")
+}
+
+// ProviderBaseURL is a provider's own OpenAI-compatible address: the one set
+// on it, else its type's.
+func ProviderBaseURL(typ, baseURL string) string {
+	b, _ := proxyBaseURL(typ, baseURL)
+	return b
 }
 
 // aihubmixOpenAIBase is resolveAihubmixOpenAIBaseURL (shared/lib/aihubmix.ts).

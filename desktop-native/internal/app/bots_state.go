@@ -2,6 +2,8 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
+	"log"
 	"slices"
 	"strings"
 	"time"
@@ -26,6 +28,8 @@ type botsState struct {
 	loading  bool
 	dirty    bool
 	loadedAt time.Time
+	failure  string               // why the last read of the bots or rooms failed (server_problem.go)
+	picAsked map[string]time.Time // pictures asked for (bots_picture.go)
 	// changedAt is when something here was last changed from this app: a
 	// list asked for before that is thrown away, not shown.
 	changedAt time.Time
@@ -36,10 +40,15 @@ type botsState struct {
 	// room_state_changed said (thinkingAt: when), so they light up at
 	// once and a reread that started before it cannot put back an older
 	// set.
-	thinking          map[string][]string
-	thinkingAt        map[string]time.Time
-	goalCollapsed     map[string]bool
+	thinking      map[string][]string
+	thinkingAt    map[string]time.Time
+	goalCollapsed map[string]bool
+	// roomMemberAddOpen is the room whose members popover is open, and
+	// roomMembersFor the one it was last opened for, which plays its exit
+	// (bots_room_header.go).
 	roomMemberAddOpen string
+	roomMembersFor    string
+	roomMembersPres   presence
 
 	// imLists and imW are the bot rooms' and bot DMs' IM stream
 	// (bots_im.go): each thread's list, and its width as last laid out.
@@ -50,6 +59,9 @@ type botsState struct {
 	del botDeleteConfirm
 	// newRoom is the sidebar's "New room" popover (bots_newroom.go).
 	newRoom botsNewRoom
+	// roomCreate is a room's "Create bot…" dialog (bots_room_create.go).
+	roomCreate botRoomCreate
+	order      botsOrder // bots_order.go
 }
 
 func (a *App) botsEnsureMaps() {
@@ -93,8 +105,17 @@ func (a *App) botsRefresh() {
 			}
 			a.bots.loaded = true
 			a.bots.loadedAt = time.Now()
+			if f := botsFailure(botsErr, roomsErr); f != a.bots.failure {
+				if a.bots.failure = f; f != "" {
+					log.Printf("bots: %v", errors.Join(botsErr, roomsErr))
+				}
+			}
 			if botsErr == nil && botsRes != nil {
-				a.bots.bots = botsRes.Bots
+				a.bots.bots = botsInOrder(botsRes.Bots, a.bots.order.saving)
+				if a.bots.order.saving == nil {
+					a.bots.order.arranged = botsRes.Arranged
+				}
+				a.botPicNeedAll(a.bots.bots)
 				a.bots.proposals = botsRes.Proposals
 				a.sbTouch()
 			}
@@ -280,7 +301,7 @@ func (a *App) openBotDM(botID string) {
 		tid, err := client.OpenBotDM(a.ctx, botID)
 		a.update(func() {
 			if err != nil {
-				a.showError(i18n.T("bots.errOpenDM", "Couldn't open bot DM: {{error}}", "error", err.Error()))
+				a.showError(i18n.T("bots.errOpenDM", "Couldn't open bot DM: {{error}}", "error", d6ErrText(err)))
 				return
 			}
 			a.fetchThreads()

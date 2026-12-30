@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 	"github.com/yetone/alma/server-go/internal/personal"
 	"github.com/yetone/alma/server-go/internal/threadshttp"
 	"github.com/yetone/alma/server-go/internal/turns"
@@ -162,6 +162,9 @@ func deliveryPlatform(payload *jsonx.Object) (string, bool) {
 	if p == "discord" || p == "weixin" || p == "dingtalk" { // dingtalk: Go's alone (#960)
 		return p.(string), true
 	}
+	if p, ok := p.(string); ok && strings.HasPrefix(p, "plugin:") { // a plugin's channel: Go's alone (#512)
+		return p, true
+	}
 	return "", false
 }
 
@@ -170,7 +173,7 @@ func deliveryPlatform(payload *jsonx.Object) (string, bool) {
 const transcriptMax = 400
 const snapshotKeep = 7 * 24 * time.Hour
 
-var cronPromptRe = regexp.MustCompile(`^\[System Event - CronJob `)
+var cronPromptRe = lazyre.New(`^\[System Event - CronJob `)
 
 // ConversationTranscript is conversationTranscript(messages): the user and
 // assistant text, oldest first, the last 400 kept, credentials masked as

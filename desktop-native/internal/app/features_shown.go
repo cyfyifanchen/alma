@@ -42,6 +42,7 @@ const (
 	featGoals      = "goals"
 	featSchedule   = "scheduledSend"
 	featOptimize   = "promptOptimize"
+	featPermission = "permissionMode"
 	featRunAction  = "runAction"
 	featOpenEditor = "openInEditor"
 	featSimulator  = "simulator"
@@ -50,6 +51,7 @@ const (
 	featBrowser    = "browser"
 	featOutputs    = "outputs"
 	featSideChat   = "sideChat"
+	featQuota      = "quota"
 )
 
 type featItem struct{ id, key, label string }
@@ -66,6 +68,7 @@ var featGroups = []featGroup{
 		{featBoards, "board.title", "Boards"},
 		{featLegion, "legion.title", "Legion"},
 		{featCrystal, "crystal.dockTitle", "Crystallization"},
+		{featQuota, "sidebar.quota.title", "Quota left"},
 	}},
 	{"settings.features.more", "More menu", []featItem{
 		{featPromptApps, "promptApps.title", "Prompt Apps"},
@@ -79,13 +82,14 @@ var featGroups = []featGroup{
 	{"settings.features.chat", "Chat", []featItem{
 		{featGoals, "settings.features.goals", "Goals & loops"},
 		{featSchedule, "chat.scheduledSend.title", "Scheduled send"},
+		{featPermission, "herdr.permission.title", "Permission mode"},
 		{featOptimize, "chat.optimizePrompt", "Optimize prompt"},
 		{featRunAction, "chat.projectActions.run", "Run an action"},
 		{featOpenEditor, "settings.features.openInEditor", "Open in editor"},
 		{featSimulator, "settings.features.simulator", "Simulator"},
 	}},
 	{"settings.features.panel", "Side panel", []featItem{
-		{featGit, "settings.features.git", "Changes & Commit"},
+		{featGit, "settings.features.git", "Changes & commit"},
 		{featTerminal, "artifactsUi.tabTerminal", "Terminal"},
 		{featBrowser, "artifactsUi.tabBrowser", "Browser"},
 		{featOutputs, "outputs.files", "Outputs"},

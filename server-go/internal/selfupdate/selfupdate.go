@@ -41,13 +41,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 )
 
 const (
@@ -58,6 +58,12 @@ const (
 	CronMargin         = 2 * time.Minute
 	HealthyAfter       = 30 * time.Second
 	DefaultReleasesURL = "https://api.github.com/repos/yetone/alma-releases/releases/latest"
+
+	// FeedURL is the same object from where the packages themselves are.
+	// GitHub answers 60 requests an hour from one address, and servers
+	// behind a shared one were told HTTP 403 (Discord: Zhu_Low_Key).
+	FeedURL  = "https://updates.alma.now/latest-server.json"
+	feedWait = 10 * time.Second
 )
 
 // Mode is AutoMode.
@@ -91,7 +97,7 @@ func ModeOf(env string, general *jsonx.Object) Mode {
 	return ModeInstall
 }
 
-var versionRe = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)$`)
+var versionRe = lazyre.New(`^v?(\d+)\.(\d+)\.(\d+)$`)
 
 // ParseVersion is parseVersion: X.Y.Z (a leading v allowed) as numbers.
 func ParseVersion(v string) ([3]float64, bool) {
@@ -136,7 +142,7 @@ type Asset struct {
 	SHA256             string // hex, when the release says
 }
 
-var digestRe = regexp.MustCompile(`(?i)^sha256:([0-9a-f]{64})$`)
+var digestRe = lazyre.New(`(?i)^sha256:([0-9a-f]{64})$`)
 
 // PickServerAsset is pickServerAsset: the server tarball for arch in a
 // GitHub release object; nil when the release is a draft, a prerelease,
@@ -266,6 +272,9 @@ type Options struct {
 	Platform    string // process.platform (linux)
 	VersionsDir string
 	Home        string // the root of the copy running
+	// Launcher is the launcher script supervising this process
+	// (ParentLauncher when nil); Cleanup keeps its copy.
+	Launcher func() string
 
 	Mode          func() Mode
 	LatestRelease func(ctx context.Context) (any, error)
@@ -313,6 +322,9 @@ type Updater struct {
 
 // New fills the defaults in.
 func New(o Options) *Updater {
+	if o.Launcher == nil {
+		o.Launcher = ParentLauncher
+	}
 	if o.Extract == nil {
 		o.Extract = DefaultExtract
 	}
@@ -806,9 +818,82 @@ func (u *Updater) MarkHealthy() {
 	}
 }
 
+// ParentLauncher is the script this process's parent, the launcher, was
+// started as, links followed: "/bin/sh <script> <args>" is its process.
+// "" when the parent runs no script.
+func ParentLauncher() string { return launcherOf("/proc", os.Getppid()) }
+
+func launcherOf(proc string, pid int) string {
+	dir := filepath.Join(proc, strconv.Itoa(pid))
+	b, _ := os.ReadFile(filepath.Join(dir, "cmdline"))
+	args := strings.Split(string(b), "\x00")
+	if len(args) < 2 || args[1] == "" || strings.HasPrefix(args[1], "-") {
+		return ""
+	}
+	p := args[1]
+	if !filepath.IsAbs(p) {
+		cwd, err := os.Readlink(filepath.Join(dir, "cwd"))
+		if err != nil {
+			return ""
+		}
+		p = filepath.Join(cwd, p)
+	}
+	for range 16 { // not EvalSymlinks: the file may be gone
+		to, err := os.Readlink(p)
+		if err != nil {
+			break
+		}
+		if !filepath.IsAbs(to) {
+			to = filepath.Join(filepath.Dir(p), to)
+		}
+		p = to
+	}
+	return p
+}
+
+// launcherCopy is the downloaded copy the launcher runs from; "" when it
+// runs from elsewhere (the package). A service may start one of those: the
+// server then runs a newer version, but the service's next start needs that
+// file (systemd fails with 203/EXEC without it). An older Cleanup removed
+// it; its place then gets a link to the copy running.
+func (u *Updater) launcherCopy() string {
+	p := u.o.Launcher()
+	vd, err := filepath.Abs(u.o.VersionsDir)
+	if p == "" || err != nil {
+		return ""
+	}
+	if real, err := filepath.EvalSymlinks(p); err == nil {
+		root := filepath.Dir(filepath.Dir(real))
+		if v, err := filepath.EvalSymlinks(vd); err != nil || filepath.Dir(root) != v {
+			return ""
+		}
+		return filepath.Join(vd, filepath.Base(root))
+	}
+	root := filepath.Dir(filepath.Dir(p))
+	running := u.runningCopy()
+	_, version := CompareVersions(filepath.Base(root), u.o.Current)
+	if running == "" || running == root || !version || p != filepath.Join(vd, filepath.Base(root), "bin", "alma-server") {
+		return ""
+	}
+	if st, err := os.Lstat(root); err == nil {
+		if st.Mode()&os.ModeSymlink == 0 {
+			return ""
+		}
+		os.Remove(root)
+	}
+	if err := os.Symlink(filepath.Base(running), root); err != nil {
+		u.o.Log("could not link " + root + ": " + err.Error())
+		return ""
+	}
+	u.o.Log("the service starts " + p + ", which was gone; linked it to " + filepath.Base(running))
+	return ""
+}
+
 // Cleanup is cleanup: drops versions older than the one running, bad
-// ones, and the leftovers of an interrupted download.
+// ones, and the leftovers of an interrupted download. The launcher's own
+// copy stays, and a link to a copy that stays.
 func (u *Updater) Cleanup() {
+	launcher := u.launcherCopy()
 	entries, err := os.ReadDir(u.o.VersionsDir)
 	if err != nil {
 		return
@@ -820,7 +905,7 @@ func (u *Updater) Cleanup() {
 	for _, e := range entries {
 		name := e.Name()
 		full := filepath.Join(u.o.VersionsDir, name)
-		if full == running {
+		if full == running || full == launcher || linked(full) {
 			continue
 		}
 		leftover := (strings.HasPrefix(name, ".download-") || strings.HasPrefix(name, ".tmp-")) && !downloading
@@ -835,6 +920,12 @@ func (u *Updater) Cleanup() {
 	}
 }
 
+// linked: p is launcherCopy's link, to a copy that is there.
+func linked(p string) bool {
+	st, err := os.Lstat(p)
+	return err == nil && st.Mode()&os.ModeSymlink != 0 && exists(filepath.Join(p, "bin", "alma-server"))
+}
+
 // fetchError is undici's rejection message: a timeout's abort, else
 // "fetch failed".
 func fetchError(ctx context.Context, err error) error {
@@ -845,6 +936,24 @@ func fetchError(ctx context.Context, err error) error {
 		return errors.New("This operation was aborted")
 	}
 	return errors.New("fetch failed")
+}
+
+// LatestRelease is latestRelease: url's release when the server was given
+// one, else the feed's, and GitHub's while the feed has none to say.
+func LatestRelease(url string, client *http.Client) func(ctx context.Context) (any, error) {
+	if url != "" {
+		return ReleaseFetcher(url, client)
+	}
+	feed, github := ReleaseFetcher(FeedURL, client), ReleaseFetcher(DefaultReleasesURL, client)
+	return func(ctx context.Context) (any, error) {
+		fctx, cancel := context.WithTimeout(ctx, feedWait)
+		r, err := feed(fctx)
+		cancel()
+		if err == nil && r != nil {
+			return r, nil
+		}
+		return github(ctx)
+	}
 }
 
 // ReleaseFetcher is releaseFetcher: GitHub's latest release (or url's
@@ -866,6 +975,9 @@ func ReleaseFetcher(url string, client *http.Client) func(ctx context.Context) (
 			return nil, nil
 		}
 		if res.StatusCode < 200 || res.StatusCode > 299 {
+			if res.Header.Get("X-RateLimit-Remaining") == "0" {
+				return nil, fmt.Errorf("Update check failed: too many requests to GitHub from this network, try again in an hour (HTTP %d)", res.StatusCode)
+			}
 			return nil, fmt.Errorf("Update check failed: HTTP %d", res.StatusCode)
 		}
 		b, err := io.ReadAll(res.Body)

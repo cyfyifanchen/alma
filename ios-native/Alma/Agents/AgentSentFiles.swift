@@ -3,7 +3,7 @@
 // that sent them, as on the desktop (desktop-native/internal/app/hdc_filecards.go):
 // a picture for an image, a widget's page drawn as Alma's chat draws
 // widgetRenderer, otherwise a card that opens the file. The Mac
-// serves only what a finished call in the pane's own transcript sent
+// serves only what a call in the pane's own transcript sent
 // (GET /api/herdr/sent, server-go/internal/herdr/sent.go).
 
 import SwiftUI
@@ -17,15 +17,62 @@ enum HerdrSent {
         var title = ""
     }
 
-    /// The files a finished, successful shell call sent, in order.
+    /// The files a call sent, in order.
     static func files(_ tool: HerdrToolCall) -> [String] {
-        sends(tool).map(\.path)
+        tool.sent.map(\.path)
     }
 
-    /// What a finished, successful shell call sent, in order.
+    /// What a call sent, in order (`HerdrToolCall.sent`), read as
+    /// hdcSentCalls on the desktop does: what `alma send` printed says it,
+    /// whatever the command line looks like (`"$A" send file …`, `"$F"`, a
+    /// script), and even when a later step failed. Without that, as with an
+    /// older CLI, the command line of a finished, successful shell call does.
     static func sends(_ tool: HerdrToolCall) -> [Sent] {
-        guard tool.done, !tool.isError, tool.name == "Bash", let cmd = tool.string("command") else { return [] }
-        return sends(command: cmd)
+        guard tool.done else { return [] }
+        let command = tool.name == "Bash" ? tool.string("command") : nil
+        var said = sends(output: tool.result ?? "")
+        if said.isEmpty {
+            return tool.isError ? [] : command.map { sends(command: $0) } ?? []
+        }
+        guard said.contains(where: \.widget) else { return said }
+        // A widget's page runs, and can write to the agent. Words in a file
+        // the agent only read must not draw one: it stays a card.
+        let named = command.map { sends(command: $0) } ?? []
+        let asked = command?.contains("send widget") ?? false
+        for i in said.indices where said[i].widget {
+            said[i].widget = asked
+            if let n = named.first(where: { $0.widget && $0.path == said[i].path }) { said[i].title = n.title }
+        }
+        return said
+    }
+
+    /// What the lines `alma send` prints in a herdr pane (bin/alma) say was
+    /// sent, in order. An older CLI's bare file name says too little.
+    static func sends(output: String) -> [Sent] {
+        guard holds(output, "their Alma chat") else { return [] }
+        let kinds = [(" to the user: it shows in their Alma chat as a file they can open.", false),
+                     (" to the user: their Alma chat draws it as a live widget.", true)]
+        var out: [Sent] = []
+        // CRLF is one Character, and a newline.
+        for line in output.split(whereSeparator: \.isNewline) where line.hasPrefix("✅ Sent ") {
+            var said = line.dropFirst("✅ Sent ".count)
+            while let c = said.last, c.isWhitespace { said.removeLast() }
+            for (end, widget) in kinds where said.hasSuffix(end) {
+                let path = String(said.dropLast(end.count))
+                if isAbsolute(path) { out.append(Sent(path: path, widget: widget)) }
+            }
+        }
+        return out
+    }
+
+    /// Whether `text` has `word` in it, by bytes: every call of a chat is
+    /// asked as it is read, and `contains` goes Character by Character.
+    private static func holds(_ text: String, _ word: StaticString) -> Bool {
+        var text = text
+        return text.withUTF8 { t in
+            guard let base = t.baseAddress else { return false }
+            return memmem(base, t.count, word.utf8Start, word.utf8CodeUnitCount) != nil
+        }
     }
 
     static func files(command cmd: String) -> [String] {
@@ -39,7 +86,7 @@ enum HerdrSent {
     static func sends(command cmd: String) -> [Sent] {
         guard cmd.contains("send") else { return [] }
         let words = shellWords(cmd)
-        let ops: Set<String> = ["&&", "||", ";", "|"]
+        let ops: Set<String> = ["&&", "||", ";", "|", "&"]
         var out: [Sent] = []
         var i = 0
         while i + 2 < words.count {
@@ -102,16 +149,23 @@ enum HerdrSent {
     }
 
     /// Splits a command line as a shell would its words: quotes and
-    /// backslashes, with && || ; | and newlines words of their own.
+    /// backslashes, with && || ; | & and newlines words of their own, and
+    /// redirections left out.
     static func shellWords(_ s: String) -> [String] {
         var words: [String] = []
         var b = String.UnicodeScalarView()
         var inWord = false
+        // Part of the word was quoted, so its digits are no descriptor.
+        var quoted = false
+        // The next word is where a redirection goes.
+        var target = false
         func flush() {
             if inWord {
-                words.append(String(b))
+                if !target { words.append(String(b)) }
                 b = String.UnicodeScalarView()
                 inWord = false
+                quoted = false
+                target = false
             }
         }
         let rs = Array(s.unicodeScalars)
@@ -122,6 +176,7 @@ enum HerdrSent {
             switch r {
             case "'":
                 inWord = true
+                quoted = true
                 i += 1
                 while i < rs.count, rs[i] != "'" {
                     b.append(rs[i])
@@ -129,6 +184,7 @@ enum HerdrSent {
                 }
             case "\"":
                 inWord = true
+                quoted = true
                 i += 1
                 while i < rs.count, rs[i] != "\"" {
                     if rs[i] == "\\", i + 1 < rs.count, escapable.contains(rs[i + 1]) { i += 1 }
@@ -139,15 +195,29 @@ enum HerdrSent {
                 i += 1
                 if rs[i] != "\n" {
                     inWord = true
+                    quoted = true
                     b.append(rs[i])
                 }
             case " ", "\t":
                 flush()
             case "\n", ";":
                 flush()
+                target = false
                 words.append(";")
+            case "<", ">":
+                // 2>&1, >/dev/null, &>log: the digits right before it are its own.
+                if inWord, !quoted, b.allSatisfy({ ("0"..."9").contains($0) }) {
+                    b = String.UnicodeScalarView()
+                    inWord = false
+                }
+                flush()
+                while i + 1 < rs.count, ["<", ">", "&", "|"].contains(rs[i + 1]) { i += 1 }
+                target = true
+            case "&" where i + 1 < rs.count && rs[i + 1] == ">":
+                flush()
             case "&", "|":
                 flush()
+                target = false
                 var op = String(r)
                 if i + 1 < rs.count, rs[i + 1] == r {
                     op += String(r)
@@ -174,15 +244,21 @@ enum HerdrSent {
     static func fetch(_ backend: any Backend, route: String) async throws -> Data {
         let r = try await backend.get(route)
         if r.isOK { return r.body }
-        switch r.status {
+        throw refusal(status: r.status, body: r.body)
+    }
+
+    /// Why the Mac didn't hand the file over.
+    static func refusal(status: Int, body: Data) -> APIError {
+        let r = HTTPResponse(status: status, headers: [:], body: body)
+        switch status {
         case 404 where r.json?["error"]?.string == "Route not found":
-            throw APIError(status: 404, message: String(localized: "Update Alma on your computer to open files agents send."))
+            return APIError(status: 404, message: String(localized: "Update Alma on your computer to open files agents send."))
         case 404:
-            throw APIError(status: 404, message: String(localized: "This file is no longer on your computer."))
+            return APIError(status: 404, message: String(localized: "This file is no longer on your computer."))
         case 413:
-            throw APIError(status: 413, message: String(localized: "This file is too large to open on the phone."))
+            return APIError(status: 413, message: String(localized: "This file is too large to open on the phone."))
         default:
-            throw APIError(status: r.status, message: "HTTP \(r.status)")
+            return APIError(status: status, message: "HTTP \(status)")
         }
     }
 }
@@ -196,24 +272,28 @@ extension HerdrChatItem {
 }
 
 /// Under a group of steps, the files its calls sent: pictures as
-/// pictures, other files as cards.
+/// pictures, videos as video cards, widgets drawn, other files as cards.
 struct AgentSentFiles: View {
     let tools: [HerdrToolCall]
     @Environment(\.herdrPaneID) private var paneID
 
     var body: some View {
         var seen = Set<String>()
-        let files = tools.flatMap(HerdrSent.sends).filter { seen.insert($0.path).inserted }
+        let files = tools.flatMap(\.sent).filter { seen.insert($0.path).inserted }
         if let paneID, !files.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(files, id: \.path) { sent in
                     let path = sent.path
+                    let name = HerdrSent.name(path)
+                    let route = HerdrSent.url(pane: paneID, path: path)
                     if sent.widget {
                         AgentSentWidget(paneID: paneID, path: path, title: sent.title)
-                    } else if FileKind.isImage(HerdrSent.name(path)) {
-                        RemoteImage(url: HerdrSent.url(pane: paneID, path: path))
+                    } else if FileKind.isImage(name) {
+                        RemoteImage(url: route)
+                    } else if ChatFilePart.isVideoName(name) {
+                        ChatVideoCard(url: route, name: name)
                     } else {
-                        SentFileCard(name: HerdrSent.name(path), route: HerdrSent.url(pane: paneID, path: path))
+                        SentFileCard(name: name, route: route)
                     }
                 }
             }
@@ -245,24 +325,21 @@ struct AgentSentWidget: View {
         Group {
             if asFile {
                 SentFileCard(name: HerdrSent.name(path), route: route)
+            } else if let html {
+                WidgetView(
+                    html: html,
+                    titleOverride: title.isEmpty ? HerdrSent.name(path) : title,
+                    herdrPane: paneID,
+                    herdrPath: path,
+                    computer: computer,
+                    onPrompt: sendPrompt
+                ) { asFile = true }
             } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    if !title.isEmpty {
-                        Text(title)
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(Theme.Text.secondary)
-                            .lineLimit(1)
-                    }
-                    if let html {
-                        WidgetView(html: html, onPrompt: sendPrompt) { asFile = true }
-                    } else {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Theme.Surface.code)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 120)
-                            .overlay { ProgressView() }
-                    }
-                }
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Theme.Surface.code)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 120)
+                    .overlay { ProgressView() }
             }
         }
         .task(id: route) { await load() }
@@ -289,7 +366,9 @@ struct AgentSentWidget: View {
 
 /// A sent file's card: a tap brings it over from `route` (a backend path, or
 /// a chat file part's url) and opens it in the file preview, or the share
-/// sheet for what the phone can't show itself.
+/// sheet for what the phone can't show itself. A tap meanwhile holds it, and
+/// the next goes on from there; the file comes whether or not the card is
+/// still on screen (SentDownloads).
 struct SentFileCard: View {
     let name: String
     let route: String
@@ -301,12 +380,21 @@ struct SentFileCard: View {
     @Environment(AppModel.self) private var app: AppModel?
     /// The pane's computer: a second paired one serves its own files.
     @Environment(\.herdrComputer) private var computer
-    @State private var loading = false
+    /// Bringing over what isn't a file of the computer's (a data: URL, the web).
+    @State private var reading = false
     @State private var preview: SentFileSource?
     @State private var shared: ExportedFiles?
     @State private var failure: String?
+    @State private var onScreen = false
+
+    /// The computer's own path of the file: a chat's file part has the Mac's
+    /// URL (localhost) or a file on it.
+    private var path: String? { AlmaAPI.backendImagePath(for: route) }
 
     var body: some View {
+        let item = path.flatMap { SentDownloads.shared[SentDownloads.key(computer, $0, in: app)] }
+        let loading = reading || item?.phase == .running
+        let detail = item?.note ?? detail
         Button(action: open) {
             if compact {
                 HStack(spacing: 5) {
@@ -338,7 +426,7 @@ struct SentFileCard: View {
                             .lineLimit(1)
                             .truncationMode(.middle)
                         if let detail {
-                            Text(detail).font(.caption).foregroundStyle(Theme.Text.secondary)
+                            Text(detail).font(.caption.monospacedDigit()).foregroundStyle(Theme.Text.secondary)
                         }
                     }
                     Spacer(minLength: 0)
@@ -349,8 +437,9 @@ struct SentFileCard: View {
             }
         }
         .buttonStyle(.pressable)
-        .disabled(loading)
+        .disabled(reading)
         .accessibilityLabel(Text(name))
+        .accessibilityValue(Text(item?.note ?? ""))
         .accessibilityHint(Text("Open file"))
         .sheet(item: $preview) { source in
             NavigationStack {
@@ -365,6 +454,8 @@ struct SentFileCard: View {
             .presentationDragIndicator(.visible)
         }
         .sheet(item: $shared) { ActivitySheet(urls: $0.urls) }
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
         .alert("Couldn't open", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -373,34 +464,51 @@ struct SentFileCard: View {
     }
 
     private func open() {
-        guard let backend = app?.backend(on: computer), !loading else { return }
+        guard let app, !reading else { return }
+        guard let path else { return readElsewhere(app) }
+        let downloads = SentDownloads.shared
+        if let item = downloads[SentDownloads.key(computer, path, in: app)], item.phase == .running {
+            // Not the second tap of a double one.
+            guard item.startedAt < .now - 0.6 else { return }
+            Haptics.selection()
+            downloads.pause(item)
+            return
+        }
         Haptics.selection()
-        loading = true
+        let item = downloads.start(name: name, route: path, on: computer, in: app)
+        let run = item.run
         Task {
-            defer { loading = false }
+            if let file = await run?.value {
+                // Left meanwhile: it is here, for the next tap.
+                guard onScreen else { return }
+                do { show(try SentFileSource(file: file)) } catch { failure = error.localizedDescription }
+            } else if item.phase == .failed {
+                Haptics.notify(.error)
+                failure = item.error
+            }
+        }
+    }
+
+    /// A data: URL, or a file on the open web.
+    private func readElsewhere(_ app: AppModel) {
+        guard let api = app.api(on: computer) else { return }
+        Haptics.selection()
+        reading = true
+        Task {
+            defer { reading = false }
             do {
-                let data: Data
-                if route.hasPrefix("/") {
-                    data = try await HerdrSent.fetch(backend, route: route)
-                } else if let path = AlmaAPI.backendImagePath(for: route) {
-                    // A chat's file part: the Mac's own URL (localhost) or a file on it.
-                    data = try await HerdrSent.fetch(backend, route: path)
-                } else if let api = app?.api(on: computer) {
-                    // A data: URL, or a file on the open web.
-                    data = try await api.imageData(url: route)
-                } else {
-                    return
-                }
-                let source = SentFileSource(name: name, data: data)
-                if source.previewable {
-                    preview = source
-                } else {
-                    let url = try source.copy()
-                    shared = ExportedFiles(urls: [url])
-                }
+                show(try SentFileSource(name: name, data: await api.imageData(url: route)))
             } catch {
                 failure = error.localizedDescription
             }
+        }
+    }
+
+    private func show(_ source: SentFileSource) {
+        if source.previewable {
+            preview = source
+        } else {
+            do { shared = ExportedFiles(urls: [try source.copy()]) } catch { failure = error.localizedDescription }
         }
     }
 }
@@ -411,10 +519,20 @@ final class SentFileSource: FileSource, Identifiable {
     let name: String
     let data: Data
     let id = UUID()
+    /// Where it is on the disk, under its own name.
+    private let file: URL?
 
     init(name: String, data: Data) {
         self.name = name
         self.data = data
+        file = nil
+    }
+
+    /// One SentStore keeps: read from there as it is needed, not into memory.
+    init(file: URL) throws {
+        name = file.lastPathComponent
+        data = try Data(contentsOf: file, options: .mappedIfSafe)
+        self.file = file
     }
 
     /// The preview shows documents, media, pages, and text; anything else
@@ -423,13 +541,17 @@ final class SentFileSource: FileSource, Identifiable {
         FileKind.isDocument(name) || FileKind.isMedia(name) || FileKind.isImage(name) || FileKind.isPage(name) || text != nil
     }
 
+    /// The file as text, as much of it as the preview shows.
     private var text: String? {
-        guard !data.contains(0) else { return nil }
-        return String(data: data, encoding: .utf8)
+        let head = data.prefix(400_000)
+        guard !head.contains(0) else { return nil }
+        // Cut off, the last character may be only half there.
+        return (0 ... (head.count < data.count ? 3 : 0)).lazy.compactMap { String(data: head.dropLast($0), encoding: .utf8) }.first
     }
 
     /// The bytes under the file's own name, in a folder of their own.
     func copy() throws -> URL {
+        if let file { return file }
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("sent", isDirectory: true)
             .appendingPathComponent(id.uuidString, isDirectory: true)
@@ -447,13 +569,11 @@ final class SentFileSource: FileSource, Identifiable {
 
     func fileContent(_ path: String) async throws -> FileContent {
         guard path == name, let text else { throw APIError(status: 404, message: String(localized: "This file is no longer on your computer.")) }
-        let limit = 400_000
-        let shown = text.utf8.count > limit ? String(decoding: Data(text.utf8.prefix(limit)), as: UTF8.self) : text
         return FileContent([
-            "content": .string(shown),
+            "content": .string(text),
             "language": .string((name as NSString).pathExtension.lowercased()),
             "size": .number(Double(data.count)),
-            "truncated": .bool(shown.utf8.count < text.utf8.count),
+            "truncated": .bool(text.utf8.count < data.count),
         ])
     }
 

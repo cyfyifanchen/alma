@@ -55,6 +55,8 @@ struct Board: Identifiable, Hashable, Sendable {
     /// Where its cards' chats open: a herdr workspace (id, label or
     /// folder) or a folder. Either may be absent.
     var workspace: String?
+    /// The folder that workspace had when it was picked: two can share a name.
+    var workspaceFolder: String?
     var cwd: String?
     /// claude, codex or pi; nil = the user's coding agent setting.
     var agent: String?
@@ -82,12 +84,21 @@ struct Board: Identifiable, Hashable, Sendable {
     var projectSync: BoardProjectSync?
     /// Why the last project sync failed, with the command that fixes it.
     var projectSyncError: String?
+    /// Each card starts in its own git worktree.
+    var worktrees: Bool
+    /// Optional base git ref for new card worktrees.
+    var worktreeBase: String?
+    /// Board-level default verification contract.
+    var verify: BoardVerifySpec?
+    /// Board-level default autopilot policy.
+    var autopilot: BoardAutopilotPolicy?
 
     init?(_ j: JSONValue) {
         guard let id = j["id"]?.string else { return nil }
         self.id = id
         name = j["name"]?.string ?? ""
         workspace = j["workspace"]?.string.trimmedNonEmpty
+        workspaceFolder = j["workspaceFolder"]?.string.trimmedNonEmpty
         cwd = j["cwd"]?.string.trimmedNonEmpty
         agent = j["agent"]?.string.trimmedNonEmpty
         model = j["model"]?.string.trimmedNonEmpty
@@ -100,6 +111,10 @@ struct Board: Identifiable, Hashable, Sendable {
         issuesError = j["issuesError"]?.string.trimmedNonEmpty
         projectSync = BoardProjectSync(j["projectSync"])
         projectSyncError = j["projectSyncError"]?.string.trimmedNonEmpty
+        worktrees = j["worktrees"]?.bool ?? false
+        worktreeBase = j["worktreeBase"]?.string.trimmedNonEmpty
+        verify = BoardVerifySpec(j["verify"])
+        autopilot = BoardAutopilotPolicy(j["autopilot"])
     }
 
     /// A project is reached through the folder's remote, so the control
@@ -288,6 +303,354 @@ struct CardItem: Hashable, Sendable {
     }
 }
 
+struct BoardToolProgress: Hashable, Sendable {
+    var tool: String
+    var target: String?
+    var step: Int
+
+    init?(_ j: JSONValue?) {
+        guard let j, let tool = j["tool"]?.string.trimmedNonEmpty else { return nil }
+        self.tool = tool
+        target = j["target"]?.string.trimmedNonEmpty
+        step = j["step"]?.int ?? 0
+    }
+
+    var line: String {
+        if let target { return "\(tool) · \(target)" }
+        return tool
+    }
+}
+
+struct BoardMetricSpec: Hashable, Sendable {
+    var name: String
+    var unit: String?
+    var parser: String
+    var pattern: String?
+    var direction: String
+    var target: Double?
+
+    init(name: String, unit: String? = nil, parser: String = "regex", pattern: String? = nil, direction: String = "lower", target: Double? = nil) {
+        self.name = name
+        self.unit = unit
+        self.parser = parser
+        self.pattern = pattern
+        self.direction = direction
+        self.target = target
+    }
+
+    init?(_ j: JSONValue?) {
+        guard let j, let name = j["name"]?.string.trimmedNonEmpty else { return nil }
+        self.name = name
+        unit = j["unit"]?.string.trimmedNonEmpty
+        parser = j["parser"]?.string.trimmedNonEmpty ?? "regex"
+        pattern = j["pattern"]?.string.trimmedNonEmpty
+        direction = j["direction"]?.string.trimmedNonEmpty ?? "lower"
+        target = j["target"]?.double
+    }
+
+    var json: JSONValue {
+        var o: [String: JSONValue] = ["name": .string(name), "parser": .string(parser), "direction": .string(direction)]
+        if let unit { o["unit"] = .string(unit) }
+        if let pattern { o["pattern"] = .string(pattern) }
+        if let target { o["target"] = .number(target) }
+        return .object(o)
+    }
+
+    func format(_ v: Double) -> String {
+        let s = v.rounded() == v ? String(Int(v)) : String(format: "%.3f", v).replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
+        return unit.map { "\(s)\($0)" } ?? s
+    }
+}
+
+struct BoardVerifySpec: Hashable, Sendable {
+    var command: String
+    var timeoutSec: Int
+    var metric: BoardMetricSpec?
+    var frozenPaths: [String]
+    var simplicityBias: Bool
+    var reviewGateEnabled: Bool
+
+    init(command: String, timeoutSec: Int = 300, metric: BoardMetricSpec? = nil, frozenPaths: [String] = [], simplicityBias: Bool = false, reviewGateEnabled: Bool = false) {
+        self.command = command
+        self.timeoutSec = timeoutSec
+        self.metric = metric
+        self.frozenPaths = frozenPaths
+        self.simplicityBias = simplicityBias
+        self.reviewGateEnabled = reviewGateEnabled
+    }
+
+    init?(_ j: JSONValue?) {
+        guard let j, let cmd = j["command"]?.string.trimmedNonEmpty else { return nil }
+        command = cmd
+        timeoutSec = j["timeoutSec"]?.int ?? 300
+        metric = BoardMetricSpec(j["metric"])
+        frozenPaths = (j["frozenPaths"]?.array ?? []).compactMap(\.string)
+        simplicityBias = j["simplicityBias"]?.bool ?? false
+        reviewGateEnabled = j["reviewGate"]?["enabled"]?.bool ?? false
+    }
+
+    var json: JSONValue {
+        var o: [String: JSONValue] = ["command": .string(command)]
+        if timeoutSec > 0 { o["timeoutSec"] = .number(Double(timeoutSec)) }
+        if let metric { o["metric"] = metric.json }
+        if !frozenPaths.isEmpty { o["frozenPaths"] = .array(frozenPaths.map { .string($0) }) }
+        if simplicityBias { o["simplicityBias"] = .bool(true) }
+        if reviewGateEnabled { o["reviewGate"] = .object(["enabled": .bool(true)]) }
+        return .object(o)
+    }
+}
+
+struct BoardAutopilotPolicy: Hashable, Sendable {
+    var enabled: Bool
+    var keepOrRevert: Bool?
+    var tracksCount: Int
+    var syncMode: String
+    var maxAttempts: Int
+    var maxWallMinutes: Int
+    var maxCostUsd: Double
+
+    init(enabled: Bool, keepOrRevert: Bool? = nil, tracksCount: Int = 1, syncMode: String = "independent", maxAttempts: Int = 30, maxWallMinutes: Int = 0, maxCostUsd: Double = 0) {
+        self.enabled = enabled
+        self.keepOrRevert = keepOrRevert
+        self.tracksCount = tracksCount
+        self.syncMode = syncMode
+        self.maxAttempts = maxAttempts
+        self.maxWallMinutes = maxWallMinutes
+        self.maxCostUsd = maxCostUsd
+    }
+
+    init?(_ j: JSONValue?) {
+        guard let j, !j.isNull else { return nil }
+        enabled = j["enabled"]?.bool ?? false
+        keepOrRevert = j["keepOrRevert"]?.bool
+        tracksCount = max(1, j["tracks"]?.array?.count ?? 1)
+        syncMode = j["syncMode"]?.string.trimmedNonEmpty ?? "independent"
+        maxAttempts = j["maxAttempts"]?.int ?? 0
+        maxWallMinutes = j["maxWallMinutes"]?.int ?? 0
+        maxCostUsd = j["maxCostUsd"]?.double ?? 0
+    }
+
+    var json: JSONValue {
+        var o: [String: JSONValue] = ["enabled": .bool(enabled)]
+        if let keepOrRevert { o["keepOrRevert"] = .bool(keepOrRevert) }
+        if tracksCount > 1 {
+            o["tracks"] = .array((1...min(8, tracksCount)).map { .object(["id": .string("t\($0)")]) })
+        }
+        if !syncMode.isEmpty { o["syncMode"] = .string(syncMode) }
+        if maxAttempts > 0 { o["maxAttempts"] = .number(Double(maxAttempts)) }
+        if maxWallMinutes > 0 { o["maxWallMinutes"] = .number(Double(maxWallMinutes)) }
+        if maxCostUsd > 0 { o["maxCostUsd"] = .number(maxCostUsd) }
+        return .object(o)
+    }
+}
+
+struct BoardRunSummary: Identifiable, Hashable, Sendable {
+    var id: String { runId }
+    var runId: String
+    var cardId: String
+    var boardId: String
+    var cardTitle: String
+    var status: String
+    var statusReason: String?
+    var metricName: String?
+    var metricUnit: String?
+    var direction: String?
+    var baselineMetric: Double?
+    var bestMetric: Double?
+    var totalAttempts: Int
+    var keptCount: Int
+    var undoneCount: Int
+    var activeTracks: Int
+    var costUsd: Double
+
+    init?(_ j: JSONValue?) {
+        guard let j, let runId = j["runId"]?.string.trimmedNonEmpty, let cardId = j["cardId"]?.string.trimmedNonEmpty else { return nil }
+        self.runId = runId
+        self.cardId = cardId
+        boardId = j["boardId"]?.string ?? ""
+        cardTitle = j["cardTitle"]?.string ?? ""
+        status = j["status"]?.string ?? "running"
+        statusReason = j["statusReason"]?.string.trimmedNonEmpty
+        metricName = j["metricName"]?.string.trimmedNonEmpty
+        metricUnit = j["metricUnit"]?.string.trimmedNonEmpty
+        direction = j["direction"]?.string.trimmedNonEmpty
+        baselineMetric = j["baselineMetric"]?.double
+        bestMetric = j["bestMetric"]?.double
+        totalAttempts = j["totalAttempts"]?.int ?? 0
+        keptCount = j["keptCount"]?.int ?? 0
+        undoneCount = j["undoneCount"]?.int ?? 0
+        activeTracks = j["activeTracks"]?.int ?? 0
+        costUsd = j["costUsd"]?.double ?? 0
+    }
+}
+
+struct BoardRunsOverview: Hashable, Sendable {
+    var boardId: String
+    var activeRuns: Int
+    var needsYouRuns: Int
+    var completedRuns: Int
+    var totalAttempts: Int
+    var totalKept: Int
+    var totalUndone: Int
+    var totalCostUsd: Double
+    var runs: [BoardRunSummary]
+
+    init(_ j: JSONValue) {
+        boardId = j["boardId"]?.string ?? ""
+        activeRuns = j["activeRuns"]?.int ?? 0
+        needsYouRuns = j["needsYouRuns"]?.int ?? 0
+        completedRuns = j["completedRuns"]?.int ?? 0
+        totalAttempts = j["totalAttempts"]?.int ?? 0
+        totalKept = j["totalKept"]?.int ?? 0
+        totalUndone = j["totalUndone"]?.int ?? 0
+        totalCostUsd = j["totalCostUsd"]?.double ?? 0
+        runs = (j["runs"]?.array ?? []).compactMap(BoardRunSummary.init)
+    }
+}
+
+struct BoardDiffStat: Hashable, Sendable {
+    var files: Int
+    var insertions: Int
+    var deletions: Int
+
+    init(_ j: JSONValue?) {
+        files = j?["files"]?.int ?? 0
+        insertions = j?["insertions"]?.int ?? 0
+        deletions = j?["deletions"]?.int ?? 0
+    }
+}
+
+struct BoardAttemptRecord: Identifiable, Hashable, Sendable {
+    var id: String
+    var seq: Int
+    var trackId: String
+    var agent: String?
+    var status: String
+    var hypothesis: String?
+    var metric: Double?
+    var diffStat: BoardDiffStat
+    var reason: String?
+    var reviewSummary: String?
+    var reviewPass: Bool?
+
+    init?(_ j: JSONValue) {
+        guard let id = j["id"]?.string.trimmedNonEmpty else { return nil }
+        self.id = id
+        seq = j["seq"]?.int ?? 0
+        trackId = j["trackId"]?.string ?? ""
+        agent = j["agent"]?.string.trimmedNonEmpty
+        status = j["status"]?.string ?? "undone"
+        hypothesis = j["hypothesis"]?.string.trimmedNonEmpty
+        metric = j["metric"]?.double
+        diffStat = BoardDiffStat(j["diffStat"])
+        reason = j["reason"]?.string.trimmedNonEmpty
+        reviewSummary = j["review"]?["summary"]?.string.trimmedNonEmpty
+        reviewPass = j["review"]?["pass"]?.bool
+    }
+}
+
+struct BoardNextIdea: Identifiable, Hashable, Sendable {
+    var id: String
+    var text: String
+    var tag: String?
+
+    init?(_ j: JSONValue) {
+        guard let id = j["id"]?.string.trimmedNonEmpty, let text = j["text"]?.string.trimmedNonEmpty else { return nil }
+        self.id = id
+        self.text = text
+        tag = j["tag"]?.string.trimmedNonEmpty
+    }
+}
+
+struct BoardTrackState: Identifiable, Hashable, Sendable {
+    var id: String
+    var label: String
+    var agent: String?
+    var paneId: String?
+    var branch: String?
+    var state: String
+    var progress: BoardToolProgress?
+    var error: String?
+
+    init?(_ j: JSONValue) {
+        guard let id = j["id"]?.string.trimmedNonEmpty else { return nil }
+        self.id = id
+        label = j["label"]?.string.trimmedNonEmpty ?? id
+        agent = j["agent"]?.string.trimmedNonEmpty
+        paneId = j["paneId"]?.string.trimmedNonEmpty
+        branch = j["branch"]?.string.trimmedNonEmpty
+        state = j["state"]?.string ?? "queued"
+        progress = BoardToolProgress(j["progress"])
+        error = j["error"]?.string.trimmedNonEmpty
+    }
+}
+
+struct BoardRunState: Identifiable, Hashable, Sendable {
+    var id: String
+    var boardId: String
+    var cardId: String
+    var cardTitle: String
+    var status: String
+    var statusReason: String?
+    var verify: BoardVerifySpec?
+    var baselineMetric: Double?
+    var bestMetric: Double?
+    var bestTrackId: String?
+    var totalAttempts: Int
+    var keptCount: Int
+    var undoneCount: Int
+    var costUsd: Double
+    var tracks: [BoardTrackState]
+    var nextQueue: [BoardNextIdea]
+    var etag: String
+
+    init?(_ j: JSONValue?) {
+        guard let j, let id = j["id"]?.string.trimmedNonEmpty else { return nil }
+        self.id = id
+        boardId = j["boardId"]?.string ?? ""
+        cardId = j["cardId"]?.string ?? ""
+        cardTitle = j["cardTitle"]?.string ?? ""
+        status = j["status"]?.string ?? "running"
+        statusReason = j["statusReason"]?.string.trimmedNonEmpty
+        verify = BoardVerifySpec(j["verify"])
+        baselineMetric = j["baselineMetric"]?.double
+        bestMetric = j["bestMetric"]?.double
+        bestTrackId = j["bestTrackId"]?.string.trimmedNonEmpty
+        totalAttempts = j["totalAttempts"]?.int ?? 0
+        keptCount = j["keptCount"]?.int ?? 0
+        undoneCount = j["undoneCount"]?.int ?? 0
+        costUsd = j["costUsd"]?.double ?? 0
+        tracks = (j["tracks"]?.array ?? []).compactMap(BoardTrackState.init)
+        nextQueue = (j["nextQueue"]?.array ?? []).compactMap(BoardNextIdea.init)
+        etag = j["etag"]?.string ?? ""
+    }
+}
+
+struct BoardRunDetail: Hashable, Sendable {
+    var run: BoardRunState?
+    var attempts: [BoardAttemptRecord]
+    var unchanged: Bool
+
+    init(_ j: JSONValue) {
+        unchanged = j["unchanged"]?.bool ?? false
+        run = BoardRunState(j["run"])
+        attempts = (j["attempts"]?.array ?? []).compactMap(BoardAttemptRecord.init)
+    }
+}
+
+struct BoardAttemptDetail: Hashable, Sendable {
+    var attempt: BoardAttemptRecord
+    var diff: String
+    var log: String
+
+    init?(_ j: JSONValue) {
+        guard let att = j["attempt"].flatMap(BoardAttemptRecord.init) else { return nil }
+        attempt = att
+        diff = j["diff"]?.string ?? ""
+        log = j["log"]?.string ?? ""
+    }
+}
+
 struct BoardChat: Hashable, Sendable {
     var paneId: String
     var workspace: String?
@@ -297,6 +660,8 @@ struct BoardChat: Hashable, Sendable {
     var status: String
     /// The pane's current turn title, when known.
     var title: String?
+    /// Live tool-level activity (#252).
+    var progress: BoardToolProgress?
 
     init?(_ j: JSONValue?) {
         guard let j, let pane = j["paneId"]?.string else { return nil }
@@ -305,6 +670,7 @@ struct BoardChat: Hashable, Sendable {
         agent = j["agent"]?.string.trimmedNonEmpty
         status = j["status"]?.string ?? "unknown"
         title = j["title"]?.string.trimmedNonEmpty
+        progress = BoardToolProgress(j["progress"])
     }
 }
 
@@ -342,6 +708,7 @@ struct BoardCard: Identifiable, Hashable, Sendable {
     var column: BoardColumn
     var order: Int
     var workspace: String?
+    var workspaceFolder: String?
     var cwd: String?
     var agent: String?
     var model: String?
@@ -357,6 +724,12 @@ struct BoardCard: Identifiable, Hashable, Sendable {
     var issue: CardIssue?
     /// Its item in the board's project (Board project sync, X: @JonahFu).
     var item: CardItem?
+    /// Card-level verify override.
+    var verify: BoardVerifySpec?
+    /// Card-level autopilot override.
+    var autopilot: BoardAutopilotPolicy?
+    /// Compact live/completed Autopilot summary.
+    var runSummary: BoardRunSummary?
 
     init?(_ j: JSONValue) {
         guard let id = j["id"]?.string else { return nil }
@@ -367,6 +740,7 @@ struct BoardCard: Identifiable, Hashable, Sendable {
         column = j["column"]?.string.flatMap(BoardColumn.init(rawValue:)) ?? .todo
         order = j["order"]?.int ?? 0
         workspace = j["workspace"]?.string.trimmedNonEmpty
+        workspaceFolder = j["workspaceFolder"]?.string.trimmedNonEmpty
         cwd = j["cwd"]?.string.trimmedNonEmpty
         agent = j["agent"]?.string.trimmedNonEmpty
         model = j["model"]?.string.trimmedNonEmpty
@@ -378,6 +752,9 @@ struct BoardCard: Identifiable, Hashable, Sendable {
         attachments = (j["attachments"]?.array ?? []).compactMap(BoardAttachment.init)
         issue = CardIssue(j["issue"])
         item = CardItem(j["item"])
+        verify = BoardVerifySpec(j["verify"])
+        autopilot = BoardAutopilotPolicy(j["autopilot"])
+        runSummary = BoardRunSummary(j["runSummary"])
     }
 
     /// What its chat is doing, as the card shows it.
@@ -446,6 +823,68 @@ enum BoardModelRules {
     static func inheritedModel(cardAgent: String?, board: Board?) -> String? {
         guard let board, inheritsBoard(cardAgent: cardAgent, boardAgent: board.agent) else { return nil }
         return board.model
+    }
+
+    /// The folder a form's agent would start in: the place it names, else its
+    /// board's. "" when that isn't known. One inside WSL has the distro's
+    /// agents and models, not Windows' (Discord: jym, krin).
+    static func folder(workspace: String, folder: String, board: Board?, in snapshot: HerdrSnapshot?) -> String {
+        var place = Optional(workspace).trimmedNonEmpty ?? Optional(folder).trimmedNonEmpty
+        if place == nil, let board { place = Optional(Self.place(board.workspace, board.workspaceFolder)).trimmedNonEmpty ?? board.cwd.trimmedNonEmpty }
+        guard let place else { return "" }
+        let (name, kept) = split(placeNow(place, in: snapshot))
+        if let snapshot, let ws = snapshot.workspaces.first(where: { ($0.label == name || $0.id == name) && (kept.isEmpty || $0.folder == kept) }) {
+            return AgentsModel.modelsFolder(snapshot.workspaceFolder(for: ws)) ?? ""
+        }
+        return AgentsModel.modelsFolder(kept.isEmpty ? name : kept) ?? ""
+    }
+
+    // Two workspaces can share a name, so a form keeps the one picked as its
+    // name with the folder it has, on a second line.
+
+    static func place(_ workspace: String?, _ folder: String?) -> String {
+        guard let workspace = workspace.trimmedNonEmpty else { return "" }
+        guard let folder = folder.trimmedNonEmpty else { return workspace }
+        return workspace + "\n" + folder
+    }
+
+    static func split(_ place: String) -> (workspace: String, folder: String) {
+        guard let cut = place.firstIndex(of: "\n") else { return (place, "") }
+        return (String(place[..<cut]), String(place[place.index(after: cut)...]))
+    }
+
+    /// The place as the list has it: a workspace set by its name alone, or
+    /// its id, is the open one it names.
+    static func placeNow(_ place: String, in snapshot: HerdrSnapshot?) -> String {
+        guard let snapshot, !place.isEmpty, !place.contains("\n") else { return place }
+        if let at = snapshot.workspaces.first(where: { $0.id == place }) { return Self.place(at.label, at.folder) }
+        let named = Set(snapshot.workspaces.filter { $0.label == place }.map { Self.place($0.label, $0.folder) })
+        return named.count == 1 ? named.first! : place // more: which one isn't known
+    }
+
+    struct PlaceChoice: Hashable, Identifiable {
+        var title: String
+        var id: String
+    }
+
+    /// The computer's workspaces to pick from; those that share a name say
+    /// their folder too.
+    static func places(in snapshot: HerdrSnapshot?) -> [PlaceChoice] {
+        var seen = Set<String>()
+        let all = (snapshot?.workspaces ?? []).filter { !$0.label.isEmpty && seen.insert(place($0.label, $0.folder)).inserted }
+        let names = Dictionary(grouping: all, by: \.label)
+        return all.map { ws in
+            let short = names[ws.label]!.count > 1 ? ws.shortFolder : nil
+            return PlaceChoice(title: short.map { "\(ws.label) · \($0)" } ?? ws.label, id: place(ws.label, ws.folder))
+        }
+    }
+
+    /// What a request says for a place: "" clears it.
+    static func fields(_ place: String) -> [String: JSONValue] {
+        let (name, folder) = split(place)
+        var f: [String: JSONValue] = ["workspace": .string(name)]
+        if !folder.isEmpty { f["workspaceFolder"] = .string(folder) }
+        return f
     }
 
     /// Summary shown on the form's Model row.
@@ -608,11 +1047,13 @@ struct BoardAPI: Sendable {
 
     // Board project sync (X: @JonahFu)
     /// The models `agent` (empty = the computer's default coding agent) can
-    /// start on here (`GET /api/herdr/models?agent=`).
-    func models(agent: String) async throws -> AgentLaunch {
+    /// start on here, in `cwd` where it is known (`GET /api/herdr/models?agent=`).
+    func models(agent: String, cwd: String = "") async throws -> AgentLaunch {
         var c = URLComponents()
         c.path = "/api/herdr/models"
-        c.queryItems = [URLQueryItem(name: "agent", value: agent)]
+        c.queryItems = [URLQueryItem(name: "agent", value: agent)] + (cwd.isEmpty ? [] : [URLQueryItem(name: "cwd", value: cwd)])
+        // A "+" in a folder's name would read as a space.
+        c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         let j = try await call("GET", c.string ?? "/api/herdr/models")
         return AgentLaunch(j)
     }
@@ -657,6 +1098,56 @@ struct BoardAPI: Sendable {
         }
         guard let card = j["card"].flatMap(BoardCard.init), let board = j["board"].flatMap(Board.init) else { return nil }
         return PaneBoard(card: card, board: board)
+    }
+
+    // MARK: Autopilot Runs
+
+    func boardRuns(board: String) async throws -> BoardRunsOverview {
+        BoardRunsOverview(try await call("GET", "/api/boards/\(Self.id(board))/runs"))
+    }
+
+    func cardRun(card: String, etag: String? = nil, limit: Int = 200) async throws -> BoardRunDetail {
+        var path = "/api/boards/cards/\(Self.id(card))/run?limit=\(limit)"
+        if let etag, !etag.isEmpty, let enc = etag.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
+            path += "&etag=\(enc)"
+        }
+        return BoardRunDetail(try await call("GET", path))
+    }
+
+    func startRun(card: String, body: JSONValue = .object([:])) async throws {
+        _ = try await call("POST", "/api/boards/cards/\(Self.id(card))/run/start", body)
+    }
+
+    func pauseRun(card: String, resume: Bool) async throws {
+        _ = try await call("POST", "/api/boards/cards/\(Self.id(card))/run/pause", .object(["resume": .bool(resume)]))
+    }
+
+    func stopRun(card: String) async throws {
+        _ = try await call("POST", "/api/boards/cards/\(Self.id(card))/run/stop", .object([:]))
+    }
+
+    func checkRun(card: String, trackId: String? = nil) async throws {
+        var o: [String: JSONValue] = [:]
+        if let trackId, !trackId.isEmpty { o["trackId"] = .string(trackId) }
+        _ = try await call("POST", "/api/boards/cards/\(Self.id(card))/run/check", .object(o))
+    }
+
+    func queueIdea(card: String, text: String? = nil, removeId: String? = nil) async throws {
+        var o: [String: JSONValue] = [:]
+        if let removeId { o["removeId"] = .string(removeId) }
+        if let text { o["text"] = .string(text); o["source"] = .string("user") }
+        _ = try await call("POST", "/api/boards/cards/\(Self.id(card))/run/queue", .object(o))
+    }
+
+    func attemptDetail(card: String, attemptId: String) async throws -> BoardAttemptDetail? {
+        BoardAttemptDetail(try await call("GET", "/api/boards/cards/\(Self.id(card))/run/attempts/\(Self.id(attemptId))"))
+    }
+
+    func landRun(card: String, trackId: String?, strategy: String, markDone: Bool) async throws -> String {
+        var o: [String: JSONValue] = ["strategy": .string(strategy), "markDone": .bool(markDone), "cleanOthers": .bool(true)]
+        if let trackId, !trackId.isEmpty { o["trackId"] = .string(trackId) }
+        let j = try await call("POST", "/api/boards/cards/\(Self.id(card))/run/land", .object(o))
+        return j["result"]?.string ?? j["branch"]?.string ?? "ok"
     }
 
     private static func message(_ e: JSONValue?) -> String? {

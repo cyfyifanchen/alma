@@ -46,7 +46,7 @@ func TestFeaturesRowHidesAFeature(t *testing.T) {
 	defer i18n.SetLanguage(prev)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{}`)) }))
 	defer srv.Close()
-	for _, lang := range []string{"en", "zh", "ja", "ru"} {
+	for _, lang := range []string{"en", "zh", "zh-TW", "ja", "ru", "ko"} {
 		i18n.SetLanguage(lang)
 		mode := map[bool]string{true: "dark", false: "light"}[lang == "zh"]
 		a := New()
@@ -54,7 +54,7 @@ func TestFeaturesRowHidesAFeature(t *testing.T) {
 		a.settingsTree = map[string]any{"general": map[string]any{"theme": mode}}
 		a.themeSetting = mode
 		a.showSettings("general", "")
-		tt := ui.NewTester(a.SettingsView, 980, 900)
+		tt := ui.NewTester(a.SettingsView, 980, 1300) // the open row, whole
 		tt.SetScale(2)
 		tt.SetDark(mode == "dark")
 		delete(sAdvOpen, "features")

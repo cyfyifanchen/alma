@@ -3,6 +3,7 @@ import { databaseService } from '../database-sqlite';
 import { redactSecrets } from '../tools/secretRedaction';
 import { assessCheckIn, type CheckInReason } from './checkInMemory';
 import { recallEverOS, type Recall } from './everos';
+import { isOthersWords } from './othersWords';
 
 export type CheckInPreview = {
     reason: CheckInReason | 'unavailable' | 'disabled' | 'no-main';
@@ -33,7 +34,8 @@ export function noPlan(reason: CheckInPreview['reason']): CheckInPreview {
  * The full chat, file paths, row IDs and rejected evidence stay off the wire. */
 export function checkInPlan(messages: Rows, recalled?: Recall, now = new Date()): CheckInPreview {
     const earlier = new Set(recalled?.entries);
-    const review = assessCheckIn(conversationBlocks(messages, recalled?.entries), now);
+    const own = messages.filter(m => !isOthersWords(m));
+    const review = assessCheckIn(conversationBlocks(own, recalled?.entries), now);
     const reason =
         recalled?.scope === 'unavailable'
             ? 'unavailable'

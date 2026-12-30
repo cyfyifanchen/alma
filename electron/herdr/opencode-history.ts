@@ -161,8 +161,26 @@ class Emitter {
         this.out.push({ key, line: { type: 'user', ...this.base(key, time), message: { role: 'user', content: text } } });
     }
 
-    assistant(key: string, time: string | undefined, model: string | undefined, block: Record<string, unknown>): void {
-        this.out.push({ key, line: { type: 'assistant', ...this.base(key, time), message: { role: 'assistant', model, content: [block] } } });
+    assistant(key: string, time: string | undefined, model: Model, block: Record<string, unknown>): void {
+        this.out.push({
+            key,
+            line: {
+                type: 'assistant',
+                ...this.base(key, time),
+                message: { role: 'assistant', model: model.id, content: [block] },
+                ...(model.provider ? { provider: model.provider } : {}),
+                ...(model.variant ? { effort: model.variant } : {}),
+            },
+        });
+    }
+
+    /** The session put on a model: a line for the settings (readAgentSettings), not shown in the chat. */
+    switched(key: string, time: string | undefined, model: Model): void {
+        if (!model.id || !model.provider) return;
+        this.out.push({
+            key,
+            line: { type: 'system', subtype: 'model_switched', ...this.base(key, time), model: model.id, provider: model.provider, effort: model.variant },
+        });
     }
 
     result(key: string, time: string | undefined, id: string, text: string, error: boolean): void {
@@ -177,7 +195,7 @@ class Emitter {
     }
 
     /** One tool call: its use as soon as its input is whole, its result once it finished. */
-    tool(key: string, time: string | undefined, model: string | undefined, id: string, name: string, state: Record<string, unknown>, doneAt?: string): void {
+    tool(key: string, time: string | undefined, model: Model, id: string, name: string, state: Record<string, unknown>, doneAt?: string): void {
         const status = str(state.status);
         if (!id || status === 'pending' || status === 'streaming' || !status) return;
         const t = opencodeTool(name, obj(state.input));
@@ -187,6 +205,36 @@ class Emitter {
         const failed = status === 'error' || (typeof exit === 'number' && exit !== 0);
         if (status === 'completed' || status === 'error') this.result(`${key}:result`, doneAt ?? time, id, toolOutput(state), failed);
     }
+}
+
+/** The model a message ran on: `variant` is "" when none was chosen. */
+type Model = { id: string | undefined; provider: string; variant: string };
+
+/** OpenCode 2's `{id, providerID, variant}`. */
+function modelOf(v: unknown): Model {
+    const o = obj(v);
+    const variant = str(o.variant);
+    return { id: str(o.id) || undefined, provider: str(o.providerID), variant: variant === 'default' ? '' : variant };
+}
+
+/** The model a session began on: what its first switch left, else the one it is on (none in databases without the column). */
+function startModel(conn: Database.Database, id: string, rows: Row[]): { model: Model; at: string | undefined } {
+    const parse = (v: unknown): Record<string, unknown> => {
+        try {
+            return obj(JSON.parse(String(v)));
+        } catch {
+            return {};
+        }
+    };
+    const first = rows.find(r => r.type === 'model-switched');
+    if (first) {
+        const d = parse(first.data);
+        return { model: modelOf(d.previous), at: iso(obj(d.time).created) };
+    }
+    const cols = conn.prepare("SELECT name FROM pragma_table_info('session_v2') WHERE name IN ('model', 'time_created')").all();
+    if (cols.length < 2) return { model: modelOf(null), at: undefined };
+    const s = conn.prepare('SELECT model, time_created FROM session_v2 WHERE id = ?').get(id) as { model?: unknown; time_created?: unknown } | undefined;
+    return { model: modelOf(parse(s?.model)), at: iso(s?.time_created) };
 }
 
 function errorText(e: unknown): string {
@@ -223,6 +271,9 @@ function v2Lines(conn: Database.Database, id: string, emit: Emitter): void {
             partsByMsg.set(pr.message_id, list);
         }
     }
+    // What the session began on: a chat started on a model says so before its first message.
+    const begun = startModel(conn, id, rows);
+    emit.switched(`${id}:model`, begun.at, begun.model);
     for (const r of rows) {
         let d: Record<string, unknown>;
         try {
@@ -237,8 +288,12 @@ function v2Lines(conn: Database.Database, id: string, emit: Emitter): void {
             emit.user(r.id, at, [str(d.text), ...files.map(f => `[${f}]`)].filter(Boolean).join('\n'));
             continue;
         }
+        if (r.type === 'model-switched') {
+            emit.switched(r.id, at, modelOf(d.model));
+            continue;
+        }
         if (r.type !== 'assistant') continue;
-        const model = str(obj(d.model).id) || undefined;
+        const model = modelOf(d.model);
         const inline = Array.isArray(d.content) ? d.content.map(c => obj(c)) : [];
         const partList = partsByMsg.get(r.id);
         const content = partList ? [...partList, ...inline] : inline;
@@ -296,7 +351,7 @@ function v1Lines(conn: Database.Database, id: string, emit: Emitter): void {
             continue;
         }
         if (d.role !== 'assistant') continue;
-        const model = str(d.modelID) || undefined;
+        const model: Model = { id: str(d.modelID) || undefined, provider: str(d.providerID), variant: '' };
         const ended = typeof time.completed === 'number' || !!d.error;
         list.forEach((p, i) => {
             const key = String(p.__id);
@@ -354,21 +409,21 @@ export interface OpencodeSessionCandidate {
 
 /** Whether an OpenCode terminal title (`OC | <title>`, truncated at 40 chars with `…`) matches a session title. */
 export function opencodeTitleMatches(paneTitle: string | null | undefined, sessionTitle: string | null | undefined): boolean {
-    if (!paneTitle || !sessionTitle) return false;
-    const trimmed = paneTitle.trim();
-    if (!trimmed.startsWith('OC | ')) return false;
-    const want = trimmed.slice(5).trim();
-    const have = sessionTitle.trim();
+    const { title: want, cut } = opencodeTitle(paneTitle);
+    const have = (sessionTitle ?? '').trim();
     if (!want || !have) return false;
-    if (want.endsWith('…')) {
-        const prefix = want.slice(0, -1);
-        return prefix.length > 0 && have.startsWith(prefix);
+    return cut ? have.startsWith(want) : have === want;
+}
+
+/** The session title in a terminal's title ('' when it has none), and whether it is cut: only the title's beginning. */
+function opencodeTitle(paneTitle: string | null | undefined): { title: string; cut: boolean } {
+    const trimmed = (paneTitle ?? '').trim();
+    if (!trimmed.startsWith('OC | ')) return { title: '', cut: false };
+    const want = trimmed.slice(5).trim();
+    for (const end of ['…', '...']) {
+        if (want.endsWith(end)) return { title: want.slice(0, -end.length), cut: true };
     }
-    if (want.endsWith('...')) {
-        const prefix = want.slice(0, -3);
-        return prefix.length > 0 && have.startsWith(prefix);
-    }
-    return have === want;
+    return { title: want, cut: false };
 }
 
 function resolvePosixDirs(cwd: string): string[] {
@@ -385,16 +440,31 @@ function resolvePosixDirs(cwd: string): string[] {
 /** All top-level non-archived OpenCode sessions in `cwd` updated at or after `since` (ms), newest first. */
 export function opencodeSessionsIn(db: string, cwd: string, platform: NodeJS.Platform = process.platform, since = 0): OpencodeSessionCandidate[] {
     if (!cwd) return [];
+    const win = platform === 'win32';
+    const dirs = win ? [opencodeWinDir(cwd)] : resolvePosixDirs(cwd);
+    const where = win
+        ? "rtrim(lower(replace(directory, '/', '\\')), '\\') = ?"
+        : dirs.length > 1
+          ? 'directory IN (?, ?)'
+          : 'directory = ?';
+    return sessionsWhere(db, where, dirs, since);
+}
+
+/** The sessions of every folder that a terminal's title names (`opencodeTitleMatches`), newest first. */
+export function opencodeSessionsTitled(db: string, paneTitle: string): OpencodeSessionCandidate[] {
+    const { title, cut } = opencodeTitle(paneTitle);
+    if (!title) return [];
+    const found = cut
+        ? sessionsWhere(db, 'substr(ltrim(title), 1, ?) = ?', [[...title].length, title], 0)
+        : sessionsWhere(db, 'trim(title) = ?', [title], 0);
+    return found.filter(c => opencodeTitleMatches(paneTitle, c.title));
+}
+
+/** The top-level non-archived sessions of a condition updated at or after `since` (ms), newest first. */
+function sessionsWhere(db: string, where: string, args: (string | number)[], since: number): OpencodeSessionCandidate[] {
     const conn = open(db);
     if (!conn) return [];
     try {
-        const win = platform === 'win32';
-        const dirs = win ? [opencodeWinDir(cwd)] : resolvePosixDirs(cwd);
-        const where = win
-            ? "rtrim(lower(replace(directory, '/', '\\')), '\\') = ?"
-            : dirs.length > 1
-              ? 'directory IN (?, ?)'
-              : 'directory = ?';
         const byId = new Map<string, OpencodeSessionCandidate>();
         const query = (table: string) => {
             if (!hasTable(conn, table)) return;
@@ -403,7 +473,7 @@ export function opencodeSessionsIn(db: string, cwd: string, platform: NodeJS.Pla
                 .prepare(
                     `SELECT id, ${titleExpr}, time_updated AS t FROM ${table} WHERE ${where} AND parent_id IS NULL AND time_archived IS NULL AND time_updated >= ? ORDER BY time_updated DESC`
                 )
-                .all(...dirs, since) as { id?: unknown; title?: unknown; t?: unknown }[];
+                .all(...args, since) as { id?: unknown; title?: unknown; t?: unknown }[];
             for (const row of rows) {
                 const id = str(row.id);
                 const t = typeof row.t === 'number' && Number.isFinite(row.t) ? row.t : 0;
@@ -616,6 +686,20 @@ export function opencodeSessionsFor(cwd: string, since = 0, db = opencodeDb()): 
     const known = listInDir.get(key);
     if (known?.stamp === stamp) return known.list;
     const list = opencodeSessionsIn(db, cwd, process.platform, since);
+    listInDir.set(key, { stamp, list });
+    if (listInDir.size > 64) listInDir.delete(listInDir.keys().next().value as string);
+    return list;
+}
+
+/** `opencodeSessionsTitled`, read again only when the database has changed. */
+export function opencodeSessionsNamed(paneTitle: string, db = opencodeDb()): OpencodeSessionCandidate[] {
+    if (!opencodeTitle(paneTitle).title) return [];
+    const stamp = dbStamp(db);
+    if (stamp === null) return [];
+    const key = `${db}\0\0${paneTitle}`;
+    const known = listInDir.get(key);
+    if (known?.stamp === stamp) return known.list;
+    const list = opencodeSessionsTitled(db, paneTitle);
     listInDir.set(key, { stamp, list });
     if (listInDir.size > 64) listInDir.delete(listInDir.keys().next().value as string);
     return list;

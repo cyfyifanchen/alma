@@ -22,7 +22,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"sort"
@@ -32,7 +31,9 @@ import (
 	"time"
 
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 	"github.com/yetone/alma/server-go/internal/nodebridge"
+	"github.com/yetone/alma/server-go/internal/pluginchannels"
 	"github.com/yetone/alma/server-go/internal/secrets"
 )
 
@@ -268,7 +269,7 @@ func sweepScratchOnce(dir string) {
 	})
 }
 
-var nvmAliasNum = regexp.MustCompile(`\d+`)
+var nvmAliasNum = lazyre.New(`\d+`)
 
 // bashDevToolDirs is getCommonDevToolDirs().
 func bashDevToolDirs(e *orderedEnv, home string) []string {
@@ -426,12 +427,17 @@ func rtkBinaryDir(home, resources, dirname string) string {
 	return ""
 }
 
-// bashChatID is channelMappingService.getMappingByThreadId(threadId)?.chatId.
+// bashChatID is channelMappingService.getMappingByThreadId(threadId)?.chatId;
+// a chat of a plugin's channel by its whole address, which `alma send` and
+// `alma cron --deliver-to` take (#512).
 func bashChatID(ctx context.Context, db *sql.DB, threadID string) string {
-	var chat sql.NullString
-	err := db.QueryRowContext(ctx, `SELECT external_chat_id FROM channel_mappings WHERE thread_id = ? AND is_active = 1 LIMIT 1`, threadID).Scan(&chat)
+	var platform, chat sql.NullString
+	err := db.QueryRowContext(ctx, `SELECT platform, external_chat_id FROM channel_mappings WHERE thread_id = ? AND is_active = 1 LIMIT 1`, threadID).Scan(&platform, &chat)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return ""
+	}
+	if strings.HasPrefix(platform.String, "plugin:") && chat.String != "" {
+		return pluginchannels.Address(platform.String, chat.String)
 	}
 	return chat.String
 }

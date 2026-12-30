@@ -6,13 +6,13 @@ package app
 import (
 	"encoding/json"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/yetone/alma/desktop-native/internal/api"
 	"github.com/yetone/alma/desktop-native/internal/i18n"
+	"github.com/yetone/alma/desktop-native/internal/lazyre"
 	"github.com/yetone/alma/desktop-native/internal/theme"
 
 	"github.com/egoist/mygo/ui"
@@ -311,10 +311,10 @@ func (a *App) a1SubmitSuggestion(text string) {
 // ---- generation error banner (Chat.tsx) ----
 
 var (
-	a1RespBodyRe1 = regexp.MustCompile(`responseBody:\s*'([^']+)'`)
-	a1RespBodyRe2 = regexp.MustCompile(`responseBody:\s*"([^"]+)"`)
-	a1StackRe     = regexp.MustCompile(`^(at\s|file://|node:|requestBody:|url:)`)
-	a1BadEscRe    = regexp.MustCompile(`\\([^"\\/bfnrtu])`)
+	a1RespBodyRe1 = lazyre.New(`responseBody:\s*'([^']+)'`)
+	a1RespBodyRe2 = lazyre.New(`responseBody:\s*"([^"]+)"`)
+	a1StackRe     = lazyre.New(`^(at\s|file://|node:|requestBody:|url:)`)
+	a1BadEscRe    = lazyre.New(`\\([^"\\/bfnrtu])`)
 )
 
 type a1ErrDetails struct {
@@ -561,9 +561,17 @@ func (a *App) a1GenErrorBanner(c *ui.Context, p *theme.Palette, ts *threadState)
 		})
 		// A turn that failed partway (a timeout, a dropped stream) leaves its
 		// work in place; Continue picks it up without typing "continue".
+		// The one F5 does shows the key (retry_key.go).
+		key := retryTurnNone
+		if ts.id == a.current {
+			key = a.retryTurnKind(ts.id)
+		}
 		if a1CanContinue(ts, a.generating[ts.id]) {
 			if a.a1ErrAction(c, p, "continue", i18n.T("chat.continueTurn", "Continue")) {
 				a.sendTo(ts.id, i18n.T("chat.continueTurnMessage", "Continue"))
+			}
+			if key == retryTurnContinue {
+				a.retryTurnKeycap(c, p)
 			}
 		}
 		a.ux33Resume(c, p, ts) // ux33_usage_limit.go: resume when the limit lifts
@@ -573,6 +581,9 @@ func (a *App) a1GenErrorBanner(c *ui.Context, p *theme.Palette, ts *threadState)
 			if a.a1ErrAction(c, p, "retry", i18n.T("chat.retryTurn", "Retry")) {
 				ts.lastError, ts.lastErrKey = "", ""
 				a.retryFailedTurn(ts)
+			}
+			if key == retryTurnAgain {
+				a.retryTurnKeycap(c, p)
 			}
 		}
 		if prov := ts.lastErrKey; prov != "" {

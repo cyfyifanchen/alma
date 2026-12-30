@@ -6,11 +6,13 @@ package memories
 import (
 	"errors"
 	"math"
-	"regexp"
+	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/yetone/alma/server-go/internal/lazyre"
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/yetone/alma/server-go/internal/cron"
@@ -23,7 +25,7 @@ const memoryTimeRules = `Preserve original message sent-at timestamps and known 
 // localDateKey is localDateKey(date): the local calendar day.
 func localDateKey(t time.Time) string { return t.Local().Format("2006-01-02") }
 
-var dailyTimeRE = regexp.MustCompile(`^(\d{1,2}):(\d{2})$`)
+var dailyTimeRE = lazyre.New(`^(\d{1,2}):(\d{2})$`)
 
 // parseDailyTime is parseDailyTime(value) on a string; ok false for null.
 func parseDailyTime(v any) (hour, minute int, ok bool) {
@@ -90,7 +92,7 @@ type synthItem struct {
 	durability string
 }
 
-var firstObjectRE = regexp.MustCompile(`\{[\s\S]*\}`)
+var firstObjectRE = lazyre.New(`\{[\s\S]*\}`)
 
 // parseMergeResponse is parseMergeResponse(text, cluster).
 func parseMergeResponse(text string, cluster []*sleepMemory) (deleteIDs []string, synth []synthItem) {
@@ -145,7 +147,7 @@ func parseMergeResponse(text string, cluster []*sleepMemory) (deleteIDs []string
 	return deleteIDs, synth
 }
 
-var jsWhitespace = regexp.MustCompile(`[\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]+`)
+var jsWhitespace = lazyre.New(`[\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]+`)
 
 // normalizeMemoryContent is s.normalize('NFC').replace(/\s+/g, ' ').trim().
 func normalizeMemoryContent(s string) string {
@@ -183,9 +185,8 @@ func orZero(v any) float64 {
 	return jsonx.ToNumber(v)
 }
 
-// rankScore is survivorRank / pickSurvivorScore (namespaced adds the
-// userId bonus).
-func rankScore(m *sleepMemory, namespaced bool) (float64, error) {
+// rankScore is survivorRank.
+func rankScore(m *sleepMemory) (float64, error) {
 	meta, err := metaObject(m.metadata)
 	if err != nil {
 		return 0, err
@@ -193,9 +194,6 @@ func rankScore(m *sleepMemory, namespaced bool) (float64, error) {
 	score := 0.0
 	if meta.Val("durability") == "permanent" {
 		score = 1_000_000
-	}
-	if namespaced && m.userID != "" {
-		score += 100_000
 	}
 	importance := orZero(meta.Val("importance")) * 1000
 	access := math.Min(orZero(meta.Val("accessCount")), 10_000)
@@ -205,10 +203,10 @@ func rankScore(m *sleepMemory, namespaced bool) (float64, error) {
 
 // sortByRank sorts a copy of ms by rank, highest first, as Array#sort
 // with (a, b) => rank(b) - rank(a) does (stable; NaN compares equal).
-func sortByRank(ms []*sleepMemory, namespaced bool) ([]*sleepMemory, error) {
+func sortByRank(ms []*sleepMemory) ([]*sleepMemory, error) {
 	ranks := make(map[*sleepMemory]float64, len(ms))
 	for _, m := range ms {
-		r, err := rankScore(m, namespaced)
+		r, err := rankScore(m)
 		if err != nil {
 			return nil, err
 		}
@@ -237,7 +235,7 @@ var utcAliases = map[string]bool{
 	"Etc/GMT+0": true, "Etc/GMT-0": true, "GMT+0": true, "GMT-0": true, "Etc/Greenwich": true, "Greenwich": true,
 }
 
-var zoneNameRE = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}$`)
+var zoneNameRE = lazyre.New(`^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}$`)
 
 // validMessageTimeZone is validMessageTimeZone(value): an IANA name Go's
 // zone database knows ("" otherwise). Deviation: Intl also canonicalizes
@@ -300,12 +298,48 @@ func validatedMemoryAnchors(v any) []anchor {
 	return out
 }
 
-func anchorsJSON(as []anchor) string {
-	arr := make([]any, len(as))
-	for i, a := range as {
-		arr[i] = a.object()
+// maxAnchors is MAX_MEMORY_ANCHORS: a merged memory keeps this many
+// sources at most.
+const maxAnchors = 24
+
+// cappedAnchors is cappedMemoryAnchors(anchors): all of a few, else the
+// earliest and the latest ones, which carry the span the memory covers.
+// Every nightly tidy joined the lists and nothing cut them, so some
+// memories held hundreds (Discord: LagunAPaTa).
+func cappedAnchors(as []anchor) []anchor {
+	if len(as) <= maxAnchors {
+		return as
 	}
-	return jsonx.MarshalString(arr)
+	byTime := slices.Clone(as)
+	// ISO strings: their order is the time's.
+	slices.SortStableFunc(byTime, func(a, b anchor) int { return strings.Compare(a.sentAt, b.sentAt) })
+	return append(byTime[:maxAnchors/2:maxAnchors/2], byTime[len(byTime)-maxAnchors/2:]...)
+}
+
+// sourceSpan is sourceSpan(anchors), what the model reads of a memory's
+// sources: when they were sent and in which time zones. Not their ids,
+// which say nothing to it.
+func sourceSpan(as []anchor) string {
+	first, last := as[0].sentAt, as[0].sentAt
+	var zones []string
+	for _, a := range as {
+		first, last = min(first, a.sentAt), max(last, a.sentAt)
+		if !slices.Contains(zones, a.timeZone) {
+			zones = append(zones, a.timeZone)
+		}
+	}
+	zone := strings.Join(zones, ", ")
+	if len(zones) > 3 {
+		zone = strings.Join(zones[:3], ", ") + " and " + strconv.Itoa(len(zones)-3) + " more"
+	}
+	if len(as) == 1 {
+		return "source message sent-at: " + first + ", timezone: " + zone
+	}
+	span := first
+	if first != last {
+		span += " to " + last
+	}
+	return strconv.Itoa(len(as)) + " source messages sent-at: " + span + ", timezone: " + zone
 }
 
 // memoryTemporalContext is memoryTemporalContext(memory).
@@ -319,7 +353,7 @@ func memoryTemporalContext(m *sleepMemory) string {
 	}
 	src := "original message time/timezone unknown"
 	if len(anchors) > 0 {
-		src = "source-message anchors: " + anchorsJSON(anchors)
+		src = sourceSpan(anchors)
 	}
 	return "[Memory saved-at: " + savedAt + "; " + src + "; saved-at is NOT event/due/completion time.]"
 }
@@ -443,7 +477,7 @@ func buildSynthesisMetadata(cluster []*sleepMemory, rep *sleepMemory, durability
 		out.Set("importance", imp)
 	}
 	out.Set("accessCount", maxAccess)
-	final := validatedMemoryAnchors(anchors)
+	final := cappedAnchors(validatedMemoryAnchors(anchors))
 	fa := make([]any, len(final))
 	for i, a := range final {
 		fa[i] = a.object()

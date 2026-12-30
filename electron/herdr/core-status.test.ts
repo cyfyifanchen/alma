@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
-import { agyAsks, agyDialogAsks, agyTurn, claudeComposer, claudeTurn, composerHoldsPaste, codexTurn, piTurn, piTurnRuns, pickerOpen, showsChoice, tailLines, transcriptBusy, waitsOnPerson } from './core-status';
+import { agyAsks, agyDialogAsks, agyTurn, claudeComposer, claudeTurn, composerHoldsPaste, codexTurn, hermesScreen, piTurn, piTurnRuns, pickerOpen, showsChoice, tailLines, transcriptBusy, waitsOnPerson } from './core-status';
 
 const j = (...lines: object[]) => lines.map(l => JSON.stringify(l));
 const assistant = (stop_reason: string | null, ...content: object[]) => ({ type: 'assistant', message: { role: 'assistant', stop_reason, content } });
@@ -471,5 +471,59 @@ describe('pickerOpen', () => {
         // Closed, its rows in the scrollback over the composer, it is no picker.
         expect(pickerOpen(narrow + '\n π > ◒ Opus 5.5 > ▶─2%┃─1M─\n╰─  ⇧⇥ to change thinking effort\n')).toBe(false);
         expect(showsChoice(narrow)).toBe(false);
+    });
+
+    it('never mistakes a wrapped user message above agy input box for a bare choice', () => {
+        const rule = '─'.repeat(80);
+        const head = [
+            '─'.repeat(60),
+            '> 选A，但是你要调整一下。首先，整个场景的质感还是没有像那个原推中那个视频的质感。',
+            '  一定的动感在的，比如说他抽完烟进入汽车，然后发动汽车把车开走。',
+            '',
+            '⣻ Calling MCP tool... 3s',
+            rule,
+            '>',
+            rule,
+        ];
+        const subagents = [
+            ...head,
+            '  ● Swarm(Cards)  coordinator: @desktop-ui … · 9 posts',
+            '  ● Agent(worker: ui)  Running command · 1m06s',
+            '  ↓ 1 more',
+            rule,
+            'esc to cancel                                     accept-edits · Gemini Neon · xhigh',
+        ].join('\n');
+        expect(showsChoice(subagents)).toBe(false);
+        expect(waitsOnPerson(subagents)).toBe(false);
+
+        const unknown = [...head, '  Some future status panel line', rule, 'esc to cancel'].join('\n');
+        expect(showsChoice(unknown)).toBe(false);
+        expect(waitsOnPerson(unknown)).toBe(false);
+    });
+});
+
+describe('hermesScreen', () => {
+    const screens = path.join(__dirname, '..', '..', 'server-go', 'internal', 'herdr', 'testdata', 'hermes-screens');
+    const screen = (name: string) => fs.readFileSync(path.join(screens, `${name}.txt`), 'utf8');
+
+    it('reads what Hermes does from the mark on its box, wide and narrow', () => {
+        for (const at of ['', 'narrow-']) {
+            expect(hermesScreen(screen(`${at}idle`))).toBe('idle');
+            expect(hermesScreen(screen(`${at}working`))).toBe('working');
+            expect(hermesScreen(screen(`${at}approval`))).toBe('blocked');
+        }
+    });
+
+    it('knows the other marks, and no box when there is none', () => {
+        const approval = screen('approval');
+        const at = approval.lastIndexOf('⚠');
+        const marked = (mark: string) => hermesScreen(approval.slice(0, at) + mark + approval.slice(at + 1));
+        for (const mark of ['?', '✎', '🔐', '🔑', '⚙']) expect(marked(mark)).toBe('ask');
+        for (const mark of ['⠹', '☤']) expect(marked(mark)).toBe('working');
+        for (const mark of ['●', '◉']) expect(marked(mark)).toBeNull();
+        for (const mark of ['🎤', '❯', 'coder ❯', '→']) expect(marked(mark)).toBe('idle');
+        const line = '─'.repeat(40);
+        for (const none of ['', '~/app $ hermes\n', `${line}\n● ⚠ look out\n${line}\n\n╭─ ☤ Hermes ───╮\nHello\n`, `${line}\n⚠ Careful with this one.\n`])
+            expect(hermesScreen(none)).toBeNull();
     });
 });

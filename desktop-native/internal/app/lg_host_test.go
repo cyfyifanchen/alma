@@ -288,13 +288,13 @@ func TestLegionRemoteAddProjectBrowsesRemoteComputer(t *testing.T) {
 	}, 900, 900)
 	tt.Frame()
 	lgRunUntil(t, tt, posted, "no remote project prompt", func() bool {
-		return tt.HasText("Add a project first; a squad works in its folder.") && tt.HasText("Add Project")
+		return tt.HasText("Add a project first; a squad works in its folder.") && tt.HasText("Add project")
 	})
 	if tt.HasText("local-only") {
 		t.Fatalf("local project shown when remote has none:\n%s", strings.Join(tt.Texts(), "\n"))
 	}
 
-	if err := tt.Click("Add Project"); err != nil {
+	if err := tt.Click("Add project"); err != nil {
 		t.Fatal(err)
 	}
 	lgRunUntil(t, tt, posted, "remote folder browser", func() bool {
@@ -432,5 +432,39 @@ func TestLegionRemoteModelsDeployRefsAndEvents(t *testing.T) {
 	remote.mu.Unlock()
 	if gotRef != "herdr:p42" {
 		t.Fatalf("remote /api/legion/op ref = %q, want herdr:p42", gotRef)
+	}
+}
+
+// The same provider may have several models and share a model id with
+// another provider. The first enabled one only seeds a new selection.
+func TestLegionACPAgents(t *testing.T) {
+	a, remote, _ := lgNewRemotePair(t, &lgRemoteServer{})
+	a.models = []api.Model{{ProviderID: "local", ProviderType: "acp", ID: "local-only"}}
+	remote.models = []api.Model{
+		{ProviderID: "cloud", ID: "one"},
+		{ProviderID: "custom", ProviderName: "Kimi", ProviderType: "acp", ID: "kimi/k3"},
+		{ProviderID: "custom", ProviderName: "Kimi", ProviderType: "acp", ID: "kimi/k3-pro", Name: "K3 Pro"},
+		{ProviderID: "cursor", ProviderName: "Cursor CLI", ProviderType: "acp", ID: "kimi/k3"},
+	}
+	current, opts := a.lgAgentMenu("alma", "custom:kimi/k3-pro")
+	want := append(lgAgentOpts(), selOpt{"custom:kimi/k3", "Kimi (ACP)"}, selOpt{"cursor:kimi/k3", "Cursor CLI (ACP)"})
+	if current != "custom:kimi/k3" || !slices.Equal(opts, want) {
+		t.Fatalf("agent %q, options %+v", current, opts)
+	}
+	if got := a.lgAlmaModels("custom:kimi/k3-pro"); !slices.Equal(got, []selOpt{{"custom:kimi/k3", "kimi/k3"}, {"custom:kimi/k3-pro", "K3 Pro"}}) {
+		t.Fatalf("Kimi models = %+v", got)
+	}
+	if got := a.lgAlmaModels(""); len(got) != 2 || got[0].value != "" || got[1].value != "cloud:one" {
+		t.Fatalf("Alma models = %+v", got)
+	}
+	if got := a.lgAgentModel("alma", "custom:kimi/k3-pro"); got != "Kimi (ACP) · kimi/k3-pro" {
+		t.Fatal(got)
+	}
+	remote.models = remote.models[:1]
+	if current, opts := a.lgAgentMenu("alma", "custom:kimi/k3"); current != "alma" || !slices.Equal(opts, lgAgentOpts()) {
+		t.Fatalf("disabled provider still offered: %q %+v", current, opts)
+	}
+	if got := a.lgAlmaModels("custom:kimi/k3"); got[len(got)-1].value != "custom:kimi/k3" {
+		t.Fatalf("lost saved model: %+v", got)
 	}
 }

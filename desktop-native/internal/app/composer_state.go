@@ -3,10 +3,10 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,18 +16,30 @@ import (
 
 	"github.com/yetone/alma/desktop-native/internal/api"
 	"github.com/yetone/alma/desktop-native/internal/i18n"
+	"github.com/yetone/alma/desktop-native/internal/lazyre"
 	"github.com/yetone/alma/desktop-native/internal/ledger"
 	"github.com/yetone/alma/desktop-native/internal/sidecar"
 )
 
-// cmpAuto is AUTO_TOOL_SELECTION / AUTO_SKILL_SELECTION.
-const cmpAuto = "__auto__"
+// cmpAuto is AUTO_TOOL_SELECTION, the tools' marker for auto. cmpSkillAuto
+// is AUTO_SKILL_SELECTION, the skills' own: the server picks skills for a
+// chat only when it finds this one (postmortem 576).
+const (
+	cmpAuto      = "__auto__"
+	cmpSkillAuto = "__auto_skill__"
+)
 
 // cmpState is everything the composer keeps between frames. Selections
 // are keyed by thread id, "" being the new-chat composer on home, as
 // Chat.tsx's per-thread session state and Main.tsx's local state.
 type cmpState struct {
 	ready bool
+
+	expand cmpExpandState // the opened composers (composer_expand.go)
+	// hdcEdit is the herdr composer editing a sent message that had the
+	// keyboard last frame, for the window's Esc (hdc_resend.go).
+	hdcEdit *hdcDraft
+
 	marks cmpMarks // the draft's links (cmp_marks.go)
 
 	// /api/models with capabilities (a.models only has the names).
@@ -66,14 +78,19 @@ type cmpState struct {
 
 	effort      map[string]string // explicit choices; "" key = home
 	fast        map[string]*bool
+	ultra       map[string]bool // Fast raised to Ultrafast; counts beside a choice in fast
 	tools       map[string]*cmpSel
 	skills      map[string]*cmpSel
 	mcp         map[string][]string
 	compactView map[string]*bool
 
 	lastEffort string
-	lastFast   *bool
-	prefsRead  bool
+	// effortUnsent: lastEffort was chosen here and the server has not taken
+	// it yet (rc_effort.go).
+	effortUnsent bool
+	lastFast     *bool
+	lastUltra    bool
+	prefsRead    bool
 
 	mcpServers   []api.MCServer
 	skillList    []api.SKSkill
@@ -129,8 +146,18 @@ type cmpState struct {
 	goalLoop      string
 	goalBusy      bool
 	goalPending   *cmpPendingGoal
-	capsTab       string
-	capsQ         string
+
+	// composer_perm.go: the permission mode's card, the mode picked for the
+	// next new chat, and which chats this server was asked about (true while
+	// their + menu is open)
+	permP         cmpHover
+	permSkipClick bool
+	permPending   string
+	permSeen      map[string]bool
+	permClient    *api.Client
+
+	capsTab string
+	capsQ   string
 
 	// the Tools & Skills popover: the MCP section, its measured height,
 	// and a refresh in flight
@@ -139,7 +166,7 @@ type cmpState struct {
 	capsRefresh bool
 	mcpTools    []api.CmpMCPTool
 
-	// composer_more.go: the toolbar's More menu, a trigger click to
+	// composer_more.go: the toolbar's + menu, a trigger click to
 	// swallow after an outside press closed it, and Tools & Skills opened
 	// from it (anchored to More, no hover trigger, until it closes)
 	moreP         cmpHover
@@ -205,6 +232,7 @@ func (a *App) cmpInit() {
 	s.atts = map[string][]*cmpAtt{}
 	s.effort = map[string]string{}
 	s.fast = map[string]*bool{}
+	s.ultra = map[string]bool{}
 	s.tools = map[string]*cmpSel{}
 	s.skills = map[string]*cmpSel{}
 	s.mcp = map[string][]string{}
@@ -232,6 +260,7 @@ func cmpPrefsPath() string {
 type cmpPrefs struct {
 	LastReasoningEffort string `json:"lastReasoningEffort,omitempty"`
 	LastFastMode        *bool  `json:"lastFastMode,omitempty"`
+	LastUltrafast       bool   `json:"lastUltrafast,omitempty"`
 }
 
 func (a *App) cmpReadPrefs() {
@@ -253,10 +282,11 @@ func (a *App) cmpReadPrefs() {
 	}
 	for _, e := range cmpEffortOrder {
 		if e == pr.LastReasoningEffort {
-			s.lastEffort = e
+			s.lastEffort, s.effortUnsent = e, true // rc_effort.go: told to the server once
 		}
 	}
 	s.lastFast = pr.LastFastMode
+	s.lastUltra = pr.LastUltrafast
 }
 
 // cmpReadPrefs ends here for this computer; a remote chat then starts at
@@ -279,7 +309,7 @@ func (a *App) cmpWritePrefs() {
 		}
 		eff = r.cmp.lastEffort
 	}
-	pr := cmpPrefs{LastReasoningEffort: eff, LastFastMode: a.cmp.lastFast}
+	pr := cmpPrefs{LastReasoningEffort: eff, LastFastMode: a.cmp.lastFast, LastUltrafast: a.cmp.lastUltra}
 	w := &cmpPrefsW
 	w.Lock()
 	w.seq++
@@ -506,7 +536,8 @@ func cmpParseSel(raw json.RawMessage) *cmpSel {
 	}
 	var str string
 	if json.Unmarshal(raw, &str) == nil {
-		if str == cmpAuto {
+		// Chats made before the skills' marker was right hold the tools' one.
+		if str == cmpAuto || str == cmpSkillAuto {
 			return &cmpSel{auto: true}
 		}
 		return nil
@@ -590,6 +621,24 @@ func cmpSelJSON(s cmpSel) any {
 	return s.ids
 }
 
+// cmpSkillSelJSON is a skills selection as a thread's skillIds holds it.
+func cmpSkillSelJSON(s cmpSel) any {
+	if s.auto {
+		return cmpSkillAuto
+	}
+	return cmpSelJSON(s)
+}
+
+// cmpNewChatSkillIDs is the skillIds a new chat starts with. ok is false
+// when it takes none: under the "all" default nothing was chosen, and the
+// server goes by the setting.
+func (a *App) cmpNewChatSkillIDs() (ids any, ok bool) {
+	if a.cmp.skills[""] == nil && a.settingAt("chat.defaultSkillSelection") == "all" {
+		return nil, false
+	}
+	return cmpSkillSelJSON(a.cmpSkills("")), true
+}
+
 func (a *App) cmpSetTools(key string, s cmpSel) {
 	if !s.auto {
 		var builtIn, mcp []string
@@ -608,7 +657,7 @@ func (a *App) cmpSetTools(key string, s cmpSel) {
 
 func (a *App) cmpSetSkills(key string, s cmpSel) {
 	a.cmp.skills[key] = &s
-	a.cmpPatchThread(key, map[string]any{"skillIds": cmpSelJSON(s)})
+	a.cmpPatchThread(key, map[string]any{"skillIds": cmpSkillSelJSON(s)})
 }
 
 func (a *App) cmpSetCompactView(key string, v bool) {
@@ -740,7 +789,7 @@ func (a *App) cmpEffort(key string, m *api.CmpModel) string {
 
 func (a *App) cmpSetEffort(key, e string) {
 	a.cmp.effort[key] = e
-	a.cmp.lastEffort = e
+	a.cmp.lastEffort, a.cmp.effortUnsent = e, true
 	a.cmpWritePrefs()
 	a.cmpPublishEffort()
 	a.cmpPatchThread(key, map[string]any{"reasoningEffort": e})
@@ -773,24 +822,7 @@ func (a *App) cmpFast(key string, m *api.CmpModel) bool {
 	return m != nil && m.Capabilities.DefaultServiceTier == "priority"
 }
 
-func (a *App) cmpSetFast(key string, v bool) {
-	a.cmp.fast[key] = &v
-	a.cmp.lastFast = &v
-	if key != "" {
-		if ts := a.states[key]; ts != nil && ts.data != nil {
-			next := *ts.data
-			b := v
-			next.FastMode = &b
-			ts.data = &next
-		}
-		if t := a.threadByID(key); t != nil {
-			b := v
-			t.FastMode = &b
-		}
-	}
-	a.cmpWritePrefs()
-	a.cmpPatchThread(key, map[string]any{"fastMode": v})
-}
+func (a *App) cmpSetFast(key string, v bool) { a.cmpSetSpeed(key, v, false) }
 
 // ---- incognito ----
 
@@ -855,8 +887,8 @@ func (a *App) cmpSetIncognito(key string, v bool) {
 
 // ---- submit ----
 
-var cmpSkillToken = regexp.MustCompile(`<([^>\n]+)>`)
-var cmpHiddenCtx = regexp.MustCompile(`(?s)<appshot\b[^>]*>.*?</appshot>|<picked-element\b[^>]*>.*?</picked-element>`)
+var cmpSkillToken = lazyre.New(`<([^>\n]+)>`)
+var cmpHiddenCtx = lazyre.New(`(?s)<appshot\b[^>]*>.*?</appshot>|<picked-element\b[^>]*>.*?</picked-element>`)
 
 // cmpSlashSkills is slashSelectedSkills: the enabled skills named by
 // <name> tokens, in order, once each.
@@ -1221,7 +1253,7 @@ func (a *App) cmpSend(key, typ, text string, atts []*cmpAtt, onErr func(error)) 
 					}
 					a.cmp.atts[key] = append([]*cmpAtt(nil), atts...)
 				}
-				a.showToast("Couldn't send: " + err.Error())
+				a.sendFailedToast(err)
 			})
 			return
 		}
@@ -1237,15 +1269,18 @@ func (a *App) cmpCreateAndSend(text string, atts []*cmpAtt) {
 	m := a.cmpModel(model)
 	patch := map[string]any{
 		"isIncognito":      a.incognito,
-		"skillIds":         cmpSelJSON(a.cmpSkills("")),
 		"tools":            cmpSelJSON(a.cmpTools("")),
 		"toolsCompactView": a.cmpCompactView(""),
 		"reasoningEffort":  a.cmpEffort("", m),
 	}
+	if ids, ok := a.cmpNewChatSkillIDs(); ok {
+		patch["skillIds"] = ids
+	}
 	if v := a.cmpFastSet(""); v != nil {
 		patch["fastMode"] = *v
 	}
-	home := cmpHome{tools: a.cmpTools(""), skills: a.cmpSkills(""), mcp: a.cmp.mcp[""], effort: a.cmp.effort[""], fast: a.cmp.fast[""], cv: a.cmp.compactView[""]}
+	ultra := a.cmpUltra("", m)
+	home := cmpHome{tools: a.cmpTools(""), skills: a.cmpSkills(""), mcp: a.cmp.mcp[""], effort: a.cmp.effort[""], fast: a.cmp.fast[""], ultra: a.cmp.ultra[""], cv: a.cmp.compactView[""]}
 	if !a.qwQuickChat() { // QuickChat leaves the default alone
 		a.rememberNewChatModel(model)
 	}
@@ -1254,12 +1289,18 @@ func (a *App) cmpCreateAndSend(text string, atts []*cmpAtt) {
 		body["model"] = model
 	}
 	a.cmpWsCreateFields(body, patch)
+	if ultra {
+		cmpUltraPatch(patch)
+	}
 	a.cmp.submitting = true
 	// A goal/loop set before this chat existed is consumed here and
 	// attached before the first message, so the first turn is governed
 	// by it; a failure never blocks the send.
 	pg := a.cmp.goalPending
 	a.cmp.goalPending = nil
+	// So is a permission mode; a chat that did not get it asks as ever.
+	pm := a.cmp.permPending
+	a.cmp.permPending = ""
 	bg := a.cmp.bgOnce
 	from := a.current
 	go func() {
@@ -1279,6 +1320,9 @@ func (a *App) cmpCreateAndSend(text string, atts []*cmpAtt) {
 				}
 				_ = cmpApplyGoal(a, c, t.ID, pg.kind, pg.text, gm)
 			}
+			if pm != "" && c.SetToolMode(ctx, t.ID, pm) != nil {
+				pm = ""
+			}
 		}
 		a.update(func() {
 			a.cmp.submitting = false
@@ -1286,7 +1330,11 @@ func (a *App) cmpCreateAndSend(text string, atts []*cmpAtt) {
 				a.showError("Couldn't start the chat: " + err.Error()) // n1: cb04d19b
 				a.draft[""] = text
 				a.cmp.atts[""] = append(atts, a.cmp.atts[""]...)
+				a.cmp.permPending = pm
 				return
+			}
+			if pm != "" {
+				a.cgMode(t.ID, pm)
 			}
 			a.mergeThreadMeta(*t)
 			a.newChatReset() // the next new chat starts at the fixed defaults
@@ -1327,6 +1375,7 @@ func (a *App) cmpCreateAndSend(text string, atts []*cmpAtt) {
 			}
 			if home.fast != nil {
 				a.cmp.fast[t.ID] = home.fast
+				a.cmp.ultra[t.ID] = home.ultra
 			}
 			if home.cv != nil {
 				a.cmp.compactView[t.ID] = home.cv
@@ -1348,6 +1397,7 @@ type cmpHome struct {
 	mcp           []string
 	effort        string
 	fast          *bool
+	ultra         bool
 	cv            *bool
 }
 
@@ -1449,7 +1499,7 @@ func (a *App) cmpFlushN(key string, n int) {
 	a.cmpSend(key, "generate_response", strings.Join(texts, "\n\n"), atts, func(err error) {
 		// Not sent: back at the head of the line, where it is still seen.
 		a.cmp.queue[key] = append(rows, a.cmp.queue[key]...)
-		a.showToast("Couldn't send: " + err.Error())
+		a.sendFailedToast(err)
 	})
 }
 
@@ -1481,9 +1531,12 @@ func (a *App) cmpSteer(key, id string) {
 		}
 		i := min(idx, len(cur))
 		a.cmp.queue[key] = append(cur[:i:i], append([]*cmpQueued{row}, cur[i:]...)...)
+		if errors.Is(err, api.ErrTakenBack) {
+			return
+		}
 		// Why, too (after T3Code #31283): "the connection closed" tells
 		// what to do next; the bare failure did not.
-		a.pushToast(toastError, i18n.T("chat.queuedMessages.steerError", "Failed to steer the generation. The message is back in the queue."), err.Error())
+		a.pushToast(toastError, i18n.T("chat.queuedMessages.steerError", "Failed to steer the generation. The message is back in the queue."), sendWhy(err))
 	})
 }
 
@@ -1495,7 +1548,7 @@ func (a *App) cmpSendNow(key string) {
 			a.cmp.sendAll = map[string]bool{}
 		}
 		a.cmp.sendAll[key] = true
-		a.stop(key)
+		a.stopWith(key, true)
 		return // the generating→false transition flushes
 	}
 	if a.cmpCompacting(key) {

@@ -51,12 +51,13 @@ struct HerdrEdit: Identifiable {
     let quotes: [AgentQuote]
 }
 
-/// A resend that didn't go: why, and the words to put back in the field
-/// (the message, once the chat no longer holds it).
+/// A resend that didn't go, with the message still in the chat: why. Words
+/// the chat no longer holds go back to the field (AgentUnsent).
 struct ResendFailure: Equatable {
     let id = UUID()
     let message: String
-    let text: String?
+    /// Only a word on how it is: not in red, and gone by itself.
+    var quiet = false
 }
 
 extension EnvironmentValues {

@@ -193,6 +193,8 @@ struct SleepLeaf: View {
 /// (`ask`).
 struct PermissionMark: View {
     let mode: String
+    /// Its size where it is a button's face; nil: a caption's.
+    var size: CGFloat? = nil
     @Environment(\.colorScheme) private var scheme
 
     static func symbol(for mode: String) -> String {
@@ -224,7 +226,7 @@ struct PermissionMark: View {
 
     var body: some View {
         Image(systemName: Self.symbol(for: mode))
-            .font(.caption2)
+            .font(size.map { .system(size: $0, weight: .medium) } ?? .caption2)
             .foregroundStyle(tint)
             .accessibilityLabel(label)
     }
@@ -235,7 +237,12 @@ struct PermissionMark: View {
 /// nothing for agents without a mark.
 struct AgentGlyph: View {
     let agent: String?
-    @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 11
+    @ScaledMetric private var size: CGFloat
+
+    init(agent: String?, base: CGFloat = 11) {
+        self.agent = agent
+        _size = ScaledMetric(wrappedValue: base, relativeTo: .footnote)
+    }
 
     var body: some View {
         switch agent {

@@ -11,11 +11,13 @@ package herdr
 import (
 	"io"
 	"os"
-	"regexp"
 	"strings"
+	"unicode/utf8"
+	"unsafe"
 
 	"github.com/yetone/alma/server-go/internal/cron"
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 )
 
 // Turn is core-status.ts Turn.
@@ -52,7 +54,7 @@ func (t *Turn) JSON() any {
 // parseLine is core-status.ts parse: a line's JSON when it is an object
 // (an array is one to JS, and has none of the fields asked for).
 func parseLine(line string) *jsonx.Object {
-	v, err := jsonx.Parse([]byte(line))
+	v, err := jsonx.ParseString(line)
 	if err != nil {
 		return nil
 	}
@@ -93,10 +95,10 @@ func orBlank(v any) string {
 }
 
 var (
-	localOutput   = regexp.MustCompile(`^<(?:local-command-stdout|local-command-stderr|bash-stdout|bash-stderr)>`)
-	localCommand  = regexp.MustCompile(`^<(?:command-name|bash-input)>`)
-	interruptedRe = regexp.MustCompile(`^\[Request interrupted by user`)
-	callEnd       = regexp.MustCompile(`_call$`)
+	localOutput   = lazyre.New(`^<(?:local-command-stdout|local-command-stderr|bash-stdout|bash-stderr)>`)
+	localCommand  = lazyre.New(`^<(?:command-name|bash-input)>`)
+	interruptedRe = lazyre.New(`^\[Request interrupted by user`)
+	callEnd       = lazyre.New(`_call$`)
 )
 
 // ClaudeTurn is core-status.ts claudeTurn: Claude Code's turn from its
@@ -312,7 +314,7 @@ func TranscriptBusy(turn *Turn, writtenAt, now float64) bool {
 }
 
 // TurnReaders is core-status.ts TURN_READERS.
-var TurnReaders = map[string]func([]string) *Turn{"claude": ClaudeTurn, "codex": CodexTurn, "pi": PiTurn, "omp": PiTurn}
+var TurnReaders = map[string]func([]string) *Turn{"claude": ClaudeTurn, "codex": CodexTurn, "pi": PiTurn, "omp": PiTurn, "codebuddy": CodeBuddyTurn}
 
 // TailLines is core-status.ts tailLines: the last whole lines of a file
 // that aren't blank, from its final bytes (256 KiB for bytes <= 0).
@@ -334,7 +336,9 @@ func TailLines(file string, bytes int64) []string {
 	if _, err := f.ReadAt(buf, start); err != nil && err != io.EOF {
 		return []string{}
 	}
-	lines := strings.Split(strings.ToValidUTF8(string(buf), "�"), "\n")
+	// buf is this call's own and never written again: the lines may stand in it.
+	text := unsafe.String(unsafe.SliceData(buf), len(buf))
+	lines := strings.Split(strings.ToValidUTF8(text, "�"), "\n")
 	if start > 0 {
 		lines = lines[1:]
 	}
@@ -348,12 +352,12 @@ func TailLines(file string, bytes int64) []string {
 }
 
 var (
-	crlf             = regexp.MustCompile(`\r?\n`)
-	pickerHint       = regexp.MustCompile(`(?i)(?:⎋|\besc)[` + jsSpace + `]+close\b`)
-	pickerEdge       = regexp.MustCompile(`^╰─.*╯$`)
-	pickerKeys       = regexp.MustCompile(`^[│` + jsSpace + `]*↑/↓ models\b`)
-	pickerSetDefault = regexp.MustCompile(`(?i)\bto[` + jsSpace + `]+set[` + jsSpace + `]+as[` + jsSpace + `]+default\b`)
-	pickerActHint    = regexp.MustCompile(`(?i)\bto[` + jsSpace + `]+(?:select|cancel)\b`)
+	crlf             = lazyre.New(`\r?\n`)
+	pickerHint       = lazyre.New(`(?i)(?:⎋|\besc)[` + jsSpace + `]+close\b`)
+	pickerEdge       = lazyre.New(`^╰─.*╯$`)
+	pickerKeys       = lazyre.New(`^[│` + jsSpace + `]*↑/↓ models\b`)
+	pickerSetDefault = lazyre.New(`(?i)\bto[` + jsSpace + `]+set[` + jsSpace + `]+as[` + jsSpace + `]+default\b`)
+	pickerActHint    = lazyre.New(`(?i)\bto[` + jsSpace + `]+(?:select|cancel)\b`)
 )
 
 func trimEndJS(s string) string { return strings.TrimRightFunc(s, jsonx.IsJSSpace) }
@@ -388,21 +392,49 @@ func PickerOpen(screen string) bool {
 }
 
 var (
-	optionRow = regexp.MustCompile(`^[` + jsSpace + `]*(?:[│|][` + jsSpace + `]*)?(?:[❯›>][` + jsSpace + `]*)?(\d+)\.[` + jsSpace + `]+([^\n\r\x{2028}\x{2029}]*?)[` + jsSpace + `]*(?:│[^\n\r\x{2028}\x{2029}]*)?$`)
-	yesWord   = regexp.MustCompile(`(?i)^(Yes|Allow|Approve|Proceed)\b`)
-	noWord    = regexp.MustCompile(`(?i)^(No|Deny|Reject|Cancel)\b`)
+	optionRow = lazyre.New(`^[` + jsSpace + `]*(?:[│|][` + jsSpace + `]*)?(?:[❯›>][` + jsSpace + `]*)?(\d+)\.[` + jsSpace + `]+([^\n\r\x{2028}\x{2029}]*?)[` + jsSpace + `]*(?:│[^\n\r\x{2028}\x{2029}]*)?$`)
+	yesWord   = lazyre.New(`(?i)^(Yes|Allow|Approve|Proceed)\b`)
+	noWord    = lazyre.New(`(?i)^(No|Deny|Reject|Cancel)\b`)
 )
 
 // WaitsOnPerson is core-status.ts waitsOnPerson: whether the bottom of a
 // screen asks the person to allow something, numbered or not.
 func WaitsOnPerson(screen string) bool {
 	own := strings.Join(BlankHcNotes(crlf.Split(screen, -1)), "\n")
-	return numberedApproval(own) || ShowsChoice(own)
+	return numberedApproval(own) || ShowsChoice(own) || signingIn(own)
+}
+
+// The steps of Claude Code's sign-in that name no key to press or draw no
+// choice: "Select login method:" over numbered rows, the page's code asked
+// for, and what is only read ("Press Enter to continue…").
+var (
+	signInMenu = lazyre.New(`(?i)^[ \t]*select login method:[ \t]*$`)
+	signInCode = lazyre.New(`(?i)^[ \t]*paste code here if prompted\b`)
+	pressEnter = lazyre.New(`(?i)^[ \t]*(?:login successful\. )?press (?:enter|return) to continue(?:…|\.{3})?[ \t]*$`)
+)
+
+// signingIn is whether the bottom of a screen is a step of a sign-in: a
+// message sent then answers it, and is lost.
+func signingIn(screen string) bool {
+	rows := crlf.Split(screen, -1)
+	for i, seen := len(rows)-1, 0; i >= 0 && seen < 10; i-- {
+		if jsonx.TrimJS(rows[i]) == "" {
+			continue
+		}
+		seen++
+		if pressEnter.MatchString(rows[i]) && seen == 1 {
+			return true
+		}
+		if signInMenu.MatchString(rows[i]) || signInCode.MatchString(rows[i]) {
+			return !InputBoxBelow(rows, i)
+		}
+	}
+	return false
 }
 
 // limitMenuRow is a choice of Claude Code's usage-limit menu: "1. Stop and
 // wait for limit to reset".
-var limitMenuRow = regexp.MustCompile(`(?im)^[ \t]*(?:[❯›>][ \t]*)?[0-9]{1,2}[.)][ \t]+stop and wait\b.*\blimit\b`)
+var limitMenuRow = lazyre.New(`(?im)^[ \t]*(?:[❯›>][ \t]*)?[0-9]{1,2}[.)][ \t]+stop and wait\b.*\blimit\b`)
 
 // LimitMenuOpen is core-status.ts limitMenuOpen: Claude Code's menu after a
 // usage limit ("What do you want to do? 1. Stop and wait for limit to reset
@@ -417,10 +449,10 @@ func LimitMenuOpen(screen string) bool {
 // The rows of Codex's popup over a session resumed with its goal paused.
 // The title may share its line with what the popup is drawn over.
 var (
-	goalPromptTitle  = regexp.MustCompile(`\bResume paused goal\?[ \t]*$`)
-	goalPromptResume = regexp.MustCompile(`^[ \t]*(?:([❯›>])[ \t]*)?1[.)][ \t]+Resume goal\b`)
-	goalPromptLeave  = regexp.MustCompile(`^[ \t]*(?:([❯›>])[ \t]*)?2[.)][ \t]+Leave paused\b`)
-	turnRuns         = regexp.MustCompile(`(?i)\besc to interrupt\b`)
+	goalPromptTitle  = lazyre.New(`\bResume paused goal\?[ \t]*$`)
+	goalPromptResume = lazyre.New(`^[ \t]*(?:([❯›>])[ \t]*)?1[.)][ \t]+Resume goal\b`)
+	goalPromptLeave  = lazyre.New(`^[ \t]*(?:([❯›>])[ \t]*)?2[.)][ \t]+Leave paused\b`)
+	turnRuns         = lazyre.New(`(?i)\besc to interrupt\b`)
 )
 
 // GoalPromptOpen is core-status.ts goalPromptOpen: Codex's "Resume paused
@@ -458,7 +490,7 @@ func GoalPromptOpen(screen string) bool {
 }
 
 // agyGoBack: agy's keys row under its /model list, which the person opened.
-var agyGoBack = regexp.MustCompile(`(?im)^Keyboard:.*\besc\s+Go Back\b`)
+var agyGoBack = lazyre.New(`(?im)^Keyboard:.*\besc\s+Go Back\b`)
 
 // AgyDialogAsks is core-status.ts agyDialogAsks: whether agy's screen is a
 // dialog of its own after its turn (the quota limit's "Add AI credits /
@@ -467,6 +499,77 @@ var agyGoBack = regexp.MustCompile(`(?im)^Keyboard:.*\besc\s+Go Back\b`)
 // nothing of them.
 func AgyDialogAsks(screen string) bool {
 	return WaitsOnPerson(screen) && !agyGoBack.MatchString(screen)
+}
+
+var (
+	// hermesRule is the line Hermes draws over its message box, and under it
+	// from 64 columns on.
+	hermesRule = lazyre.New(`^─{20,}$`)
+	// hermesSpinner is its box's mark while a slash command runs.
+	hermesSpinner = lazyre.New(`^[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] `)
+)
+
+// hermesBoxMin is the width from which Hermes closes its box with a line
+// (_use_minimal_tui_chrome).
+const hermesBoxMin = 64
+
+// HermesScreen is core-status.ts hermesScreen: what Hermes does, from the
+// mark its message box begins with: "working", "blocked" at a command to
+// allow, "ask" at a question or a password, "idle", "" when no box is seen.
+// Hermes tells hc nothing (no OSC 7501), and what it writes beside the marks
+// is in the person's language, so only the marks are read
+// (_get_tui_prompt_fragments).
+func HermesScreen(screen string) string {
+	var rows []string
+	for _, l := range crlf.Split(screen, -1) {
+		if l = jsonx.TrimJS(l); l != "" {
+			rows = append(rows, l)
+		}
+	}
+	rows = rows[max(0, len(rows)-20):]
+	lineAbove := func(from int, same string) int {
+		for i := from; i >= 0; i-- {
+			if hermesRule.MatchString(rows[i]) && (same == "" || rows[i] == same) {
+				return i
+			}
+		}
+		return -1
+	}
+	top := lineAbove(len(rows)-1, "")
+	if top < 0 {
+		return ""
+	}
+	if utf8.RuneCountInString(rows[top]) >= hermesBoxMin {
+		top = lineAbove(top-1, rows[top])
+	} else if top == 0 || !strings.HasPrefix(rows[top-1], "☤ ") {
+		// A narrow box has one line, as the conversation's own have; the
+		// status bar over it tells them apart.
+		return ""
+	}
+	if top < 0 || top+1 >= len(rows) {
+		return ""
+	}
+	box := rows[top+1]
+	starts := func(marks ...string) bool {
+		for _, m := range marks {
+			if strings.HasPrefix(box, m) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case starts("⚠"):
+		return "blocked"
+	case starts("🔐", "🔑", "⚙", "✎", "? ") || box == "?":
+		return "ask"
+	case starts("☤") || hermesSpinner.MatchString(box + " "):
+		return "working"
+	case starts("●", "◉"):
+		// Listening to the person, over whatever it does.
+		return ""
+	}
+	return "idle"
 }
 
 func numberedApproval(screen string) bool {
@@ -499,10 +602,10 @@ func numberedApproval(screen string) bool {
 }
 
 var (
-	choiceHint   = regexp.MustCompile(`(?i)(\b(enter|return)\b|⏎|↵)[` + jsSpace + `]*(to[` + jsSpace + `]+)?(select|confirm|continue|submit|choose|toggle)\b|\besc(ape)?\b[` + jsSpace + `]*(to[` + jsSpace + `]+)?(cancel|go back|back|close|dismiss|exit|skip)\b`)
-	choiceCursor = regexp.MustCompile(`^([` + jsSpace + `]*)(?:[❯›→▶]|>)[` + jsSpace + `]+[^` + jsSpace + `]`)
-	choiceMark   = regexp.MustCompile(`^[✓✔][` + jsSpace + `]+`)
-	leadSpace    = regexp.MustCompile(`^[` + jsSpace + `]*`)
+	choiceHint   = lazyre.New(`(?i)(\b(enter|return)\b|⏎|↵)[` + jsSpace + `]*(to[` + jsSpace + `]+)?(select|confirm|continue|submit|choose|toggle)\b|\besc(ape)?\b[` + jsSpace + `]*(to[` + jsSpace + `]+)?(cancel|go back|back|close|dismiss|exit|skip)\b`)
+	choiceCursor = lazyre.New(`^([` + jsSpace + `]*)(?:[❯›→▶]|>)[` + jsSpace + `]+[^` + jsSpace + `]`)
+	choiceMark   = lazyre.New(`^[✓✔][` + jsSpace + `]+`)
+	leadSpace    = lazyre.New(`^[` + jsSpace + `]*`)
 )
 
 // stripFrameLeft is core-status.ts stripFrameLeft: a row without its
@@ -557,6 +660,9 @@ func ShowsChoice(screen string) bool {
 		m := choiceCursor.FindString(line)
 		if m == "" {
 			continue
+		}
+		if InputBoxBelow(raw, i) {
+			return false
 		}
 		// m ends in the label's first character: the label begins there.
 		_, last := lastRune(m)
@@ -617,11 +723,11 @@ func lastRune(s string) (rune, int) {
 }
 
 var (
-	ruleRow     = regexp.MustCompile(`^[` + jsSpace + `]*─{3,}`)
-	composerRow = regexp.MustCompile(`^[` + jsSpace + `]*❯[` + jsSpace + `]?([^\n\r\x{2028}\x{2029}]*)$`)
-	pastedRe    = regexp.MustCompile(`\[(?:Image|Pasted text) #\d+`)
-	codexRow    = regexp.MustCompile(`^›[` + jsSpace + `]?([^\n\r\x{2028}\x{2029}]*)$`)
-	codexLead   = regexp.MustCompile(`^[` + jsSpace + `]`)
+	ruleRow     = lazyre.New(`^[` + jsSpace + `]*─{3,}`)
+	composerRow = lazyre.New(`^[` + jsSpace + `]*❯[` + jsSpace + `]?([^\n\r\x{2028}\x{2029}]*)$`)
+	pastedRe    = lazyre.New(`\[(?:Image|Pasted text) #\d+`)
+	codexRow    = lazyre.New(`^›[` + jsSpace + `]?([^\n\r\x{2028}\x{2029}]*)$`)
+	codexLead   = lazyre.New(`^[` + jsSpace + `]`)
 )
 
 // ClaudeComposer is core-status.ts claudeComposer: what waits in Claude's
@@ -663,12 +769,12 @@ func ClaudeComposer(screen string) (string, bool) {
 }
 
 var (
-	grokBottom = regexp.MustCompile(`^[` + jsSpace + `]*╰─`)
-	grokTop    = regexp.MustCompile(`^[` + jsSpace + `]*╭─`)
-	grokSide   = regexp.MustCompile(`^[` + jsSpace + `]*│`)
-	grokLeft   = regexp.MustCompile(`^[` + jsSpace + `]*│ ?`)
-	grokRight  = regexp.MustCompile(`[` + jsSpace + `]*│$`)
-	grokFirst  = regexp.MustCompile(`^❯[` + jsSpace + `]?([^\n\r\x{2028}\x{2029}]*)$`)
+	grokBottom = lazyre.New(`^[` + jsSpace + `]*╰─`)
+	grokTop    = lazyre.New(`^[` + jsSpace + `]*╭─`)
+	grokSide   = lazyre.New(`^[` + jsSpace + `]*│`)
+	grokLeft   = lazyre.New(`^[` + jsSpace + `]*│ ?`)
+	grokRight  = lazyre.New(`[` + jsSpace + `]*│$`)
+	grokFirst  = lazyre.New(`^❯[` + jsSpace + `]?([^\n\r\x{2028}\x{2029}]*)$`)
 )
 
 // GrokComposer is core-status.ts grokComposer: what waits in Grok Build's

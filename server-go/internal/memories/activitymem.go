@@ -144,20 +144,25 @@ func activityLabel(meta any) string {
 }
 
 func activityMemoryIDs(tx *sql.Tx) (map[string]bool, error) {
-	rows, err := tx.Query(`SELECT "id" FROM "memories" WHERE ` + activityWhere)
+	ids := map[string]bool{}
+	return ids, memoryIDs(tx, ids, activityWhere)
+}
+
+// memoryIDs adds the ids of the memories that match cond to ids.
+func memoryIDs(tx *sql.Tx, ids map[string]bool, cond string, args ...any) error {
+	rows, err := tx.Query(`SELECT "id" FROM "memories" WHERE `+cond, args...)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer rows.Close()
-	ids := map[string]bool{}
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
-			return nil, err
+			return err
 		}
 		ids[id] = true
 	}
-	return ids, rows.Err()
+	return rows.Err()
 }
 
 // clearFrom is POST /api/memories/clear {"from":"activity"|"chat"}: deletes
@@ -186,7 +191,6 @@ func (s *Service) clearFrom(w http.ResponseWriter, r *http.Request, body []byte,
 		if _, err := tx.Exec(`DELETE FROM memory_embeddings WHERE memory_id IN (SELECT "id" FROM "memories" `+where+`)`, args...); err != nil {
 			return err
 		}
-		invalidateEmbedCache()
 		res, err := tx.Exec(`DELETE FROM "memories" `+where, args...)
 		if err != nil {
 			return err

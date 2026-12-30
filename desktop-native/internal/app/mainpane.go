@@ -40,6 +40,7 @@ func (a *App) main(c *ui.Context, p *theme.Palette) {
 		// built them afresh and lost what was being typed (Discord:
 		// tangcuyu, over the relay).
 		defer a.ux4ConnBanner(c, p)
+		defer a.relaySignInBanner(c, p) // relay_signin.go: over the pane too, for the same reason
 		a.topBar(c, p)
 		if a.backendErr != "" || a.bkStuck() {
 			a.bkPanel(c, p) // bk_wait.go: Retry, Open Log Folder
@@ -71,12 +72,17 @@ func (a *App) main(c *ui.Context, p *theme.Palette) {
 				a.tdPage(c, p)
 				return
 			}
-			a.botRoomBanner(c, p, ts) // bots_chat.go: multi-bot room header & Goal Board
-			a.chatOrBotIM(c, p, ts)   // bots_im.go: a bot room's or a bot DM's bubble stream
+			a.botRoomBanner(c, p, ts)                                 // bots_chat.go: multi-bot room header & Goal Board
+			a.chatOrBotIM(c, p, ts)                                   // bots_im.go: a bot room's or a bot DM's bubble stream
 			col := ui.Column(c).Shrink(0).Padding(0, 9.1, 9.75, 9.75) // p1: pb-3 is 9.75 (was 9.8)
 			if !a.qwQuickChat() {
 				split := cvSplitTreeOf(a.cvs.trees, a.current) != nil
-				cmpInColumnW(col, a.t2ListPadR(col, ts, cgListPadR), a.ccwMaxW(), a.paneComposerW(col, split))
+				w := a.paneComposerW(col, split)
+				if ts != nil && a.botIMThread(ts.id) {
+					cmpInBotIMColumnW(col, a.ccwMaxW(), w)
+				} else {
+					cmpInColumnW(col, a.t2ListPadR(col, ts, cgListPadR), a.ccwMaxW(), w)
+				}
 			}
 			a.cgRevealFade(c, col, cgRevInput).Children(func() { // cg_reveal.go
 				a.a1GenErrorBanner(c, p, ts) // a1_main.go: first in the composer column, as in Chat.tsx
@@ -120,8 +126,12 @@ func (a *App) topBar(c *ui.Context, p *theme.Palette) {
 
 // home is the new-chat hero: avatar, serif heading, subtitle, composer.
 func (a *App) home(c *ui.Context, p *theme.Palette) {
-	a.w8HomeDrop(ui.Column(c)).Grow(1).AlignItems(ui.Center).Justify(ui.Center).Padding(w3Num(0.9, 0.9+fa7RetroGap), 26, 9.1, 26).Children(func() { // fa7: +8 under the 31px retro band; m3: hero centre at Electron's (heading y 388.7)
-		a.mpHeroFade(c, ui.Image(c, theme.AlmaIcon()).Size(78, 78).Label("Alma")) // mp_messages.go: hero-fade
+	host := a.w8HomeDrop(ui.Column(c)).Grow(1)
+	host.AlignItems(ui.Center).Justify(ui.Center).Padding(w3Num(0.9, 0.9+fa7RetroGap), 26, 9.1, 26).Children(func() { // fa7: +8 under the 31px retro band; m3: hero centre at Electron's (heading y 388.7)
+		logo := a.mpHeroFade(c, ui.Image(c, theme.AlmaIcon()).Size(78, 78).Label("Alma")) // mp_messages.go: hero-fade
+		// The hero is centred: the room its composer can grow into is as
+		// much again below as above the logo (composer_expand.go).
+		a.cmp.expand.free = max(0, 2*(logo.LayoutBounds().Y-host.LayoutBounds().Y)) + .01
 		a.mpHeroFade(c, ui.Text(c, i18n.T("main.heroTitle", "Where shall we begin?")).Font(theme.FontSerif).FontSize(29.25).FontWeight(600).
 			LineHeight(32.5/29.25).LetterSpacing(-0.73).TextColor(p.Foreground).Margin(19.5, 0, 0, 0))
 		a.mpHeroFade(c, ui.Text(c, i18n.T("main.heroSubtitle", "An idea, a half-thought, a paste — Alma takes it from there.")).
@@ -133,7 +143,7 @@ func (a *App) home(c *ui.Context, p *theme.Palette) {
 			a.composer(c, p, true)
 		})
 		a.a1HomeSuggestions(c, p) // a1_main.go
-		a.cvHomeCTA(c, p)         // chatview_home.go: no-provider CTA
+		a.cvNoModelCTA(c, p)      // chatview_home.go: no usable model guidance
 		if a.client == nil {
 			ui.Row(c).Gap(6.5).Margin(13, 0, 0, 0).AlignItems(ui.Center).Children(func() {
 				ui.Spinner(c).FontSize(textSm).LineHeight(lhSm)
@@ -178,7 +188,8 @@ func (a *App) chat(c *ui.Context, p *theme.Palette, ts *threadState) {
 	a.fa7RetroListGap(c, ts) // fa7_retro.go
 	// lead_ui.go: Led by, Continued from / in
 	a.leadBannersView(c, p, leadAlmaRef(ts.id), 9.75, 9.75)
-	pane := ui.Box(c.Key("cv-list-pane")).Grow(1)
+	pane := ui.Box(c.Key("cv-list-pane")).Grow(1).MinHeight(0)
+	a.cmpNoteFree(pane)            // composer_expand.go
 	a.mpThreadFade(c, pane, ts.id) // mp_messages.go: the 120ms content fade
 	pane.Children(func() {
 		a.chatListSafe(c, p, ts, msgs, generating, pane)
@@ -246,7 +257,7 @@ func (a *App) chatList(c *ui.Context, p *theme.Palette, ts *threadState, msgs []
 	split := cvSplitTreeOf(a.cvs.trees, a.current) != nil
 	dockChat := a.ux34DockBuilding()
 	ls := a.chatListState(ts)
-	atEnd := ls.AtEnd() && jumpRow < 0 // msg_toolcull.go: rows above stay above
+	atEnd := ls.AtEnd() && jumpRow < 0                                    // msg_toolcull.go: rows above stay above
 	lt, lrDef, lb, ll := a.qwQcListPad(8.25, cgListPadR, 6.5, cgListPadL) // cg_align.go
 	if dockChat {
 		lrDef, ll = 4, 4
@@ -304,9 +315,9 @@ func (a *App) chatList(c *ui.Context, p *theme.Palette, ts *threadState, msgs []
 	}
 	// t2_listpad.go: the open dock drops the rail's clearance
 	lr := a.t2ListPadR(list, ts, lrDef)
-	a.czJumpList(c, ts)                    // cz_jump.go
-	a.msgSelNoteList(ts.id, list.Bounds()) // messages_chrome_select.go: the selection pill stays inside it
-	a.z5ActWheel(list)                     // z5_actwheel.go: any wheel ends a segment's anchor
+	a.czJumpList(c, ts)           // cz_jump.go
+	a.msgSelNoteList(ts.id, list) // messages_chrome_select.go: the selection pill stays inside it
+	a.z5ActWheel(list)            // z5_actwheel.go: any wheel ends a segment's anchor
 	// w6_cardjump.go: a crew jump lands on its Task card
 	a.w6CardJumpList(c, ts, list, lt)
 	listW := list.Bounds().W
@@ -608,22 +619,27 @@ func (a *App) assistantActions(c *ui.Context, p *theme.Palette, ts *threadState,
 	})
 }
 
+// versionNav is "‹ 2/2 ›" of a message with other versions: a reply that was
+// regenerated, or a question that was edited. It shows without a hover, as on
+// the phones: after Regenerate nothing else says the old reply is still there
+// (X: @heyiwei5). It waits while a turn runs, as there.
 func (a *App) versionNav(c *ui.Context, p *theme.Palette, ts *threadState, m *api.Message) {
 	vc, vi := m.Metadata.VersionCount, m.Metadata.VersionIndex
 	if vc == nil || *vc <= 1 || vi == nil {
 		return
 	}
 	btn := ghostIcon{w: 19.5, radius: radiusMd, icon: 11.4, fg: p.MutedForeground}
-	ui.Row(c).AlignItems(ui.Center).Children(func() {
+	busy := a.generating[ts.id]
+	ui.Row(c.Key("msg-versions")).AlignItems(ui.Center).Shrink(0).Children(func() {
 		b := btn
-		b.disabled = *vi <= 0
-		if b.build(c, p, luChevronLeft, i18n.T("chat.messageMenu.previousVersion", "Previous version")).Clicked() && *vi > 0 {
+		b.disabled = *vi <= 0 || busy
+		if b.build(c, p, luChevronLeft, i18n.T("chat.messageMenu.previousVersion", "Previous version")).Clicked() && !b.disabled {
 			a.switchVersion(ts.id, m.ID, "prev")
 		}
 		ui.Text(c, fmt.Sprintf("%d/%d", *vi+1, *vc)).FontSize(textXs).LineHeight(lhXs).TextColor(p.MutedForeground)
 		b = btn
-		b.disabled = *vi >= *vc-1
-		if b.build(c, p, luChevronRight, i18n.T("chat.messageMenu.nextVersion", "Next version")).Clicked() && *vi < *vc-1 {
+		b.disabled = *vi >= *vc-1 || busy
+		if b.build(c, p, luChevronRight, i18n.T("chat.messageMenu.nextVersion", "Next version")).Clicked() && !b.disabled {
 			a.switchVersion(ts.id, m.ID, "next")
 		}
 	})
@@ -852,4 +868,22 @@ func cmpInColumnW(col ui.Element, listR, maxW, w float32) {
 	lerp := func(a, b float32) float32 { return a + (b-a)*f }
 	el, er := ccwExtra(w, maxW, cgListPadL, listR)
 	col.Padding(0, lerp(9.1, listR+cmpColPadR)+er, lerp(9.75, cmpColPadB), lerp(9.75, cmpColPadL)+el)
+}
+
+// cmpInBotIMColumnW stands the composer on a bot room's or bot DM's IM
+// bubble column (bots_im.go): the stream has no timeline rail and no
+// extra row padding (its bubbles span [botIMPadX+el, w-botIMPadX-er]),
+// so the composer takes the same column instead of chatList's deeper
+// insets (which left it narrower than the bubbles). Below 560pt (where
+// ccwExtra is always 0) it eases back toward the 9.75/9.1 insets so the
+// toolbar keeps its room and the composer is never narrower than the
+// stream.
+func cmpInBotIMColumnW(col ui.Element, maxW, w float32) {
+	f := float32(1)
+	if w > 0 {
+		f = min(max((w-380)/180, 0), 1)
+	}
+	lerp := func(a, b float32) float32 { return a + (b-a)*f }
+	el, er := ccwExtra(w, maxW, botIMPadX, botIMPadX)
+	col.Padding(0, lerp(9.1, botIMPadX)+er, lerp(9.75, cmpColPadB), lerp(9.75, botIMPadX)+el)
 }

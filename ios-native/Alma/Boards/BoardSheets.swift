@@ -6,25 +6,28 @@ import SwiftUI
 
 // MARK: - Place and agent
 
-/// The agents a board can start: the ones Alma reads a transcript of.
-private let boardAgents: [AgentKind] = [.claude, .codex, .pi]
+/// The coding agents a board can start (all Herdr coding agents).
+private let boardAgents: [AgentKind] = AgentKind.allCases
 
 /// Where chats open: one of herdr's workspaces, or a folder when none is
 /// picked. A value herdr doesn't list (a folder, an old label) stays a choice.
 private struct BoardPlaceFields: View {
     @AppEnvironment private var app
+    /// `BoardModelRules.place`: its name, and its folder when known.
     @Binding var workspace: String
     @Binding var folder: String
     /// The choice for "nothing set here": the board's place, or none.
     let inherit: LocalizedStringKey
 
     var body: some View {
-        let labels = (app.agents(on: app.boards.computer)?.snapshot.workspaces ?? []).map(\.label)
-        Picker("Workspace", selection: $workspace) {
+        let snapshot = app.agents(on: app.boards.computer)?.snapshot
+        let choices = BoardModelRules.places(in: snapshot)
+        let now = BoardModelRules.placeNow(workspace, in: snapshot)
+        Picker("Workspace", selection: Binding(get: { now }, set: { workspace = $0 })) {
             Text(inherit).tag("")
-            ForEach(labels, id: \.self) { Text($0).tag($0) }
-            if !workspace.isEmpty, !labels.contains(workspace) {
-                Text(workspace).tag(workspace)
+            ForEach(choices) { Text($0.title).tag($0.id) }
+            if !now.isEmpty, !choices.contains(where: { $0.id == now }) {
+                Text(BoardModelRules.split(now).workspace).tag(now)
             }
         }
         if workspace.isEmpty {
@@ -55,15 +58,17 @@ private struct BoardAgentPicker: View {
 private struct BoardModelField: View {
     @AppEnvironment private var app
     let agent: String
+    /// The folder it would start in, "" when unknown.
+    let cwd: String
     let inheritedModel: String?
     let inheritTitle: String
     @Binding var model: String
 
-    private var catalog: AgentLaunch? { app.boards.models[agent] }
+    private var catalog: AgentLaunch? { app.boards.launch(agent, cwd: cwd) }
 
     var body: some View {
         NavigationLink {
-            BoardModelPicker(agent: agent, inheritedModel: inheritedModel, inheritTitle: inheritTitle, selection: $model)
+            BoardModelPicker(agent: agent, cwd: cwd, inheritedModel: inheritedModel, inheritTitle: inheritTitle, selection: $model)
         } label: {
             LabeledContent("Model") {
                 Text(BoardModelRules.displayName(model: model, inheritedModel: inheritedModel, inheritLabel: inheritTitle, catalog: catalog))
@@ -72,8 +77,13 @@ private struct BoardModelField: View {
                     .truncationMode(.middle)
             }
         }
-        .task(id: agent) {
-            await app.boards.loadModels(agent: agent, api: app.boardsAPI)
+        .task(id: [agent, cwd]) {
+            // A folder being typed: ask for the one it settles on.
+            if !cwd.isEmpty, catalog == nil {
+                try? await Task.sleep(for: .milliseconds(350))
+                if Task.isCancelled { return }
+            }
+            await app.boards.loadModels(agent: agent, cwd: cwd, api: app.boardsAPI)
         }
     }
 }
@@ -84,11 +94,12 @@ private struct BoardModelField: View {
 private struct BoardEffortField: View {
     @AppEnvironment private var app
     let agent: String
+    let cwd: String
     /// The model the card starts on: its own, else the board's; nil = the agent's default.
     let model: String?
     @Binding var effort: String
 
-    private var catalog: AgentLaunch? { app.boards.models[agent] }
+    private var catalog: AgentLaunch? { app.boards.launch(agent, cwd: cwd) }
 
     private var levels: [String] {
         guard let catalog else { return [] }
@@ -125,6 +136,8 @@ private struct BoardEffortField: View {
 private struct BoardModelPicker: View {
     @AppEnvironment private var app
     let agent: String
+    /// The folder it would start in, "" when unknown.
+    let cwd: String
     let inheritedModel: String?
     let inheritTitle: String
     @Binding var selection: String
@@ -135,7 +148,7 @@ private struct BoardModelPicker: View {
     @State private var typing = false
     @State private var typed = ""
 
-    private var catalog: AgentLaunch? { app.boards.models[agent] }
+    private var catalog: AgentLaunch? { app.boards.launch(agent, cwd: cwd) }
     private var long: Bool {
         guard let catalog else { return false }
         return catalog.models.count > 12 || catalog.sections.count > 1
@@ -151,13 +164,14 @@ private struct BoardModelPicker: View {
                     }
                 }
         }
+        .clearOnGlass()
         .navigationTitle("Model")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: agent) {
-            guard app.boards.models[agent] == nil else { return }
+        .task(id: [agent, cwd]) {
+            guard catalog == nil else { return }
             loading = true
             defer { loading = false }
-            await app.boards.loadModels(agent: agent, api: app.boardsAPI)
+            await app.boards.loadModels(agent: agent, cwd: cwd, api: app.boardsAPI)
         }
         .alert("Custom model", isPresented: $typing) {
             TextField("Model ID", text: $typed)
@@ -213,7 +227,6 @@ private struct BoardModelPicker: View {
                             checked: m.id == pickedListed || m.id == picked) {
                             choose(m.id)
                         }
-                        .id(m.id)
                     }
                 } header: {
                     if let g = s.group {
@@ -326,11 +339,12 @@ struct BoardCardSheet: View {
                         .lineLimit(4...12)
                 }
                 Section {
-                    DisclosureGroup("Advanced", isExpanded: $advanced) {
+                    FoldRow("Advanced", isExpanded: $advanced) {
                         BoardPlaceFields(workspace: $workspace, folder: $folder, inherit: "Board’s")
                         BoardAgentPicker(agent: agentBinding, inherit: "Board’s")
                         BoardModelField(
                             agent: BoardModelRules.effectiveAgent(card: agent, board: board.agent),
+                            cwd: startFolder,
                             inheritedModel: BoardModelRules.inheritedModel(cardAgent: agent, board: board),
                             inheritTitle: BoardModelRules.inheritsBoard(cardAgent: agent, boardAgent: board.agent)
                                 ? String(localized: "Board’s")
@@ -339,6 +353,7 @@ struct BoardCardSheet: View {
                         )
                         BoardEffortField(
                             agent: BoardModelRules.effectiveAgent(card: agent, board: board.agent),
+                            cwd: startFolder,
                             model: Optional(model).trimmedNonEmpty ?? BoardModelRules.inheritedModel(cardAgent: agent, board: board),
                             effort: $effort
                         )
@@ -348,6 +363,7 @@ struct BoardCardSheet: View {
                     Section { Text(error).foregroundStyle(Theme.Text.destructive) }
                 }
             }
+            .clearOnGlass()
             .navigationTitle("New Card")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -380,19 +396,24 @@ struct BoardCardSheet: View {
         )
     }
 
+    /// Where the card's agent would start.
+    private var startFolder: String {
+        BoardModelRules.folder(workspace: workspace, folder: folder, board: board, in: app.agents(on: app.boards.computer)?.snapshot)
+    }
+
     private func add() {
         var fields: [String: JSONValue] = ["title": .string(title.trimmingCharacters(in: .whitespacesAndNewlines))]
         let body = detail.trimmingCharacters(in: .whitespacesAndNewlines)
         if !body.isEmpty { fields["body"] = .string(body) }
         if !workspace.isEmpty {
-            fields["workspace"] = .string(workspace)
+            fields.merge(BoardModelRules.fields(workspace)) { $1 }
         } else if let f = Optional(folder).trimmedNonEmpty {
             fields["cwd"] = .string(f)
         }
         if !agent.isEmpty { fields["agent"] = .string(agent) }
         if let m = Optional(model).trimmedNonEmpty { fields["model"] = .string(m) }
         let ag = BoardModelRules.effectiveAgent(card: agent, board: board.agent)
-        let lv = BoardEffortField.kept(effort, agent: ag, model: Optional(model).trimmedNonEmpty ?? BoardModelRules.inheritedModel(cardAgent: agent, board: board), catalog: app.boards.models[ag])
+        let lv = BoardEffortField.kept(effort, agent: ag, model: Optional(model).trimmedNonEmpty ?? BoardModelRules.inheritedModel(cardAgent: agent, board: board), catalog: app.boards.launch(ag, cwd: startFolder))
         if !lv.isEmpty { fields["reasoningEffort"] = .string(lv) }
         saving = true
         error = nil
@@ -539,11 +560,12 @@ struct BoardCardDetail: View {
             if card.column == .todo {
                 let board = app.boards.board
                 Section {
-                    DisclosureGroup("Advanced", isExpanded: $advanced) {
+                    FoldRow("Advanced", isExpanded: $advanced) {
                         BoardPlaceFields(workspace: $workspace, folder: $folder, inherit: "Board’s")
                         BoardAgentPicker(agent: agentBinding(boardAgent: board?.agent), inherit: "Board’s")
                         BoardModelField(
                             agent: BoardModelRules.effectiveAgent(card: agent, board: board?.agent),
+                            cwd: startFolder,
                             inheritedModel: BoardModelRules.inheritedModel(cardAgent: agent, board: board),
                             inheritTitle: BoardModelRules.inheritsBoard(cardAgent: agent, boardAgent: board?.agent)
                                 ? String(localized: "Board’s")
@@ -552,6 +574,7 @@ struct BoardCardDetail: View {
                         )
                         BoardEffortField(
                             agent: BoardModelRules.effectiveAgent(card: agent, board: board?.agent),
+                            cwd: startFolder,
                             model: Optional(model).trimmedNonEmpty ?? BoardModelRules.inheritedModel(cardAgent: agent, board: board),
                             effort: $effort
                         )
@@ -613,7 +636,7 @@ struct BoardCardDetail: View {
         detail = card.body
         // A card with no text opens on the field; one with text, drawn.
         editingDetail = card.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        workspace = card.workspace ?? ""
+        workspace = BoardModelRules.place(card.workspace, card.workspaceFolder)
         folder = card.cwd ?? ""
         agent = card.agent ?? ""
         model = card.model ?? ""
@@ -632,6 +655,11 @@ struct BoardCardDetail: View {
         )
     }
 
+    /// Where the card's agent would start.
+    private var startFolder: String {
+        BoardModelRules.folder(workspace: workspace, folder: folder, board: app.boards.board, in: app.agents(on: app.boards.computer)?.snapshot)
+    }
+
     /// The fields edited here, as a PATCH; nil when nothing changed.
     private func edits(_ card: BoardCard) -> JSONValue? {
         var f: [String: JSONValue] = [:]
@@ -639,7 +667,7 @@ struct BoardCardDetail: View {
         if !t.isEmpty, t != card.title { f["title"] = .string(t) }
         if detail != card.body { f["body"] = .string(detail) }
         if card.column == .todo {
-            if workspace != (card.workspace ?? "") { f["workspace"] = .string(workspace) }
+            if workspace != BoardModelRules.place(card.workspace, card.workspaceFolder) { f.merge(BoardModelRules.fields(workspace)) { $1 } }
             let cwd = workspace.isEmpty ? (Optional(folder).trimmedNonEmpty ?? "") : ""
             if cwd != (card.cwd ?? "") { f["cwd"] = .string(cwd) }
             if agent != (card.agent ?? "") { f["agent"] = .string(agent) }
@@ -647,7 +675,7 @@ struct BoardCardDetail: View {
             if m != (card.model ?? "") { f["model"] = .string(m) }
             let board = app.boards.board
             let ag = BoardModelRules.effectiveAgent(card: agent, board: board?.agent)
-            let lv = BoardEffortField.kept(effort, agent: ag, model: m.isEmpty ? BoardModelRules.inheritedModel(cardAgent: agent, board: board) : m, catalog: app.boards.models[ag])
+            let lv = BoardEffortField.kept(effort, agent: ag, model: m.isEmpty ? BoardModelRules.inheritedModel(cardAgent: agent, board: board) : m, catalog: app.boards.launch(ag, cwd: startFolder))
             if lv != (card.reasoningEffort ?? "") { f["reasoningEffort"] = .string(lv) }
         }
         return f.isEmpty ? nil : .object(f)
@@ -769,6 +797,16 @@ struct BoardSettingsSheet: View {
     @State private var closeIssues = true
     // Board project sync (X: @JonahFu)
     @State private var syncProject: BoardProject?
+    // Board Autopilot & deterministic verification
+    @State private var worktrees = false
+    @State private var worktreeBase = ""
+    @State private var verifyCmd = ""
+    @State private var autopilotOn = false
+    @State private var metricName = ""
+    @State private var metricTarget = ""
+    @State private var keepOrRevert = false
+    @State private var reviewGate = false
+    @State private var tracksCount = 1
     @State private var advanced = false
     @State private var saving = false
     @State private var error: String?
@@ -785,9 +823,9 @@ struct BoardSettingsSheet: View {
                     BoardPlaceFields(workspace: $workspace, folder: $folder, inherit: "None")
                 }
                 Section {
-                    DisclosureGroup("Advanced", isExpanded: $advanced) {
+                    FoldRow("Advanced", isExpanded: $advanced) {
                         BoardAgentPicker(agent: agentBinding, inherit: "Default")
-                        BoardModelField(agent: agent, inheritedModel: nil, inheritTitle: String(localized: "Default"), model: $model)
+                        BoardModelField(agent: agent, cwd: startFolder, inheritedModel: nil, inheritTitle: String(localized: "Default"), model: $model)
                         Toggle("Auto-run To do", isOn: $autoRun)
                             .toggleStyle(.almaSwitch)
                         if autoRun {
@@ -801,6 +839,42 @@ struct BoardSettingsSheet: View {
                         }
                         Toggle("Personal agent follows", isOn: $follow)
                             .toggleStyle(.almaSwitch)
+                        Toggle("A Git worktree for each card", isOn: $worktrees)
+                            .toggleStyle(.almaSwitch)
+                        if worktrees {
+                            TextField("Worktree base ref", text: $worktreeBase, prompt: Text("origin/main"))
+                                .font(.body.monospaced())
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                        }
+                        TextField("Verification command", text: $verifyCmd, prompt: Text("go test ./..."))
+                            .font(.body.monospaced())
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        if !verifyCmd.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            Toggle("Autopilot (iterate until verified)", isOn: $autopilotOn)
+                                .toggleStyle(.almaSwitch)
+                            if autopilotOn {
+                                TextField("Target metric (optional)", text: $metricName, prompt: Text("val_bpb / ns/op"))
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                if !metricName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    TextField("Target value", text: $metricTarget, prompt: Text("0.95"))
+                                        .keyboardType(.decimalPad)
+                                }
+                                Toggle("Keep improvements, undo regressions", isOn: $keepOrRevert)
+                                    .toggleStyle(.almaSwitch)
+                                Toggle("Zero-context review gate", isOn: $reviewGate)
+                                    .toggleStyle(.almaSwitch)
+                                Stepper(value: $tracksCount, in: 1...8) {
+                                    HStack {
+                                        Text("Parallel tracks")
+                                        Spacer()
+                                        Text("\(tracksCount)").monospacedDigit().foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
                         if hasPlace {
                             Toggle("Store in project", isOn: $project)
                                 .toggleStyle(.almaSwitch)
@@ -838,6 +912,7 @@ struct BoardSettingsSheet: View {
                     }
                 }
             }
+            .clearOnGlass()
             .navigationTitle(board == nil ? "New Board" : "Board Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -862,7 +937,7 @@ struct BoardSettingsSheet: View {
             .onAppear {
                 guard let board else { nameFocused = true; return }
                 name = board.name
-                workspace = board.workspace ?? ""
+                workspace = BoardModelRules.place(board.workspace, board.workspaceFolder)
                 folder = board.cwd ?? ""
                 agent = board.agent ?? ""
                 model = board.model ?? ""
@@ -874,6 +949,15 @@ struct BoardSettingsSheet: View {
                 issueLabel = board.issues?.label ?? ""
                 closeIssues = board.issues?.close ?? true
                 syncProject = board.projectSync.map { BoardProject($0) }
+                worktrees = board.worktrees
+                worktreeBase = board.worktreeBase ?? ""
+                verifyCmd = board.verify?.command ?? ""
+                metricName = board.verify?.metric?.name ?? ""
+                if let t = board.verify?.metric?.target { metricTarget = String(t) }
+                reviewGate = board.verify?.reviewGateEnabled ?? false
+                autopilotOn = board.autopilot?.enabled ?? false
+                keepOrRevert = board.autopilot?.keepOrRevert ?? false
+                tracksCount = max(1, board.autopilot?.tracksCount ?? 1)
             }
         }
         .presentationDetents([.medium, .large])
@@ -890,6 +974,11 @@ struct BoardSettingsSheet: View {
         )
     }
 
+    /// Where the board's agents would start.
+    private var startFolder: String {
+        BoardModelRules.folder(workspace: workspace, folder: folder, board: nil, in: app.agents(on: app.boards.computer)?.snapshot)
+    }
+
     /// A board keeps itself in a project only when it has a place to find one.
     private var hasPlace: Bool {
         !workspace.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -904,18 +993,31 @@ struct BoardSettingsSheet: View {
             "name": .string(name.trimmingCharacters(in: .whitespaces)),
             "parallel": .number(Double(parallelToSend)),
             "follow": .bool(follow),
+            "worktrees": .bool(worktrees),
         ]
+        let wtBase = worktreeBase.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !wtBase.isEmpty || board != nil { f["worktreeBase"] = .string(wtBase) }
+        let vCmd = verifyCmd.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !vCmd.isEmpty {
+            let mName = metricName.trimmingCharacters(in: .whitespacesAndNewlines)
+            let metric = mName.isEmpty ? nil : BoardMetricSpec(name: mName, target: Double(metricTarget.trimmingCharacters(in: .whitespacesAndNewlines)))
+            f["verify"] = BoardVerifySpec(command: vCmd, metric: metric, reviewGateEnabled: reviewGate).json
+            f["autopilot"] = BoardAutopilotPolicy(enabled: autopilotOn, keepOrRevert: keepOrRevert ? true : nil, tracksCount: tracksCount).json
+        } else if board?.verify != nil {
+            f["verify"] = .null
+            f["autopilot"] = BoardAutopilotPolicy(enabled: false).json
+        }
         let cwd = workspace.isEmpty ? (Optional(folder).trimmedNonEmpty ?? "") : ""
         let m = Optional(model).trimmedNonEmpty ?? ""
         if board == nil {
-            if !workspace.isEmpty { f["workspace"] = .string(workspace) }
+            if !workspace.isEmpty { f.merge(BoardModelRules.fields(workspace)) { $1 } }
             if !cwd.isEmpty { f["cwd"] = .string(cwd) }
             if !agent.isEmpty { f["agent"] = .string(agent) }
             if !m.isEmpty { f["model"] = .string(m) }
             if project && hasPlace { f["project"] = .bool(true) }
         } else {
             // "" clears.
-            f["workspace"] = .string(workspace)
+            f.merge(BoardModelRules.fields(workspace)) { $1 }
             f["cwd"] = .string(cwd)
             f["agent"] = .string(agent)
             f["model"] = .string(m)
@@ -1010,6 +1112,7 @@ private struct BoardProjectPicker: View {
                 }
             }
         }
+        .clearOnGlass()
         .navigationTitle("Sync with Project")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }

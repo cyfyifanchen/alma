@@ -6,9 +6,10 @@ package herdr
 // replace it with that type.
 
 import (
-	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/yetone/alma/desktop-native/internal/lazyre"
 )
 
 // ChatPane is one pane as the chat sees it.
@@ -31,7 +32,8 @@ type ChatPane struct {
 	ScheduledResume *PaneScheduledResume
 	ScheduledSend   *PaneScheduledSend
 	Sleeping        bool
-	PermissionMode  string // "ask" | "auto" | "bypass" | ""
+	PermissionMode  string       // "ask" | "auto" | "bypass" | ""
+	Account         AgentAccount // the login its agent runs on
 	// From the snapshot: the tab's label and number, the workspace's label.
 	TabLabel       string
 	TabNumber      int
@@ -46,7 +48,7 @@ func (p ChatPane) IsSnoozed(nowMs int64) bool {
 
 // HasChat is paneHasChat.
 func (p ChatPane) HasChat() bool {
-	return ((p.SessionAgent == "claude" || p.SessionAgent == "codex" || p.SessionAgent == "agy" || p.SessionAgent == "opencode" || p.SessionAgent == "grok") && p.SessionKind == "id") || (p.SessionAgent == "pi" && p.SessionKind != "")
+	return ((p.SessionAgent == "claude" || p.SessionAgent == "codex" || p.SessionAgent == "agy" || p.SessionAgent == "opencode" || p.SessionAgent == "grok" || p.SessionAgent == "codebuddy") && p.SessionKind == "id") || (p.SessionAgent == "pi" && p.SessionKind != "")
 }
 
 // OpensAsChat is paneOpensAsChat.
@@ -54,14 +56,14 @@ func (p ChatPane) OpensAsChat() bool {
 	return p.HasChat() || p.Disconnected != nil || (p.SessionID == "" && AgentHasChat(p.Agent))
 }
 
-// CanRestart is paneCanRestart. agy has no resume Alma can run; omp's
-// session reopens with `omp --resume <file>`.
+// CanRestart is paneCanRestart. omp's session reopens with
+// `omp --resume <file>`, agy's with `agy --resume <id>`.
 func (p ChatPane) CanRestart() bool {
 	if p.Disconnected != nil && p.Disconnected.SessionID != "" {
 		a := p.Disconnected.Agent
-		return a == "claude" || a == "codex" || a == "pi" || a == "omp"
+		return a == "claude" || a == "codex" || a == "pi" || a == "omp" || a == "agy"
 	}
-	return p.HasChat() && p.Agent != "" && p.Agent != "agy" && p.Agent != "opencode" && p.Agent != "grok"
+	return p.HasChat() && p.Agent != "" && p.Agent != "opencode" && p.Agent != "grok"
 }
 
 // CanSetPermission reports whether the chat supports switching ask/bypass mode.
@@ -117,8 +119,12 @@ func (p ChatPane) AgentName() string {
 		return "OpenCode"
 	case "grok":
 		return "Grok"
+	case "codebuddy":
+		return "CodeBuddy"
 	case "devin":
 		return "Devin"
+	case "hermes":
+		return "Hermes"
 	case "amp":
 		return "Amp"
 	case "gemini":
@@ -153,15 +159,16 @@ func (p ChatPane) ConversationTitle() string {
 }
 
 var (
-	reShowsOnScreen = regexp.MustCompile(`(?i)^/[a-z][\w:.-]*(\s|$)`)
+	reShowsOnScreen = lazyre.New(`(?i)^/[a-z][\w:.-]*(\s|$)`)
 	// pi's commands its chat follows (CommandOpensScreen).
-	rePiSkill      = regexp.MustCompile(`^/skill:\S`)
-	rePiModel      = regexp.MustCompile(`^/model(\s|$)`)
-	reOmpSwitch    = regexp.MustCompile(`^/switch(\s|$)`)
-	rePiThinking   = regexp.MustCompile(`^/thinking(\s|$)`)
-	reOmpEffort    = regexp.MustCompile(`^/effort(\s|$)`)
-	reGrokModel    = regexp.MustCompile(`^/(?:model|effort)(\s|$)`)
-	reLocalCommand = regexp.MustCompile(`(?i)^/([a-z][\w:.-]*)(?:\s|$)`)
+	rePiSkill      = lazyre.New(`^/skill:\S`)
+	rePiModel      = lazyre.New(`^/model(\s|$)`)
+	reOmpSwitch    = lazyre.New(`^/switch(\s|$)`)
+	rePiThinking   = lazyre.New(`^/thinking(\s|$)`)
+	reOmpEffort    = lazyre.New(`^/effort(\s|$)`)
+	reGrokModel    = lazyre.New(`^/(?:model|effort)(\s|$)`)
+	reOpencodePick = lazyre.New(`^/(?:model|effort)\s+\S+\s*$`)
+	reLocalCommand = lazyre.New(`(?i)^/([a-z][\w:.-]*)(?:\s|$)`)
 	// /new and /reset are Claude Code's names for /clear, which the new
 	// session's transcript records as /clear.
 	claudeRecorded = map[string]bool{"compact": true, "clear": true, "new": true, "reset": true, "init": true, "review": true, "security-review": true, "pr-comments": true, "exit": true, "quit": true}
@@ -198,6 +205,8 @@ func (p ChatPane) CommandOpensScreen(message string) bool {
 		return !rePiSkill.MatchString(m) && !reOmpSwitch.MatchString(m) && !reOmpEffort.MatchString(m)
 	case "grok":
 		return !reGrokModel.MatchString(m)
+	case "opencode": // a pick of the chat's pickers; the host switches it
+		return !reOpencodePick.MatchString(m)
 	}
 	return true
 }
@@ -232,7 +241,7 @@ func ChatShortCwd(cwd string) string {
 	return cwd
 }
 
-var reHomeCwd = regexp.MustCompile(`^/(?:Users|home)/[^/]+(/.*)?$`)
+var reHomeCwd = lazyre.New(`^/(?:Users|home)/[^/]+(/.*)?$`)
 
 // ChatPaneOf is p as the chat sees it, with its tab and workspace looked up
 // in snap.
@@ -257,6 +266,7 @@ func ChatPaneOf(snap Snapshot, p Pane) ChatPane {
 		ScheduledSend:   p.ScheduledSend,
 		Sleeping:        p.Sleeping,
 		PermissionMode:  p.PermissionMode,
+		Account:         p.Account,
 	}
 	if t := snap.FindTab(p.TabID); t != nil {
 		cp.HasTab = true

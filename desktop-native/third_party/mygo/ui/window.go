@@ -357,6 +357,12 @@ func (h *windowHost) event(ev platform.SurfaceEvent) bool {
 			r.Invalidate()
 		}
 	}
+	if ev.Kind == platform.SurfaceFocus { // alma patch
+		if r, ok := h.gpu.(refresher); ok {
+			r.Refresh()
+			h.requestFrame()
+		}
+	}
 	if ev.Kind == platform.SurfaceFrame {
 		if ev.Paced && h.waitDisplay(time.Now()) {
 			return true
@@ -422,6 +428,11 @@ type gpuRenderer interface {
 // Invalidate has the next frame draw whole.
 type invalidator interface{ Invalidate() }
 
+// refresher is a GPU renderer whose window another program may have drawn
+// over while it was behind: Refresh has the next frames draw whole. (alma
+// patch)
+type refresher interface{ Refresh() }
+
 // wideRenderer is a GPU renderer that can draw the colors of scenes outside
 // the sRGB gamut (Metal's).
 type wideRenderer interface {
@@ -467,6 +478,22 @@ func (h *windowHost) size() (float32, float32, float32) {
 	return float32(w), float32(ht), float32(s)
 }
 
+var softwareDraw struct {
+	fn   func()
+	once sync.Once
+}
+
+// OnSoftwareDrawing has fn called once, as the first frame of any window is
+// drawn without a GPU: that splits its work over GOMAXPROCS cores, for an
+// app that keeps itself to fewer. Set it before the first window. (alma patch)
+func OnSoftwareDrawing(fn func()) { softwareDraw.fn = fn }
+
+func softwareDrawing() {
+	if softwareDraw.fn != nil {
+		softwareDraw.once.Do(softwareDraw.fn)
+	}
+}
+
 func (h *windowHost) present(s *scene.Scene) {
 	h.last, h.path = s, ""
 	defer h.recheck()
@@ -508,6 +535,7 @@ func (h *windowHost) present(s *scene.Scene) {
 		return
 	}
 	h.path = "drawn in memory"
+	softwareDrawing()
 	damage := h.soft.Render(s)
 	m := &h.soft.Image
 	if d, ok := h.conn.Surface.(platform.DamageSurface); ok {

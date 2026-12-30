@@ -12,6 +12,10 @@ import (
 // translate its headings, labels, buttons, badges, and modes rather than
 // falling back to hardcoded English.
 func TestSettingsBotsI18nAllLocalesAndRender(t *testing.T) {
+	// Registered first, so it runs after the harness's own, which puts back
+	// the language this test was in when it was made.
+	prev := i18n.Tag()
+	t.Cleanup(func() { i18n.SetLanguage(prev) })
 	keys := []string{
 		"settings.bots.title",
 		"settings.bots.defaultModel",
@@ -19,16 +23,12 @@ func TestSettingsBotsI18nAllLocalesAndRender(t *testing.T) {
 		"settings.bots.approve",
 		"settings.bots.dismiss",
 		"settings.bots.heading",
-		"settings.bots.intro",
 		"settings.bots.badgeDefault",
 		"settings.bots.badgeDisabled",
 		"settings.bots.spentBudget",
 		"settings.bots.groupCount_one",
 		"settings.bots.groupCount_other",
-		"settings.bots.dm",
 		"settings.bots.edit",
-		"settings.bots.selected",
-		"settings.bots.quickCreateTemplate",
 		"settings.bots.templates.designer",
 		"settings.bots.templates.product-manager",
 		"settings.bots.templates.developer",
@@ -36,26 +36,19 @@ func TestSettingsBotsI18nAllLocalesAndRender(t *testing.T) {
 		"settings.bots.templates.operator",
 		"settings.bots.templates.planner",
 		"settings.bots.templates.evaluator",
-		"settings.bots.createCustom",
 		"settings.bots.namePlaceholder",
 		"settings.bots.rolePlaceholder",
 		"settings.bots.createBot",
-		"settings.bots.editHeading",
 		"settings.bots.openDM",
-		"settings.bots.deleteBot",
 		"settings.bots.deleteBotMenu",
 		"settings.bots.editBotMenu",
 		"settings.bots.deleteConfirmTitle",
 		"settings.bots.deleteConfirmDesc",
 		"settings.bots.name",
 		"settings.bots.description",
-		"settings.bots.color",
 		"settings.bots.avatar",
 		"settings.bots.avatarFace",
 		"settings.bots.avatarEmoji",
-		"settings.bots.shape",
-		"settings.bots.expression",
-		"settings.bots.colorLabel",
 		"settings.bots.randomize",
 		"settings.bots.customEmojiPlaceholder",
 		"settings.bots.shapes.orb",
@@ -101,8 +94,6 @@ func TestSettingsBotsI18nAllLocalesAndRender(t *testing.T) {
 		"settings.bots.groupChatsHint",
 		"settings.bots.leave",
 		"settings.bots.noGroups",
-		"settings.bots.availableGroups",
-		"settings.bots.externalGroupIdPlaceholder",
 		"settings.bots.groupLabelPlaceholder",
 		"settings.bots.joinGroup",
 		"settings.bots.roomsHeading",
@@ -114,7 +105,6 @@ func TestSettingsBotsI18nAllLocalesAndRender(t *testing.T) {
 		"settings.bots.newRoom",
 		"settings.bots.roomTitlePlaceholder",
 		"settings.bots.budget",
-		"settings.bots.none",
 		"settings.bots.members",
 		"settings.bots.createRoom",
 		"settings.bots.msgCreated",
@@ -138,8 +128,9 @@ func TestSettingsBotsI18nAllLocalesAndRender(t *testing.T) {
 		"bots.sidebar.rooms",
 		"bots.room.roleLead",
 		"bots.room.roleReviewer",
-		"bots.room.addMember",
-		"bots.room.done",
+		"bots.room.members",
+		"bots.room.addToRoom",
+		"bots.room.removeMember",
 		"settings.bots.channels",
 		"settings.bots.channelsHint",
 		"settings.bots.unbind",
@@ -155,7 +146,6 @@ func TestSettingsBotsI18nAllLocalesAndRender(t *testing.T) {
 		"bots.room.pausedReason",
 		"bots.room.hideGoal",
 		"bots.room.showGoal",
-		"bots.room.manageMembers",
 		"bots.goal.title",
 		"bots.goal.start",
 		"bots.goal.markDone",
@@ -173,6 +163,14 @@ func TestSettingsBotsI18nAllLocalesAndRender(t *testing.T) {
 		"bots.goal.taskStatus.done",
 		"bots.goal.taskStatus.failed",
 		"bots.goal.taskStatus.blocked",
+		"settings.bots.newBot",
+		"settings.bots.fromTemplate",
+		"settings.bots.change",
+		"settings.bots.personality",
+		"settings.bots.chooseAnother",
+		"settings.bots.addChat",
+		"settings.bots.app",
+		"settings.bots.join",
 		"settings.bots.routines.title",
 		"settings.bots.routines.new",
 		"settings.bots.routines.empty",
@@ -207,10 +205,9 @@ func TestSettingsBotsI18nAllLocalesAndRender(t *testing.T) {
 		"settings.bots.platform.feishu":   true,
 		"settings.bots.platform.lark":     true,
 		"settings.bots.platform.weixin":   true,
-		"settings.bots.dm":                true,
 	}
+	koreanKeepsEnglish := map[string]bool{"bots.room.roleLead": true, "bots.goal.title": true}
 
-	defer i18n.SetLanguage("en")
 	enVals := map[string]string{}
 	i18n.SetLanguage("en")
 	for _, k := range keys {
@@ -223,14 +220,14 @@ func TestSettingsBotsI18nAllLocalesAndRender(t *testing.T) {
 		}
 	}
 
-	for _, lang := range []string{"zh-CN", "ja", "ru-RU"} {
+	for _, lang := range []string{"zh-CN", "ja", "ru-RU", "ko-KR"} {
 		i18n.SetLanguage(lang)
 		for _, k := range keys {
 			got := i18n.T(k, "__MISSING__")
 			if got == "__MISSING__" || got == "" {
 				t.Errorf("%s: missing key %q", lang, k)
 			}
-			if !sameOK[k] && got == enVals[k] {
+			if !sameOK[k] && !(lang == "ko-KR" && koreanKeepsEnglish[k]) && got == enVals[k] {
 				t.Errorf("%s: key %q was not translated (still %q)", lang, k, got)
 			}
 		}
@@ -291,34 +288,26 @@ func TestSettingsBotsI18nAllLocalesAndRender(t *testing.T) {
 
 	wantZh := []string{
 		"机器人与房间",
-		"待审批的机器人提案",
+		"待批准的机器人",
 		"批准",
 		"忽略",
 		"个人机器人",
-		"从模板快速创建：",
-		"+ 设计师",
-		"创建自定义机器人",
-		"创建机器人",
-		"打开私聊",
+		"新建机器人",
+		"默认",
+		"已停用",
 		"头像",
-		"几何",
-		"表情符号",
-		"随机",
-		"形状",
-		"表情",
-		"颜色",
-		"保存配置",
-		"保存 SOUL.md",
-		"群聊（团队频道与外部群组）",
-		"[飞书] 产品群 · 被 @ 时回复",
-		"退出",
-		"可加入的频道与群组：",
-		"+ [团队] General",
+		"更换",
+		"职责",
+		"性格",
+		"添加会话",
+		"还没有会话",
+		"群聊",
 		"加入群聊",
+		"产品群",
+		"被 @ 时回复",
 		"协作房间",
 		"@alma · 已暂停",
-		"新建协作房间",
-		"创建房间",
+		"新建房间",
 	}
 	for _, s := range wantZh {
 		if !sh.tt.HasText(s) {
@@ -329,23 +318,18 @@ func TestSettingsBotsI18nAllLocalesAndRender(t *testing.T) {
 	forbidEn := []string{
 		"f:pebble:calm",
 		"f:cloud:happy",
-		"Bots & Rooms",
-		"Pending bot proposals",
-		"Personal Bots",
-		"Quick create from template:",
-		"Create custom bot",
-		"Create Bot",
+		"Bots & rooms",
+		"Proposed bots",
+		"Personal bots",
+		"New bot",
 		"Open 1:1 DM",
-		"Geometric",
-		"Randomize",
-		"Save Profile",
-		"Save SOUL.md",
-		"Group Chats (Team Channels & External Groups)",
-		"Available channels & groups:",
-		"Join Group",
-		"Collaborative Bot Rooms",
-		"New Bot Room",
-		"Create Room",
+		"Personality",
+		"Add a chat",
+		"Group chats",
+		"Join a group",
+		"When mentioned",
+		"Bot rooms",
+		"New room",
 	}
 	for _, s := range forbidEn {
 		if sh.tt.HasText(s) {

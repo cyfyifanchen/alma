@@ -21,6 +21,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -39,7 +40,10 @@ var artHdStates = map[*App]*artState{} // under artStatesMu
 // no thread routed.
 // A side chat drawn in that dock has its own thread routed meanwhile (sideHd,
 // ux34DockTab).
-func (a *App) artHdMode() bool { return a.sideHd != "" || a.current == "" && a.hdsOn() }
+// A dock App (ux34_side_home.go) has no other page.
+func (a *App) artHdMode() bool {
+	return a.rc.dock || a.sideHd != "" || a.current == "" && a.hdsOn()
+}
 
 // artIsHd is whether a dock owner is a herdr pane.
 func artIsHd(owner string) bool { return strings.HasPrefix(owner, "hd:") }
@@ -49,6 +53,9 @@ func artHdOwnerOf(sel *hdcSel) string { return "hd:" + sel.HostID + ":" + sel.Pa
 // artOwner is what the dock on screen belongs to: the thread, or on the
 // herdr page the selected pane ("" with none, or a pane without a folder).
 func (a *App) artOwner() string {
+	if a.rc.dock {
+		return a.rc.parent.artOwner()
+	}
 	if a.sideHd != "" {
 		return a.sideHd
 	}
@@ -116,18 +123,47 @@ func (a *App) hdcSide() rcSide {
 }
 
 // apClientFor is the client whose server u is on (ap_server.go): this
-// computer's, or a remote herdr pane's. Else this computer's, which the
-// preview server then refuses, as it did any other URL.
+// computer's, or a remote herdr pane's (dock client or herdr chat backend).
+// Else this computer's, which the preview server then refuses, as it did any
+// other URL.
 func (a *App) apClientFor(u string) *api.Client {
 	if c := a.client; c != nil && strings.HasPrefix(u, c.Base+"/") {
 		return c
 	}
 	artStatesMu.Lock()
-	s := artHdStates[a]
+	s := artHdStates[a.artHost()]
 	artStatesMu.Unlock()
 	if s != nil {
+		if s.hdMach != nil && s.hdMach.cl != nil && strings.HasPrefix(u, s.hdMach.cl.Base+"/") {
+			return s.hdMach.cl
+		}
 		for _, c := range s.hdClients {
 			if c != nil && strings.HasPrefix(u, c.Base+"/") {
+				return c
+			}
+		}
+	}
+	chatClient := func(cb *herdr.ChatBackend) *api.Client {
+		if cb == nil || cb.Base == "" || !strings.HasPrefix(u, cb.Base+"/") {
+			return nil
+		}
+		hc := cb.HTTP
+		if hc == nil {
+			hc = http.DefaultClient
+		}
+		return &api.Client{Base: cb.Base, HTTP: hc}
+	}
+	if sel := a.hdcSelection(); sel != nil {
+		if c := chatClient(sel.Backend); c != nil {
+			return c
+		}
+	}
+	hdGlueMu.Lock()
+	g := hdGlues[a]
+	hdGlueMu.Unlock()
+	if g != nil {
+		for _, cb := range g.chat {
+			if c := chatClient(cb); c != nil {
 				return c
 			}
 		}
@@ -144,55 +180,15 @@ func artHdHost(owner string) string {
 	return rest
 }
 
-const artHdOpenPref = "herdr.artifactDock"
-
-// artHdNew is the herdr page's dock state: open as it was left.
+// artHdNew is the herdr page's dock state. The chat on screen brings its own
+// open or closed and its tab (artHdSwitch).
 func artHdNew() *artState {
 	s := &artState{hd: true, tab: artTabFiles, width: artDefaultWidth, explorerW: artExplorerDefault}
 	s.railPinned = artPrefBool("alma:artifact-rail-pinned", true)
-	s.open = artPrefBool(artHdOpenPref, false)
-	// The chat's Outputs panel of before is the dock's Outputs tab now:
-	// left open, the dock opens on it once.
-	if artPrefBool(hdcOutPref, false) {
-		artPrefSet(hdcOutPref, false)
-		artPrefSet(artHdOpenPref, true)
-		s.open, s.tab = true, artTabOutputs
-	}
-	s.contentVisible = s.open
+	// The one switch all the chats shared, and the panel before it.
+	artPrefDel("herdr.artifactDock")
+	artPrefDel("herdr.outputsPanel")
 	return s
-}
-
-// artHdSwitch is artThreadSwitch for the herdr page: the dock stays open
-// or closed as it was, and follows the selected pane.
-func (a *App) artHdSwitch() {
-	s := a.artS()
-	owner := a.artOwner()
-	if owner == s.lastCurrent {
-		return
-	}
-	s.lastCurrent = owner
-	if owner == "" || !s.open {
-		return
-	}
-	a.artBind(owner)
-}
-
-// artHdGuardNewChat keeps a newly sent Herdr chat from auto-opening the
-// right sidebar Terminal when handing over from the new-chat page (where the
-// dock was hidden because no pane existed yet). If the dock was left open on
-// Terminal it closes now; otherwise owner is remembered so artHdBind will not
-// pop open a saved Terminal tab once the workspace resolves.
-func (a *App) artHdGuardNewChat(owner string) {
-	s := a.artS()
-	if !s.hd || !s.open {
-		return
-	}
-	if s.tab == artTabTerminal {
-		s.hdNoAutoTerm = ""
-		a.artSetOpen(false)
-		return
-	}
-	s.hdNoAutoTerm = owner
 }
 
 // artHdClient is the client for a pane's computer, made once per host.
@@ -262,6 +258,12 @@ func (a *App) artHdBind(owner string) {
 				return
 			}
 			s.binding = false
+			if a.artS() != s {
+				// An Alma chat is on screen, with a dock of its own: this
+				// one is bound on coming back (artHealBinding).
+				s.bindTried = time.Time{}
+				return
+			}
 			if err != nil || ws == nil || ws.ID == "" {
 				var he *api.Error
 				if cwd != sel.Pane.Cwd && errors.As(err, &he) && (he.Status == 404 || he.Status == 400) {
@@ -275,6 +277,11 @@ func (a *App) artHdBind(owner string) {
 				}
 				if errors.As(err, &he) && (he.Status == 404 || he.Status == 400) {
 					// The folder is gone, or the computer's Alma predates the route.
+					// Still keep the pane's client and owner so absolute file links
+					// on this computer can preview in the Files tab (artifacts_dock.go).
+					a.artWorkspaceLeft()
+					s.threadID, s.client = owner, cl
+					s.wsID, s.wsPath, s.wsRemoteHostID = "", "", ""
 					s.hdErr = i18n.T("artifactsUi.hdUnavailable", "This chat's folder can't be opened from here.")
 					return
 				}
@@ -282,12 +289,9 @@ func (a *App) artHdBind(owner string) {
 				return
 			}
 			same := s.wsID == ws.ID && s.client == cl
-			noAutoTerm := s.hdNoAutoTerm == owner
-			if noAutoTerm {
-				s.hdNoAutoTerm = ""
-			}
 			s.threadID, s.hdCwd = owner, cwd
 			a.bpSetHost(ws.ID, host)
+			a.artHdLanded(s, ws.ID) // hd_dock_keep.go
 			if same {
 				// Another chat in the same folder: the files are the same,
 				// the terminals are this chat's own.
@@ -308,17 +312,6 @@ func (a *App) artHdBind(owner string) {
 			s.hdTrees = nil
 			a.artHdLoadTrees(s, ws.ID) // hd_workdir.go
 			s.pollAt = time.Time{}
-			if _, plug := plpTabPanel(s.tab); plug && s.open {
-				// A plugin's panel on screen stays (plp_panel.go).
-			} else if s.tab == artTabSideChat && s.open {
-				// So do side chats: this session's now (ux34_side_agent.go).
-			} else if t := artSavedTab(ws.ID); t != "" && artHdTab(t) {
-				if noAutoTerm && t == artTabTerminal {
-					a.artSetOpen(false)
-				} else {
-					s.tab = t
-				}
-			}
 			a.artWatch(ws.ID)
 			a.artWorkspaceBound()
 		})

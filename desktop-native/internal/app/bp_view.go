@@ -378,7 +378,7 @@ func (a *App) bpTabMenu(c *ui.Context, p *theme.Palette, s *artState, w *bpWs) {
 				// Coyote time: hold the open submenu while the pointer glides
 				// diagonally through the safe triangle toward it.
 				if m.coyote.shouldHold(now, px, py, ptrOK) {
-					c.After(subCoyoteGrace)
+					m.coyote.again(c)
 				} else {
 					m.sub = false
 					m.coyote.reset()
@@ -594,11 +594,11 @@ func (a *App) bpServerControls(c *ui.Context, p *theme.Palette, s *artState) {
 			if status == "installing" {
 				ic := ui.Icon(c.Key("bp-inst"), bpIDownload).Size(9.75, 9.75).TextColor(p.MutedForeground)
 				artPaintPulse(ic)
-				ui.Text(c, i18n.T("artifactsUi.installing", "Installing...")).FontSize(textXs).LineHeight(lhXs).TextColor(p.MutedForeground).NoWrap()
+				ui.Text(c, i18n.T("artifactsUi.installing", "Installing…")).FontSize(textXs).LineHeight(lhXs).TextColor(p.MutedForeground).NoWrap()
 			} else {
 				ic := ui.Icon(c.Key("bp-spin"), bpILoader2).Size(9.75, 9.75).TextColor(p.MutedForeground)
 				ic.TransformOrigin(0.5, 0.5).Spinning("spin", time.Second)
-				ui.Text(c, i18n.T("artifactsUi.starting", "Starting...")).FontSize(textXs).LineHeight(lhXs).TextColor(p.MutedForeground).NoWrap()
+				ui.Text(c, i18n.T("artifactsUi.starting", "Starting…")).FontSize(textXs).LineHeight(lhXs).TextColor(p.MutedForeground).NoWrap()
 			}
 		})
 	default:

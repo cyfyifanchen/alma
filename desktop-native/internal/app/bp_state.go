@@ -163,6 +163,7 @@ var (
 
 // bpS returns the browser panel's state, creating it on first use.
 func (a *App) bpS() *bpState {
+	a = a.artHost()
 	bpStatesMu.Lock()
 	defer bpStatesMu.Unlock()
 	s := bpStates[a]
@@ -837,6 +838,16 @@ func (a *App) bpNavigate(w *bpWs, t *bpTab, u string) {
 
 // bpEval runs js in the tab's page off the frame.
 func (a *App) bpEval(t *bpTab, js string, done func(any, error)) {
+	a.bpEvalOn(t, js, a.update, done)
+}
+
+// bpEvalQuiet is bpEval for a poll: done redraws (redrawAll) only when the
+// answer changed something shown.
+func (a *App) bpEvalQuiet(t *bpTab, js string, done func(any, error)) {
+	a.bpEvalOn(t, js, a.onUI, done)
+}
+
+func (a *App) bpEvalOn(t *bpTab, js string, on func(func()), done func(any, error)) {
 	if t == nil || t.view == nil {
 		done(nil, fmt.Errorf("no page"))
 		return
@@ -844,7 +855,7 @@ func (a *App) bpEval(t *bpTab, js string, done func(any, error)) {
 	v := t.view
 	go func() {
 		r, err := v.Page().Eval(js)
-		a.update(func() { done(r, err) })
+		on(func() { done(r, err) })
 	}()
 }
 

@@ -28,7 +28,7 @@ const (
 	cvTlClose     = 140 * time.Millisecond // CLOSE_DELAY
 	cvTlCardW     = 260                    // w-80
 	cvTlPreview   = 400
-	cvTlMinMsgs   = 5 // Chat.tsx shows the rail past five messages
+	cvTlMinMsgs   = 5 // past this many messages the rail shows for one question too (cvTlWanted)
 	cvTlBarBottom = 256
 )
 
@@ -72,10 +72,16 @@ func (a *App) cvScrollButtonInner(c *ui.Context, p *theme.Palette, ts *threadSta
 	}
 	// Clean translucent surface without BackdropBlur so scrolling under the
 	// follow-bottom button avoids Metal encoder splits and offscreen blur passes.
-	b.Background(bg).Border(1, border).Shadow(0, 25, 50, -12, ui.RGBA(0, 0, 0, 0.25))
 	sc := float32(1)
 	if hovered {
 		sc = 1.1
+	}
+	if o := w3Cur.poi; o != nil { // flat and square, the accent on hover
+		bg, fg = o.button(hovered, b.Pressed())
+		b.Background(bg).Border(1, o.t.frame).ForceRadius(0)
+		sc = 1
+	} else {
+		b.Background(bg).Border(1, border).Shadow(0, 25, 50, -12, ui.RGBA(0, 0, 0, 0.25))
 	}
 	if sc = fadeValue(b, cvScaleKey{}, sc, cvBtnDur); sc != 1 {
 		b.TransformOrigin(0.5, 0.5).Scale(sc, sc)
@@ -227,7 +233,7 @@ func cvBuildTurns(msgs []api.Message, srv []api.ThreadTurn, turns []cvTurn, ids 
 		if role == "user" || cur < 0 {
 			t := cvTurn{msg: i, length: len(text)}
 			if role == "user" {
-				t.title = text
+				t.title = relayShown(text) // relay_note.go
 			} else {
 				t.body = text
 				lead = true
@@ -274,7 +280,7 @@ func cvBuildTurns(msgs []api.Message, srv []api.ThreadTurn, turns []cvTurn, ids 
 				continue
 			}
 			text := strings.TrimSpace(x.Text)
-			turns = append(turns, cvTurn{msg: -1, title: text, length: len(text)})
+			turns = append(turns, cvTurn{msg: -1, title: relayShown(text), length: len(text)})
 			ids = append(ids, x.ID)
 		}
 	}
@@ -298,6 +304,11 @@ func cvBuildTurns(msgs []api.Message, srv []api.ThreadTurn, turns []cvTurn, ids 
 	return turns, ids, ofMsg
 }
 
+// cvTlWanted: whether a chat of n messages, asked of them questions, has
+// the rail. It takes a second question to have somewhere to jump to, which
+// is a chat's third message, as on the phones (X: @LockUrLep).
+func cvTlWanted(n, asked int) bool { return asked > 1 || n > cvTlMinMsgs }
+
 // cvTimeline is ConversationTimeline: one marker per turn on a rail at
 // the pane's right, the current turn darker, a preview card on hover,
 // click to scroll there.
@@ -306,17 +317,7 @@ func (a *App) cvTimelineView(c *ui.Context, p *theme.Palette, ts *threadState, p
 		return
 	}
 	a.ltTurnsFetch(ts) // lt_window.go: every prompt, while some are not held
-	msgs := ts.data.Messages
-	ua := 0
-	for i := range msgs {
-		if r := msgs[i].Role(); r == "user" || r == "assistant" {
-			ua++
-			if ua > cvTlMinMsgs {
-				break
-			}
-		}
-	}
-	if ua <= cvTlMinMsgs {
+	if !t2TimelineShown(ts) {
 		return
 	}
 	turns := a.cvTurns(ts)

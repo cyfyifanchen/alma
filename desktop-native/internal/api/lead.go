@@ -30,7 +30,7 @@ type LeadOpen struct {
 type LeadChild struct {
 	Ref       string        `json:"ref"`
 	N         int           `json:"n"`
-	Agent     string        `json:"agent"` // alma | claude | codex | pi | omp | amp | opencode | devin | agy | grok
+	Agent     string        `json:"agent"` // alma | claude | codex | pi | omp | amp | opencode | devin | hermes | agy | grok
 	Kind      string        `json:"kind"`  // alma | herdr
 	Computer  *LeadComputer `json:"computer"`
 	Title     string        `json:"title"`
@@ -39,6 +39,7 @@ type LeadChild struct {
 	LastReply *string       `json:"lastReply"`
 	UpdatedAt int64         `json:"updatedAt"` // ms
 	Archived  bool          `json:"archived"`
+	Deletable bool          `json:"deletable"` // the server has POST /api/lead/delete
 	Open      LeadOpen      `json:"open"`
 	// Ask is what it waits for the user for (needs_you); nil when the
 	// server can't tell, or is an older one.
@@ -264,15 +265,17 @@ func (c *Client) LeadLinks(ctx context.Context, ref, etag string) (*LeadLinks, e
 	return &out, nil
 }
 
-// LeadAll lists every lead with its thread counts.
-func (c *Client) LeadAll(ctx context.Context) ([]LeadSummary, error) {
+// LeadAll lists every lead with its thread counts, and the id of every Alma
+// chat a lead has started, put away ones too (nil from an older Alma).
+func (c *Client) LeadAll(ctx context.Context) ([]LeadSummary, []string, error) {
 	var out struct {
-		Leads []LeadSummary `json:"leads"`
+		Leads        []LeadSummary `json:"leads"`
+		ChildThreads []string      `json:"childThreads"`
 	}
 	if err := c.do(ctx, http.MethodGet, "/api/lead/all", nil, &out); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return out.Leads, nil
+	return out.Leads, out.ChildThreads, nil
 }
 
 func (c *Client) leadInfo(ctx context.Context, path string, body any) (*LeadInfo, error) {
@@ -385,6 +388,11 @@ func (c *Client) LeadArchive(ctx context.Context, lead, child string, archived b
 		return nil, err
 	}
 	return &out, nil
+}
+
+// LeadDelete deletes a lead's thread with its chat.
+func (c *Client) LeadDelete(ctx context.Context, lead, child string) error {
+	return c.do(ctx, http.MethodPost, "/api/lead/delete", map[string]any{"lead": lead, "child": child}, nil)
 }
 
 // leadHandoffTimeout bounds POST /api/lead/handoff, which can run a tool-model

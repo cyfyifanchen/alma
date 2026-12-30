@@ -9,13 +9,13 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 )
 
 // str is typeof v === 'string' ? v : "".
@@ -38,8 +38,10 @@ func lowerName(v any) string { return strings.ToLower(jsonx.TrimJS(strOr(v))) }
 func trimHash(s string) string { return strings.TrimPrefix(s, "#") }
 
 var (
-	paneInErr = regexp.MustCompile(`--pane ([^` + jsS + `]+)`)
-	modelRE   = regexp.MustCompile(`^[A-Za-z0-9_./:@\[\]-]+$`)
+	// The error names the pane inside a `command`: the closing backtick is
+	// not part of it.
+	paneInErr = lazyre.New(`--pane ([^` + jsS + `\x60]+)`)
+	modelRE   = lazyre.New(`^[A-Za-z0-9_./:@\[\]-]+$`)
 	channelRE = NameRE
 )
 
@@ -114,10 +116,6 @@ func (s *Service) Add(b *jsonx.Object) (*AddResult, error) {
 		}
 		st = &State{ID: newID(), Title: title, CreatedAt: now, UpdatedAt: now, WorkspaceID: sp.WorkspaceID, Cwd: sp.Cwd, Channels: []Channel{{Name: Main}}, Monitor: &Monitor{}, NextSeq: 1}
 		st.Members.Set(&Member{Name: Coordinator, Role: "coordinator", PaneID: pane, Agent: agent, Channels: []string{Main}, JoinedAt: now})
-		s.swarms[st.ID] = st
-		s.order = append(s.order, st.ID)
-		s.posts[st.ID] = []*Post{}
-		s.save(st)
 		adder = st.Members.Get(Coordinator)
 	}
 	res, started, err := s.addMembers(st, adder, b, name, brief, tasks, n)
@@ -178,8 +176,9 @@ type startJob struct {
 	briefSeq  int
 }
 
-// addMembers checks the request and writes the brief and the members; the
-// lock is held.
+// addMembers checks the request and writes the brief and the members; a new
+// swarm is kept only from there on, so a refused first `add` leaves no board
+// behind (X: @ycyc0421). The lock is held.
 func (s *Service) addMembers(st *State, adder *Member, b *jsonx.Object, name, brief string, tasks []string, n int) (*AddResult, []startJob, error) {
 	names := []string{name}
 	if n > 0 {
@@ -264,6 +263,12 @@ func (s *Service) addMembers(st *State, adder *Member, b *jsonx.Object, name, br
 	if len(channels) > 1 {
 		home = channels[1]
 	}
+	if s.swarms[st.ID] == nil {
+		s.swarms[st.ID] = st
+		s.order = append(s.order, st.ID)
+		s.posts[st.ID] = []*Post{}
+		s.save(st)
+	}
 	now := isoOf(s.now())
 	l := s.liveOf(st.ID)
 
@@ -328,14 +333,14 @@ func (s *Service) startMember(host Host, st *State, j startJob) (o startOutcome)
 		s.mu.Unlock()
 		o.error = m.Name + ": " + msg
 	}
-	workdir := ""
+	var workdir, branch string
 	if j.workspace != "inherit" {
-		w, err := s.workingCopy(st.ID, m.Name, j.cwd, j.workspace)
+		var err error
+		workdir, branch, err = s.workingCopy(st.ID, m.Name, j.cwd, j.workspace)
 		if err != nil {
 			failWith(err)
 			return o
 		}
-		workdir = w
 	}
 	s.mu.Lock()
 	where := ""
@@ -345,7 +350,7 @@ func (s *Service) startMember(host Host, st *State, j startJob) (o startOutcome)
 		if j.workspace == "share" {
 			kind = "git worktree"
 		}
-		where = fmt.Sprintf("\n\nYou work in your own %s of the repository, %s (branch swarm/%s). Commit your change there; @%s lands it.", kind, workdir, m.Name, j.adder)
+		where = fmt.Sprintf("\n\nYou work in your own %s of the repository, %s (branch %s). Commit your change there; @%s lands it.", kind, workdir, branch, j.adder)
 	}
 	intro = WorkerPrompt(st, m, j.briefSeq, j.own+where, j.adder)
 	body := jsonx.NewObject()
@@ -1182,6 +1187,24 @@ type ListItem struct {
 	Panes           []string `json:"panes"`
 	CoordinatorPane string   `json:"coordinatorPane"`
 	Counts          Counts   `json:"counts"`
+}
+
+// Workers puts each worker's pane in out with its coordinator's.
+func (s *Service) Workers(out map[string]string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, id := range s.order {
+		st := s.swarms[id]
+		c := st.Members.Get(Coordinator)
+		if c == nil || c.PaneID == "" {
+			continue
+		}
+		for _, m := range st.Members.Values() {
+			if !m.Killed && m.PaneID != "" && m.PaneID != c.PaneID {
+				out[m.PaneID] = c.PaneID
+			}
+		}
+	}
 }
 
 // ListOf is list's answer.

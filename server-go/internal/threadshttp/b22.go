@@ -26,7 +26,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -37,7 +36,9 @@ import (
 	"github.com/yetone/alma/server-go/internal/dbrow"
 	"github.com/yetone/alma/server-go/internal/httpx"
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 	"github.com/yetone/alma/server-go/internal/router"
+	"github.com/yetone/alma/server-go/internal/sidechat"
 )
 
 // GroupB22 is the B22 routes' kill-switch name.
@@ -306,7 +307,7 @@ func surrogateCols(tx dbtx, ids []string) (bool, error) {
 }
 
 // surrogateEscape is a \uD800-\uDFFF escape, in any case.
-var surrogateEscape = regexp.MustCompile(`(?i)\\ud[89a-f]`)
+var surrogateEscape = lazyre.New(`(?i)\\ud[89a-f]`)
 
 // readThread is getThreadWithMessages(id) when that call would not write:
 // nil (no error) when the thread does not exist, errDefer whenever Node's
@@ -1227,6 +1228,7 @@ func (s *Service) branch(w http.ResponseWriter, r *http.Request, body []byte, ov
 		}
 	}
 	srcID := router.Param(r, "id")
+	sideRun, isSide := sidechat.Asked(in.Val(sidechat.RecordKey))
 
 	status := 0
 	var branch *jsonx.Object
@@ -1361,6 +1363,9 @@ func (s *Service) branch(w http.ResponseWriter, r *http.Request, body []byte, ov
 		}
 		meta := jsonx.NewObject()
 		meta.Set("branchOf", srcID)
+		if isSide {
+			meta.Set(sidechat.RecordKey, sidechat.Record(srcID, len(copies), sideRun))
+		}
 		if srcMeta, ok := jsonx.AsObject(src.Val("metadata")); ok {
 			if tg, ok := jsonx.AsObject(srcMeta.Val("threadGroup")); ok {
 				if id, ok1 := tg.Val("id").(string); ok1 && strings.TrimSpace(id) != "" {
@@ -1382,6 +1387,9 @@ func (s *Service) branch(w http.ResponseWriter, r *http.Request, body []byte, ov
 		if srcMeta, ok := jsonx.AsObject(src.Val("metadata")); ok && srcMeta != nil {
 			if own, ok := jsonx.AsObject(srcMeta.Val("contextWindows")); ok && own != nil {
 				meta.Set("contextWindows", own.Clone())
+			}
+			if srcMeta.Val(UltrafastKey) == true {
+				meta.Set(UltrafastKey, true)
 			}
 		}
 		if firstUser == 0 {

@@ -150,6 +150,46 @@ final class PendingPromptTests: XCTestCase {
         XCTAssertTrue(PendingPrompt.screenDialog(dialog.joined(separator: "\n")))
     }
 
+    /// agy with active subagents / swarm rows under its input box while working:
+    /// the wrapped user message above the input box must never pop up as a bare menu.
+    func testAgySubagentsAndSwarmPanelUnderInputBoxIsNoDialog() {
+        let rule = String(repeating: "─", count: 100)
+        let head = [
+            String(repeating: "─", count: 60),
+            "> 选A，但是你要调整一下。首先，整个场景的质感还是没有像那个原推中那个视频的质感。",
+            "  一定的动感在的，比如说他抽完烟进入汽车，然后发动汽车把车开走。",
+            "",
+            "⣻ Calling MCP tool... 3s",
+        ]
+        let subagents = (head + [
+            rule, ">", rule,
+            "  ● Swarm(Cards)  coordinator: @desktop-ui … · 9 posts",
+            "  ● Agent(worker: ui)  Running command · 1m06s",
+            "  ↓ 1 more",
+            rule,
+            "esc to cancel                         accept-edits · Gemini Neon · xhigh · 2 subagents · /agents",
+        ]).joined(separator: "\n")
+        XCTAssertTrue(PendingPrompt.inputBoxShows(subagents))
+        XCTAssertFalse(PendingPrompt.screenDialog(subagents))
+        XCTAssertNil(PendingPrompt.parse(subagents))
+
+        // Defense-in-depth: even with an unfamiliar panel under the input box,
+        // a wrapped user message above the input box is never a bare menu.
+        let unknown = (head + [
+            rule, ">", rule,
+            "  Some future status panel line",
+            rule,
+            "esc to cancel                         accept-edits · Gemini Neon · xhigh",
+        ]).joined(separator: "\n")
+        XCTAssertNil(PendingPrompt.parse(unknown))
+
+        // A real dialog over a subagent panel is still recognized.
+        let dialog = ["⣿ Working...", rule, " Allow this?", " → Yes", "   No", rule, "  ● Agent(self: Runner)  Working · 12s", rule, " enter select · esc cancel"].joined(separator: "\n")
+        XCTAssertFalse(PendingPrompt.inputBoxShows(dialog))
+        XCTAssertTrue(PendingPrompt.screenDialog(dialog))
+        XCTAssertEqual(PendingPrompt.parse(dialog)?.options.count, 2)
+    }
+
     /// agy at work that herdr calls blocked (X: @Orz_C): the message sent
     /// last over its input box and the lines after it are no list.
     func testAgyWorkingSentMessageIsNoList() {
@@ -548,6 +588,58 @@ final class PendingPromptTests: XCTestCase {
         XCTAssertEqual(AgentsModel.notificationKeys(allow: true, seen: seen, now: moved), ["up", "up", "enter"])
     }
 
+    /// Claude Code asks "Do you want to proceed?" of every command: Allow on
+    /// an older notification is for the command it showed.
+    func testAnAnswerIsForTheCommandTheNotificationShowed() throws {
+        func same(_ seen: String, _ now: String, line: UInt = #line) throws -> Bool {
+            try PendingPrompt.sameAsk(XCTUnwrap(PendingPrompt.parse(seen), line: line), on: seen,
+                                      XCTUnwrap(PendingPrompt.parse(now), line: line), on: now)
+        }
+        func claude(_ command: String, _ what: String) -> String {
+            "● Working on it\n\n" + String(repeating: "─", count: 60)
+                + "\n Bash command\n\n   \(command)\n   \(what)\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n Esc to cancel · Tab to amend"
+        }
+        let build = claude("rm -rf build", "Remove the old build")
+        XCTAssertTrue(try same(build, build))
+        XCTAssertTrue(try same(String(build.components(separatedBy: "─\n")[1]), "earlier rows\n" + build))
+        XCTAssertFalse(try same(build, claude("git push --force", "Publish the fix")))
+        XCTAssertTrue(try same(build, build.replacingOccurrences(of: "❯ 1. Yes", with: "  1. Yes").replacingOccurrences(of: "  2. No", with: "❯ 2. No")))
+
+        func edit(_ line: String) -> String {
+            " Edit file\n a.txt\n╌╌╌╌╌╌\n 1 -old\n 1 +\(line)\n╌╌╌╌╌╌\n Do you want to make this edit to a.txt?\n ❯ 1. Yes\n   2. No\n\n Esc to cancel"
+        }
+        XCTAssertTrue(try same(edit("new"), edit("new")))
+        XCTAssertFalse(try same(edit("new"), edit("something else")))
+
+        let run = try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("desktop-native/internal/herdr/testdata/codex-screens/approve-run.txt"), encoding: .utf8)
+        XCTAssertTrue(try same(run, "• Ran ls\n\n" + run))
+        XCTAssertFalse(try same(run, run.replacingOccurrences(of: "rm -rf build", with: "rm -rf ~")))
+    }
+
+    /// A push with buttons carries a screen this app finds both answers on.
+    func testPushedScreensCanBeAnswered() throws {
+        struct Row: Decodable {
+            struct Out: Decodable { var screen: String }
+            var name: String
+            var out: Out?
+        }
+        let text = try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("server-go/internal/herdr/testdata/alert-golden.jsonl"), encoding: .utf8)
+        var n = 0
+        for line in text.split(separator: "\n") {
+            let row = try JSONDecoder().decode(Row.self, from: Data(line.utf8))
+            guard row.name.hasPrefix("ask: "), let sent = row.out?.screen else { continue }
+            let p = try XCTUnwrap(PendingPrompt.parse(sent), row.name)
+            XCTAssertNotNil(AgentsModel.notificationKeys(allow: true, seen: p, now: p), row.name)
+            XCTAssertNotNil(AgentsModel.notificationKeys(allow: false, seen: p, now: p), row.name)
+            n += 1
+        }
+        XCTAssertGreaterThan(n, 8)
+    }
+
     func testNotificationKeysOnlyForTheSameQuestion() throws {
         let seen = try XCTUnwrap(PendingPrompt.parse(permission))
         let other = try XCTUnwrap(PendingPrompt.parse(permission.replacingOccurrences(of: "rm -rf build", with: "rm -rf /").replacingOccurrences(of: "rm commands", with: "git commands")))
@@ -848,12 +940,14 @@ final class HerdrPaneChatTests: XCTestCase {
     }
 
     /// An agy pane opens on its chat: the Mac names its conversation from
-    /// the lock agy holds. It has no resume the Mac can restart it with.
+    /// the lock agy holds, and opens it again with `agy --resume`
+    /// (X: @KasakiNeo).
     func testAgyOpensChat() {
         XCTAssertEqual(pane(#","agent":"agy""#)?.opensInChat, true)
         let named = pane(#","agent":"agy","agent_session":{"agent":"agy","kind":"id","value":"7b4b53b1-0bb4-4391-b86e-680cea68e587"}"#)
         XCTAssertEqual(named?.hasChat, true)
-        XCTAssertEqual(named?.canRestart, false)
+        XCTAssertEqual(named?.canRestart, true)
+        XCTAssertEqual(pane(#","agent":"agy""#)?.canRestart, false)
         XCTAssertEqual(named?.agentName, "Antigravity")
     }
 
@@ -1010,6 +1104,19 @@ final class HerdrPaneChatTests: XCTestCase {
         XCTAssertEqual(pane(#","agent":"devin""#)?.agentName, "Devin")
     }
 
+    /// Hermes is in the new-tab menu with its mark, and opens as its terminal:
+    /// Alma reads no transcript of it (X: @0x0000001b).
+    func testHermesIsKnownByName() {
+        XCTAssertEqual(AgentKind(rawValue: "hermes"), .hermes)
+        XCTAssertEqual(AgentKind.hermes.title, "Hermes")
+        XCTAssertNotNil(UIImage(named: AgentKind.hermes.image))
+        XCTAssertNotNil(UIImage(named: AgentKind.hermes.menuImage))
+        XCTAssertEqual(pane(#","agent":"hermes""#)?.opensInChat, false)
+        XCTAssertEqual(pane(#","agent":"hermes""#)?.agentName, "Hermes")
+        XCTAssertEqual(AgentLaunch.applyPermissionMode("bypass", to: [], agent: .hermes), ["--yolo"])
+        XCTAssertEqual(AgentLaunch.applyPermissionMode("ask", to: [], agent: .hermes), [])
+    }
+
     /// Grok Build is in the new-tab menu with its mark, and opens as a chat
     /// read from its chat_history.jsonl (Discord: KazeM).
     func testGrokIsKnownByName() {
@@ -1019,6 +1126,45 @@ final class HerdrPaneChatTests: XCTestCase {
         XCTAssertNotNil(UIImage(named: AgentKind.grok.menuImage))
         XCTAssertEqual(pane(#","agent":"grok""#)?.opensInChat, true)
         XCTAssertEqual(pane(#","agent":"grok""#)?.agentName, "Grok")
+    }
+
+    /// CodeBuddy Code is in the new-tab menu with its mark, opens as a chat,
+    /// restarts, and stays in the chat for its commands (X: @0xKafki).
+    func testCodeBuddyIsKnownByName() {
+        XCTAssertEqual(AgentKind(rawValue: "codebuddy"), .codebuddy)
+        XCTAssertEqual(AgentKind.codebuddy.title, "CodeBuddy Code")
+        XCTAssertTrue(AgentKind.codebuddy.hasChat)
+        XCTAssertNotNil(UIImage(named: AgentKind.codebuddy.image))
+        XCTAssertNotNil(UIImage(named: AgentKind.codebuddy.menuImage))
+        let p = pane(#","agent":"codebuddy","agent_session":{"agent":"codebuddy","kind":"id","value":"s1"}"#)
+        XCTAssertEqual(p?.hasChat, true)
+        XCTAssertEqual(p?.opensInChat, true)
+        XCTAssertEqual(p?.canRestart, true)
+        XCTAssertEqual(p?.agentName, "CodeBuddy")
+        XCTAssertEqual(p?.commandShowsOnScreen("/compact"), false)
+        XCTAssertEqual(p?.supportsPermissionMode, true)
+        XCTAssertEqual(pane(#","agent":"codebuddy""#)?.opensInChat, true)
+        XCTAssertEqual(AgentLaunch.applyPermissionMode("bypass", to: ["-y", "--model", "m1"], agent: .codebuddy), ["--model", "m1", "--dangerously-skip-permissions"])
+        XCTAssertEqual(AgentLaunch.applyPermissionMode("ask", to: ["-y", "--model", "m1"], agent: .codebuddy), ["--model", "m1"])
+    }
+
+    /// CodeBuddy's screen at work: its own spinner, its tip and a waiting
+    /// message above a > between two rules.
+    func testCodeBuddyStatusLine() {
+        let rule = String(repeating: "─", count: 60)
+        let foot = "\n\(rule)\n>\n\(rule)\nfake-1 · ← for agents · ? for shortcuts"
+        let line = AgentStatusLine.parse("""
+        ✹ Waking… (4s · streaming · ↓ 2 tokens)
+          └ Tip: Drag & drop a file into the box to attach it.
+         Messages to be submitted after next tool call (press esc to interrupt and send immediately)
+         ↳ queued words
+        """ + foot)
+        XCTAssertEqual(line?.text, "Waking…")
+        XCTAssertEqual(line?.elapsed, 4)
+        XCTAssertEqual(line?.live, true)
+        XCTAssertNil(AgentStatusLine.parse("✔ Worked for 1s\n" + foot))
+        // A quoted line is no input box.
+        XCTAssertNil(AgentStatusLine.parse("✹ Waking… (4s · streaming)\n\n> quoted words"))
     }
 }
 
@@ -1270,6 +1416,17 @@ final class AgyScreenTests: XCTestCase {
         XCTAssertEqual(q.question, "Question 1/1: Do you prefer red or blue?")
         XCTAssertEqual(q.options.map(\.label), ["Red", "Blue", "Write-in..."])
         XCTAssertEqual(q.cursor, 0)
+        XCTAssertEqual(q.options.indices.map(q.isFreeText), [false, false, true])
+        XCTAssertEqual(q.options.map(\.isWriteIn), [false, false, true])
+        XCTAssertFalse(q.options[2].writeInIsOpen)
+        // Opened, the row says something else and still takes the words.
+        let open = try XCTUnwrap(PendingPrompt.parse(question
+            .replacingOccurrences(of: "> 1. Red", with: "  1. Red")
+            .replacingOccurrences(of: "  3. Write-in...", with: "> 3. Write-in reply...")))
+        XCTAssertEqual(open.cursor, 2)
+        XCTAssertTrue(open.isFreeText(2))
+        XCTAssertTrue(open.options[2].writeInIsOpen)
+        XCTAssertTrue(open.options[2].hasNoWordsYet)
         XCTAssertFalse(PendingPrompt.inputBoxShows(approval))
         XCTAssertFalse(PendingPrompt.inputBoxShows(question))
     }

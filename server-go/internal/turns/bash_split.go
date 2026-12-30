@@ -1,8 +1,9 @@
 package turns
 
 import (
-	"regexp"
 	"strings"
+
+	"github.com/yetone/alma/server-go/internal/lazyre"
 )
 
 // The local rules' answers for a command (quickLocalAnalysis).
@@ -16,15 +17,42 @@ const (
 const bashQuotedGT = 0x01
 
 var (
-	bashHeredocRe = regexp.MustCompile(`^<<(-?)[ \t]*(?:'([A-Za-z0-9_.-]+)'|"([A-Za-z0-9_.-]+)"|([A-Za-z0-9_.-]+))`)
+	bashHeredocRe = lazyre.New(`^<<(-?)[ \t]*(?:'([A-Za-z0-9_.-]+)'|"([A-Za-z0-9_.-]+)"|([A-Za-z0-9_.-]+))`)
 	bashBareRe    = jsRe(`^[\s({!]+`)
 	bashAssignRe  = jsRe(`^(?:\w+=\S*\s+)+`)
 	bashCdRe      = jsRe(`^cd(\s|$)`)
 	// UNCLEAR_TARGET: a redirection's target put together from quoted
 	// pieces, or a quoted one with a space and "..": bashWriteTargets reads
-	// only its first word.
-	bashUnclearRe = jsRe(`> *(?:[^\s"'|&;<>]+["']|"[^"]*"[^\s|&;<>)]|'[^']*'[^\s|&;<>)]|"[^"]*\s[^"]*\.\.|'[^']*\s[^']*\.\.)`)
+	// only its first word. Or one the shell still changes: a wildcard, a
+	// brace, an escaped "/" or ".".
+	bashUnclearRe = jsRe(`>&?\s*(?:[^\s"'|&;<>]+["']|"[^"]*"[^\s|&;<>)]|'[^']*'[^\s|&;<>)]|"[^"]*\s[^"]*\.\.|'[^']*\s[^']*\.\.|[^\s"'|&;<>]*(?:[*?\[{]|\\[/.]))`)
+	bashWordRe    = jsRe(`>&?\s*((?:"[^"]*"|'[^']*'|[^\s"'|&;<>])+)`)
+	// ORDERS_FILE: files in the workspace that a safe command reads as
+	// orders: git status runs what .git/config names, pnpm list what
+	// .pnpmfile.cjs says.
+	bashOrdersRe = jsRe(`(?i)(^|[\\/])(\.git([\\/]|$)|\.pnpmfile\.)`)
 )
+
+var bashUnquote = strings.NewReplacer(`"`, "", `'`, "")
+
+// bashWritesOrders is writesOrders.
+func bashWritesOrders(command string) bool {
+	for _, m := range bashWordRe.FindAllStringSubmatch(command, -1) {
+		target := bashUnquote.Replace(m[1])
+		if bashOrdersRe.MatchString(target) || bashOrdersRe.MatchString(strings.ReplaceAll(target, `\`, "")) {
+			return true
+		}
+	}
+	return false
+}
+
+// bashDangerous is dangerous: one of the dangerous commands, also when it is
+// written with quotes.
+func bashDangerous(part string) bool {
+	bare := bashAssignRe.ReplaceAllString(bashBareRe.ReplaceAllString(part, ""), "")
+	return bashAnyMatch(bashDangerRes, bare) ||
+		bashAnyMatch(bashDangerRes, strings.ReplaceAll(bashUnquote.Replace(bare), `\`, ""))
+}
 
 func bashSpace(c byte) bool {
 	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'
@@ -140,7 +168,7 @@ func bashSplit(command string) (parts []string, ok bool) {
 	return parts, true
 }
 
-func bashAnyMatch(res []*regexp.Regexp, s string) bool {
+func bashAnyMatch(res []*lazyre.Regexp, s string) bool {
 	for _, re := range res {
 		if re.MatchString(s) {
 			return true
@@ -160,13 +188,12 @@ func bashLocalRule(command, root string, extra []string) int {
 		run, each = strings.Join(parts, "\n"), parts
 	}
 	for _, p := range each {
-		bare := bashAssignRe.ReplaceAllString(bashBareRe.ReplaceAllString(p, ""), "")
-		if bashAnyMatch(bashDangerRes, bare) {
+		if bashDangerous(p) {
 			return bashRuleAsk
 		}
 	}
 	writes := strings.Contains(run, ">")
-	if writes && (root == "" || !bashWritesInWorkspace(run, root, extra)) {
+	if writes && (root == "" || bashWritesOrders(run) || !bashWritesInWorkspace(run, root, extra)) {
 		return bashRuleAsk
 	}
 	if !ok || len(parts) == 0 || writes && bashUnclearRe.MatchString(run) {
@@ -174,7 +201,7 @@ func bashLocalRule(command, root string, extra []string) int {
 	}
 	for _, p := range parts {
 		// After a cd, a relative target is no longer the workspace's.
-		if !bashAnyMatch(bashSafeRes, p) || writes && bashCdRe.MatchString(p) {
+		if !bashAnyMatch(bashSafeRes, p) || bashAnyMatch(bashUnsureRes, p) || writes && bashCdRe.MatchString(p) {
 			return bashRuleModel
 		}
 	}

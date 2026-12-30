@@ -19,6 +19,18 @@ alma-server --version
 
 Node.js、原生模块、bun 和 uv 都已内置，不需要再装别的。
 
+### 用 Homebrew
+
+在装了 [Homebrew](https://brew.sh) 的 Linux（x64 或 arm64）上：
+
+```bash
+brew tap yetone/alma https://github.com/yetone/alma-releases
+brew install yetone/alma/alma-server
+brew services start alma-server
+```
+
+最后一行让它在后台运行，并在登录时自动启动。如果服务器上平时没有人登录，再运行 `sudo loginctl enable-linger "$USER"`。服务器会[自己更新](#更新)，`brew upgrade` 可用可不用；用了之后，再运行 `brew services restart alma-server`。
+
 ### 用 Docker
 
 ```bash
@@ -26,7 +38,7 @@ curl -fsSLO https://raw.githubusercontent.com/yetone/alma-releases/main/docker/c
 docker compose up -d
 ```
 
-镜像是 `ghcr.io/yetone/alma-server`（amd64 和 arm64），所有数据都在 `alma` 卷里。容器使用主机网络，同一 Wi-Fi 或 Tailscale 网络里的手机可以直连。
+镜像是 `ghcr.io/yetone/alma-server`（amd64 和 arm64），所有数据都在 `alma` 卷里。容器使用主机网络，同一 Wi-Fi、Tailscale 或其他虚拟局域网（EasyTier、ZeroTier、WireGuard）里的手机可以直连。
 
 ## 运行
 
@@ -53,6 +65,8 @@ RestartSec=3
 [Install]
 WantedBy=multi-user.target
 ```
+
+`ExecStart` 写你自己放好的那一份（或指向它的链接），不要写数据目录里 `server/versions/` 下的路径：那里放的是服务器自己下载的更新，会随更新清理。日志里的 `status=203/EXEC` 表示 systemd 找不到或执行不了 `ExecStart` 写的文件，先看这个路径还在不在。
 
 如果配置为用户级服务（`systemctl --user`，`~/.config/systemd/user/alma-server.service`），请同时开启 linger，避免 SSH 断开后被 `systemd --user` 自动停止：
 
@@ -86,6 +100,39 @@ ssh -N -L 23001:127.0.0.1:23001 you@your-server
 | `alma-server unpair` | 关闭中继 |
 | `alma-server status` | 查看连接状态 |
 | `alma-server chat` | 在终端里聊天 |
+
+## 服务器上的浏览器
+
+智能体用服务器自己的 Chrome 或 Chromium 打开和操作网页，不需要窗口。装一个就行。Debian：
+
+```bash
+sudo apt install chromium
+```
+
+Ubuntu 的 `chromium` 是 snap 包，请改用 [Google Chrome 的安装包](https://www.google.com/chrome/)，或者 Playwright 的浏览器（也有 arm64 版）：
+
+```bash
+npx playwright install --with-deps chromium
+```
+
+Ubuntu 23.10 及以后的版本不让 Playwright 的浏览器建立沙箱，要设置 `ALMA_BROWSER_NO_SANDBOX=1` 才能运行，这会削弱对恶意网页的防护。Chrome 的安装包没有这个问题。
+
+不用再做别的设置：智能体第一次用到时它才启动，Cookie 和登录状态保存在服务器的数据目录里。Alma 桌面应用连着这台服务器时，智能体改用桌面应用里的浏览器。
+
+| 变量 | 作用 |
+|------|------|
+| `ALMA_BROWSER_PATH` | 指定要运行的浏览器（不在常见位置时） |
+| `ALMA_BROWSER_NO_SANDBOX=1` | 不用浏览器自己的沙箱（系统不允许时） |
+| `ALMA_SERVER_BROWSER=0` | 这台服务器不用浏览器 |
+
+Docker 镜像里没有浏览器。需要时在它上面再加一层：
+
+```dockerfile
+FROM ghcr.io/yetone/alma-server
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends chromium fonts-noto-cjk
+USER alma
+```
 
 ## 更新
 

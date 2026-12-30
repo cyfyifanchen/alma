@@ -418,6 +418,8 @@ func TestUpdRestoreHerdrLocalAndRemotePane(t *testing.T) {
 			if after.leadHub().panelBack != leadRef {
 				t.Fatalf("lead panelBack = %q, want %q", after.leadHub().panelBack, leadRef)
 			}
+			after.hdsFollowRoute() // the page's next frame
+			after.artThreadSwitch()
 			if s := after.artS(); !s.open || s.tab != artTabTerminal {
 				t.Fatalf("herdr dock = open:%v tab:%q, want open:true tab:%q", s.open, s.tab, artTabTerminal)
 			}
@@ -1054,7 +1056,7 @@ func TestUpdRestartEntryPointsSaveRestore(t *testing.T) {
 		}
 	})
 
-	// 2. Manual "Restart Now" button (chatview_updater.go & settings_about.go -> updRestartUser).
+	// 2. Manual "Restart now" button (chatview_updater.go & settings_about.go -> updRestartUser).
 	t.Run("manual-user-button", func(t *testing.T) {
 		updRestoreTestEnv(t)
 		updFakeFeed(t, nil, nil)

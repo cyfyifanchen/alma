@@ -9,7 +9,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"regexp"
 	"strings"
 	"time"
 
@@ -18,6 +17,7 @@ import (
 
 	"github.com/yetone/alma/desktop-native/internal/api"
 	"github.com/yetone/alma/desktop-native/internal/i18n"
+	"github.com/yetone/alma/desktop-native/internal/lazyre"
 	"github.com/yetone/alma/desktop-native/internal/theme"
 )
 
@@ -178,7 +178,7 @@ func (a *App) tkSubRunRunning(m *api.Message, callID string, sr *tkSubRun, now t
 	return sr.polling && !sr.stopped && a.tkAsyncPendingFresh(m, callID, now)
 }
 
-var tkNotFoundRe = regexp.MustCompile(`(?i)not found`)
+var tkNotFoundRe = lazyre.New(`(?i)not found`)
 
 type (
 	tkTaskRotKey  struct{}
@@ -438,6 +438,7 @@ func (a *App) tkTaskBlock(c *ui.Context, p *theme.Palette, m *api.Message, pt *a
 				h.BorderWidth(0, 0, 1, 0).BorderColor(p.Border)
 			}
 			if h.Clicked() {
+				a.w5FloorLetGo(c)
 				s.taskSet[key] = true
 				s.open[key] = !open
 				if open {
@@ -495,7 +496,7 @@ func (a *App) tkTaskBlock(c *ui.Context, p *theme.Palette, m *api.Message, pt *a
 			}
 			inner.Children(func() {
 				a.mzTaskScrollOf(a.z5TaskFloor(key, open && (isStreaming || asyncRunning), min(wh*0.6, 640), ui.Scroll(c.Key("sc")).FillWidth().MaxHeight(min(wh*0.6, 640))), key, isStreaming).Children(func() {
-					a.z5TaskFloorContent(key, ui.Column(c).Padding(13).Gap(6.5)).Children(func() {
+					a.z5TaskFloorContent(c, key, ui.Column(c).Padding(13).Gap(6.5)).Children(func() {
 						norm := strings.TrimSpace(displayResult)
 						for ri := range runs {
 							r := &runs[ri]
@@ -508,9 +509,7 @@ func (a *App) tkTaskBlock(c *ui.Context, p *theme.Palette, m *api.Message, pt *a
 							ui.Column(c.Key(r.msg.ID)).Radius(radiusMd).Border(1, p.Border.Alpha(.6)).Background(p.Muted.Alpha(.2)).
 								Padding(9.75).Gap(6.5).Children(func() {
 								ui.Row(c).Gap(6.5).AlignItems(ui.Center).Children(func() {
-									ui.Text(c, strings.ToUpper(i18n.T("chat.taskResume.runLabel", "Run {{index}}", "index", ri+1))).
-										FontSize(10).LineHeight(1.4).FontWeight(500).LetterSpacing(1.8).TextColor(p.SecondaryFg).
-										Background(p.Secondary).Padding(1.625, 6.5).Radius(radiusMd)
+									mgLabelText(c, p, i18n.T("chat.taskResume.runLabel", "Run {{index}}", "index", ri+1))
 									if r.streaming {
 										ui.Text(c, i18n.T("chat.taskResume.resuming", "Resuming…")).FontSize(textXs).LineHeight(lhXs).TextColor(p.MutedForeground)
 									}
@@ -542,6 +541,10 @@ func (a *App) tkTaskBlock(c *ui.Context, p *theme.Palette, m *api.Message, pt *a
 						if pt.State == "output-available" && displayResult == "" && displayError == "" && !hideResult &&
 							!hasContent && !isStreaming && !asyncRunning {
 							ui.Text(c, emptyLabel()).FontSize(textSm).LineHeight(lhSm).Italic().TextColor(p.MutedForeground.Alpha(.7))
+						} else if open && !hasContent && displayResult == "" && displayError == "" && !(pt.State == "output-error" && pt.ErrorText != "") &&
+							(isStreaming || asyncRunning || liveRunning || messageStreaming && !strings.HasPrefix(pt.State, "output-")) {
+							// Open and at work, with nothing written yet.
+							ui.Text(c, i18n.T("chat.taskResume.noOutputYet", "Nothing written yet")).FontSize(textSm).LineHeight(lhSm).Italic().TextColor(p.MutedForeground.Alpha(.7))
 						}
 						if pt.State == "output-error" && pt.ErrorText != "" {
 							section(i18n.T("taskTool.errorLabel", "Error"), func() {

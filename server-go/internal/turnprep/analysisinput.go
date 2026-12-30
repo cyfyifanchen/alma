@@ -11,7 +11,6 @@ package turnprep
 
 import (
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -19,6 +18,7 @@ import (
 
 	"github.com/yetone/alma/server-go/internal/jsonx"
 	"github.com/yetone/alma/server-go/internal/jsurl"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 )
 
 // ANALYSIS_INPUT_MAX_CHARS and ANALYSIS_ATTACHMENT_EXCERPT_CHARS.
@@ -78,7 +78,7 @@ func init() {
 	}
 }
 
-var structuredSuffix = regexp.MustCompile(`\+(json|xml|yaml)$`)
+var structuredSuffix = lazyre.New(`\+(json|xml|yaml)$`)
 
 func baseMediaType(mediaType string) string {
 	mt, _, _ := strings.Cut(strings.ToLower(mediaType), ";")
@@ -143,7 +143,7 @@ func LooksLikeText(b []byte) bool {
 	return utf8.Valid(head)
 }
 
-var base64Header = regexp.MustCompile(`(?i);base64`)
+var base64Header = lazyre.New(`(?i);base64`)
 
 // decodeTextDataURL is decodeTextDataUrl; ok=false is its null.
 func decodeTextDataURL(url, mediaType, filename string) (string, bool) {
@@ -178,6 +178,14 @@ func decodeTextDataURL(url, mediaType, filename string) (string, bool) {
 	return jsurl.DecodeUTF8(b), true
 }
 
+// isModelNote is image-prompt.ts isModelNote: a note the chat view puts before
+// a user message for the main model (its sent-at line, the busy-turn note),
+// not the user's words.
+func isModelNote(text string) bool {
+	t := strings.TrimLeftFunc(text, jsonx.IsJSSpace)
+	return strings.HasPrefix(t, "[Message sent-at:") || strings.HasPrefix(t, "[This message arrived while you were busy")
+}
+
 // AnalysisInputText is buildAnalysisInputText(message) with the default
 // budget; a nil message gives an empty string.
 func AnalysisInputText(message *jsonx.Object) (string, bool) {
@@ -199,7 +207,9 @@ func AnalysisInputText(message *jsonx.Object) (string, bool) {
 		}
 		typ := part.Val("type")
 		if t, isStr := part.Val("text").(string); typ == "text" && isStr {
-			texts = append(texts, t)
+			if !isModelNote(t) {
+				texts = append(texts, t)
+			}
 			continue
 		}
 		if typ != "file" {

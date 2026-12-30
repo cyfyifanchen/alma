@@ -26,7 +26,7 @@ const ProjectFileVersion = 1
 func ProjectFile(dir string) string { return filepath.Join(dir, ".alma", "boards.json") }
 
 // Workspace is a herdr workspace and the folder its code is in ("" for none).
-type Workspace struct{ ID, Label, Folder string }
+type Workspace struct{ ID, Label, Folder, Repo string }
 
 // workspaceHost is a Host that knows herdr's workspaces' folders.
 type workspaceHost interface{ Workspaces() []Workspace }
@@ -183,32 +183,21 @@ func (s *Service) workspaces() []Workspace {
 // projectDirOf is the folder a board's project file goes in: its folder,
 // else its herdr workspace's; or why there is none.
 func (s *Service) projectDirOf(b *Board) (string, error) {
-	return BoardFolder(b.Cwd, b.Workspace, s.workspaces)
+	return BoardFolder(b.Cwd, b.Workspace, b.WorkspaceFolder, s.workspaces)
 }
 
-// BoardFolder is projectDirOf for a board's cwd and workspace, with
-// herdr's workspaces read only when they are needed.
-func BoardFolder(cwd, workspace string, workspaces func() []Workspace) (string, error) {
+// BoardFolder is projectDirOf for a board's cwd, workspace and the folder
+// kept for that, with herdr's workspaces read only when they are needed.
+func BoardFolder(cwd, workspace, folder string, workspaces func() []Workspace) (string, error) {
 	dir := FolderPath(cwd)
 	if dir == "" && workspace != "" {
-		dir = FolderPath(workspace)
+		if dir = FolderPath(workspace); dir == "" {
+			dir = FolderPath(folder)
+		}
 		if dir == "" {
-			all := workspaces()
-			var ws *Workspace
-			for i := range all {
-				if all[i].ID == workspace {
-					ws = &all[i]
-					break
-				}
-			}
-			if ws == nil {
-				q := strings.ToLower(workspace)
-				for i := range all {
-					if strings.ToLower(all[i].Label) == q {
-						ws = &all[i]
-						break
-					}
-				}
+			ws, err := place{workspace: workspace}.find(workspaces())
+			if err != nil {
+				return "", err
 			}
 			if ws != nil {
 				dir = FolderPath(ws.Folder)
@@ -402,7 +391,7 @@ func sharedStr(o *jsonx.Object, k string) string {
 // none (a file is read, never refused).
 func sharedAgent(o *jsonx.Object) string {
 	v, _ := o.Val("agent").(string)
-	if contains(agents, v) {
+	if isValidAgent(v) {
 		return v
 	}
 	return ""
@@ -446,6 +435,25 @@ func (s *Service) mergeBoard(b *Board, e *jsonx.Object) bool {
 		}
 	} else if b.ArchiveDone != nil {
 		b.ArchiveDone = nil
+		changed = true
+	}
+	if w, isBool := e.Val("worktrees").(bool); isBool {
+		if b.Worktrees == nil || *b.Worktrees != w {
+			b.Worktrees = &w
+			changed = true
+		}
+	} else if b.Worktrees != nil {
+		b.Worktrees = nil
+		changed = true
+	}
+	put(&b.WorktreeBase, sharedStr(e, "worktreeBase"))
+	put(&b.SquadID, sharedStr(e, "squadId"))
+	if v := verifyFromAny(e.Val("verify")); !sameJSON(b.Verify, v) {
+		b.Verify = v
+		changed = true
+	}
+	if p := autopilotFromAny(e.Val("autopilot")); !sameJSON(b.Autopilot, p) {
+		b.Autopilot = p
 		changed = true
 	}
 	if sync := IssueSyncFrom(e.Val("issues")); !sameSync(b.Issues, sync) {
@@ -515,6 +523,16 @@ func (s *Service) mergeBoard(b *Board, e *jsonx.Object) bool {
 		put(&c.Agent, sharedAgent(ce))
 		put(&c.Model, sharedStr(ce, "model"))
 		put(&c.ReasoningEffort, strings.ToLower(trim(sharedStr(ce, "reasoningEffort"))))
+		put(&c.WorktreeMode, strings.ToLower(trim(sharedStr(ce, "worktreeMode"))))
+		put(&c.WorktreeBase, sharedStr(ce, "worktreeBase"))
+		if v := verifyFromAny(ce.Val("verify")); !sameJSON(c.Verify, v) {
+			c.Verify = v
+			changed = true
+		}
+		if p := autopilotFromAny(ce.Val("autopilot")); !sameJSON(c.Autopilot, p) {
+			c.Autopilot = p
+			changed = true
+		}
 		if ref := IssueRefFrom(ce.Val("issue")); !sameRef(c.Issue, ref) {
 			c.Issue = ref
 			changed = true
@@ -555,10 +573,19 @@ func (s *Service) projectEntry(b *Board) *jsonx.Object {
 		o.Set("body", c.Body)
 		o.Set("column", c.Column)
 		o.Set("order", float64(c.Order))
-		for _, f := range [][2]string{{"agent", c.Agent}, {"model", c.Model}, {"reasoningEffort", c.ReasoningEffort}} {
+		for _, f := range [][2]string{
+			{"agent", c.Agent}, {"model", c.Model}, {"reasoningEffort", c.ReasoningEffort},
+			{"worktreeMode", c.WorktreeMode}, {"worktreeBase", c.WorktreeBase},
+		} {
 			if f[1] != "" {
 				o.Set(f[0], f[1])
 			}
+		}
+		if c.Verify != nil {
+			o.Set("verify", toJSONValue(c.Verify))
+		}
+		if c.Autopilot != nil {
+			o.Set("autopilot", toJSONValue(c.Autopilot))
 		}
 		if c.Issue != nil {
 			o.Set("issue", c.Issue.json())
@@ -585,6 +612,20 @@ func (s *Service) projectEntry(b *Board) *jsonx.Object {
 	}
 	if b.ArchiveDone != nil {
 		o.Set("archiveDone", *b.ArchiveDone)
+	}
+	if b.Worktrees != nil {
+		o.Set("worktrees", *b.Worktrees)
+	}
+	for _, f := range [][2]string{{"worktreeBase", b.WorktreeBase}, {"squadId", b.SquadID}} {
+		if f[1] != "" {
+			o.Set(f[0], f[1])
+		}
+	}
+	if b.Verify != nil {
+		o.Set("verify", toJSONValue(b.Verify))
+	}
+	if b.Autopilot != nil {
+		o.Set("autopilot", toJSONValue(b.Autopilot))
 	}
 	if b.Issues != nil {
 		o.Set("issues", b.Issues.json())

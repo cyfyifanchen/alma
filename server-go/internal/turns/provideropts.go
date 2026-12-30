@@ -20,12 +20,12 @@ import (
 	"math"
 	"net/http"
 	"os"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/yetone/alma/server-go/ai/jsjson"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 )
 
 const (
@@ -231,6 +231,22 @@ func resolveReasoningEffort(supports bool, requested, threadEffort, projectDefau
 	return snapReasoningLevel(effort, levels)
 }
 
+// saidOff reports whether thinking was turned off for this turn. A model not
+// marked as a reasoning one counts only when off was really picked: a gateway
+// often doesn't say which of its models think, and nobody having picked
+// anything is no wish to stop them.
+func saidOff(supports bool, effort string, picks ...*string) bool {
+	if supports {
+		return effort == "off"
+	}
+	for _, p := range picks {
+		if p != nil {
+			return *p == "off"
+		}
+	}
+	return false
+}
+
 func thinkingBudget(effort string) float64 {
 	switch effort {
 	case "low":
@@ -257,7 +273,7 @@ func openAIReasoningEffort(effort string) string {
 	return ""
 }
 
-var geminiVersionRE = regexp.MustCompile(`(?i)(?:^|[/:_-])gemini-(\d+)(?:\.(\d+))?(?:-([a-z]+))?`)
+var geminiVersionRE = lazyre.New(`(?i)(?:^|[/:_-])gemini-(\d+)(?:\.(\d+))?(?:-([a-z]+))?`)
 
 func parseGeminiVersion(modelID string) (major, minor float64, variant string, ok bool) {
 	m := geminiVersionRE.FindStringSubmatch(modelID)
@@ -288,7 +304,7 @@ func googleThinkingConfig(modelID, effort string) *jsjson.Object {
 	return jsjson.Obj("thinkingBudget", thinkingBudget(effort), "includeThoughts", true)
 }
 
-var claudeVersionRE = regexp.MustCompile(`(?i)claude-(opus|sonnet|haiku|fable)-(\d+)`)
+var claudeVersionRE = lazyre.New(`(?i)claude-(opus|sonnet|haiku|fable)-(\d+)`)
 
 // parseClaudeVersion is /claude-(opus|sonnet|haiku|fable)-(\d+)(?:[-.](\d{1,2})(?!\d))?/i:
 // the greedy major never gives digits back, and the minor is there only
@@ -335,7 +351,7 @@ func anthropicThinkingOptions(modelID, effort string) *jsjson.Object {
 	return jsjson.Obj("thinking", jsjson.Obj("type", "adaptive", "display", "summarized"), "effort", e)
 }
 
-var forcedResponsesRE = regexp.MustCompile(`^(o1|o3|o4-mini)`)
+var forcedResponsesRE = lazyre.New(`^(o1|o3|o4-mini)`)
 
 func forcedResponsesReasoningOptions(modelID string) *jsjson.Object {
 	if forcedResponsesRE.MatchString(modelID) || (strings.HasPrefix(modelID, "gpt-5") && !strings.HasPrefix(modelID, "gpt-5-chat")) {
@@ -380,8 +396,8 @@ func deepSeekProviderOptions(effort string) *jsjson.Object {
 }
 
 var (
-	nativeCMOpenAIRE    = regexp.MustCompile(`(?i)^(?:gpt-(?:[6-9]|5\.(?:[2-9]|\d{2,}))(?:\b|-)|o[5-9](?:\b|-))`)
-	nativeCMAnthropicRE = regexp.MustCompile(`(?i)claude-(?:fable|mythos)-5|claude-(?:opus|sonnet)-(?:4[-.]6|4[-.]7|4[-.]8|5)(?:\b|-)`)
+	nativeCMOpenAIRE    = lazyre.New(`(?i)^(?:gpt-(?:[6-9]|5\.(?:[2-9]|\d{2,}))(?:\b|-)|o[5-9](?:\b|-))`)
+	nativeCMAnthropicRE = lazyre.New(`(?i)claude-(?:fable|mythos)-5|claude-(?:opus|sonnet)-(?:4[-.]6|4[-.]7|4[-.]8|5)(?:\b|-)`)
 )
 
 // nativeContextManagement is resolveNativeContextManagement.
@@ -567,6 +583,7 @@ func ComputeProviderOptions(req *TurnProviderOptionsRequest) (*jsjson.Object, er
 	effort := resolveReasoningEffort(req.ModelSupportsReasoning, r.Requested, r.ThreadEffort, r.ProjectDefault, r.Levels)
 	enabled := effort != "off"
 	reasoning := req.ModelSupportsReasoning
+	off := saidOff(reasoning, effort, r.Requested, r.ThreadEffort, r.ProjectDefault)
 
 	po := jsjson.NewObject()
 	usesNative := false
@@ -681,9 +698,13 @@ func ComputeProviderOptions(req *TurnProviderOptionsRequest) (*jsjson.Object, er
 		}
 	}
 
-	if req.IsPluginProvider && sdk == "openai-compatible" && reasoning {
+	if req.IsPluginProvider && sdk == "openai-compatible" && (reasoning || off) {
 		if oe := openAIReasoningEffort(effort); oe != "" {
 			if err := poMerge(po, "plugin-"+req.ProviderID, jsjson.Obj("reasoningEffort", oe)); err != nil {
+				return nil, err
+			}
+		} else if o := thinkingOffFields(modelID); off && o != nil {
+			if err := poMerge(po, "plugin-"+req.ProviderID, o); err != nil {
 				return nil, err
 			}
 		}
@@ -695,11 +716,18 @@ func ComputeProviderOptions(req *TurnProviderOptionsRequest) (*jsjson.Object, er
 			first, _, _ := strings.Cut(*p.Name, ".")
 			key = jsTrim(first)
 		}
-		if oe := openAIReasoningEffort(effort); key != "" && oe != "" {
+		var o *jsjson.Object
+		if oe := openAIReasoningEffort(effort); oe != "" {
+			o = jsjson.Obj("reasoningEffort", oe)
+		} else if off && customFormat == "openai-chat" {
+			// Off has to be said: these models think unless told not to.
+			o = thinkingOffFields(modelID)
+		}
+		if key != "" && o != nil {
 			if key == "__proto__" {
 				return nil, errProviderOptionsNode
 			}
-			if err := poMerge(po, key, jsjson.Obj("reasoningEffort", oe)); err != nil {
+			if err := poMerge(po, key, o); err != nil {
 				return nil, err
 			}
 		}
@@ -758,6 +786,15 @@ func ComputeProviderOptions(req *TurnProviderOptionsRequest) (*jsjson.Object, er
 	if ptype == "openai" && reasoning && openAIReasoningEffort(effort) != "" {
 		if err := poMerge(po, "openai", forcedResponsesReasoningOptions(modelID)); err != nil {
 			return nil, err
+		}
+	}
+
+	// Off over the Responses API is effort "none" (thinkingoff.go).
+	if off && (ptype == "openai" || ptype == "custom" && customFormat == "openai-responses") {
+		if o := thinkingOffResponses(modelID); o != nil {
+			if err := poMerge(po, "openai", o); err != nil {
+				return nil, err
+			}
 		}
 	}
 

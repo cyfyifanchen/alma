@@ -19,6 +19,18 @@ alma-server --version
 
 Node.js, the native modules, bun and uv are included; there is nothing else to install.
 
+### With Homebrew
+
+On Linux, x64 or arm64, with [Homebrew](https://brew.sh):
+
+```bash
+brew tap yetone/alma https://github.com/yetone/alma-releases
+brew install yetone/alma/alma-server
+brew services start alma-server
+```
+
+The last line runs it in the background and starts it again when you log in. On a server nobody stays logged in to, also run `sudo loginctl enable-linger "$USER"`. The server [updates itself](#updates), so `brew upgrade` is optional; after one, run `brew services restart alma-server`.
+
 ### With Docker
 
 ```bash
@@ -26,7 +38,7 @@ curl -fsSLO https://raw.githubusercontent.com/yetone/alma-releases/main/docker/c
 docker compose up -d
 ```
 
-The image is `ghcr.io/yetone/alma-server` (amd64 and arm64). Everything it keeps lives in the `alma` volume. It uses the host's network, so a phone on the same Wi-Fi or Tailscale network can reach it directly.
+The image is `ghcr.io/yetone/alma-server` (amd64 and arm64). Everything it keeps lives in the `alma` volume. It uses the host's network, so a phone on the same Wi-Fi, Tailscale or other virtual network (EasyTier, ZeroTier, WireGuard) can reach it directly.
 
 ## Run
 
@@ -53,6 +65,8 @@ RestartSec=3
 [Install]
 WantedBy=multi-user.target
 ```
+
+Point `ExecStart` at the copy you installed (or a link to it), not at a path under `server/versions/` in the data directory: that is where the server keeps the updates it downloads, and it clears old ones. `status=203/EXEC` in the journal means systemd can't find or run the file `ExecStart` names, so check that path first.
 
 If you run it as a **user service** (`systemctl --user`, `~/.config/systemd/user/alma-server.service`), enable lingering so logging out of SSH does not stop the service:
 
@@ -86,6 +100,39 @@ Subscription providers (Codex, Cursor) sign in through a browser. On a server, *
 | `alma-server unpair` | Turn the relay off |
 | `alma-server status` | Show what is connected |
 | `alma-server chat` | Chat in the terminal |
+
+## A browser on the server
+
+Agents open and use web pages in Chrome or Chromium on the server itself, without a window. Install one of them. On Debian:
+
+```bash
+sudo apt install chromium
+```
+
+On Ubuntu, where `chromium` is a snap, use [Google Chrome's package](https://www.google.com/chrome/), or the browser of Playwright, which also comes for arm64:
+
+```bash
+npx playwright install --with-deps chromium
+```
+
+Ubuntu 23.10 and later don't let Playwright's browser set up its sandbox; it then needs `ALMA_BROWSER_NO_SANDBOX=1`, which weakens the protection against hostile pages. Chrome's package doesn't.
+
+Nothing else to set up: it starts when an agent first needs it, and cookies and sign-ins stay in the server's data folder. While the Alma desktop app is connected to the server, agents use the app's browser instead.
+
+| Variable | Effect |
+|----------|--------|
+| `ALMA_BROWSER_PATH` | the browser to run, when it isn't in a usual place |
+| `ALMA_BROWSER_NO_SANDBOX=1` | run it without its own sandbox, for a system that doesn't allow one |
+| `ALMA_SERVER_BROWSER=0` | no browser on this server |
+
+The Docker image has no browser. To add one, build on top of it:
+
+```dockerfile
+FROM ghcr.io/yetone/alma-server
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends chromium fonts-noto-cjk
+USER alma
+```
 
 ## Updates
 

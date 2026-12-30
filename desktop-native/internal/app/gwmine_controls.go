@@ -2,7 +2,6 @@ package app
 
 import (
 	"os"
-	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -11,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/yetone/alma/desktop-native/internal/i18n"
+	"github.com/yetone/alma/desktop-native/internal/lazyre"
 	"github.com/yetone/alma/desktop-native/internal/theme"
 )
 
@@ -63,7 +63,7 @@ func gwmTrack(w *mygo.Window) *gwmWinFlags {
 }
 
 // gwmTilingRe is linuxWindowChrome.ts's TILING_WM_RE.
-var gwmTilingRe = regexp.MustCompile(`(?i)\b(hyprland|sway|i3|niri|river|bspwm|dwm|dwl|qtile|awesome|xmonad|herbstluftwm|wayfire|leftwm|spectrwm|swayfx|miracle-wm|cosmic-tiling)\b`)
+var gwmTilingRe = lazyre.New(`(?i)\b(hyprland|sway|i3|niri|river|bspwm|dwm|dwl|qtile|awesome|xmonad|herbstluftwm|wayfire|leftwm|spectrwm|swayfx|miracle-wm|cosmic-tiling)\b`)
 
 var (
 	gwmHideOnce sync.Once
@@ -121,7 +121,7 @@ func gwmBareCorner() bool {
 func gwmWindowControls(c *ui.Context, p *theme.Palette, w *mygo.Window) ui.Element {
 	flags := gwmTrack(w)
 	return ui.Row(c).AlignItems(ui.Center).Children(func() {
-		g := ghostIcon{w: gwmCtlSize, radius: 3.25, icon: 14, fg: p.MutedForeground}
+		g := ghostIcon{w: gwmCtlSize, radius: 3.25, icon: 14, fg: p.Foreground}
 		if g.build(c.Key("gwm-min"), p, gwmiMinus, i18n.T("windowControls.minimize", "Minimize")).Clicked() && w != nil {
 			w.Minimize()
 		}
@@ -294,6 +294,7 @@ func (a *App) gwmChrome(c *ui.Context, p *theme.Palette) {
 	if webBuild {
 		return // a browser tab has no window to minimize, size or close
 	}
+	gwmWindowEdge(c, p, a.win)
 	if name != "" {
 		// .win98-controls-host: fixed top 2, right 6, 26 high.
 		ui.Row(c).Absolute().Top(2).Right(6).Height(26).AlignItems(ui.Center).Children(func() {

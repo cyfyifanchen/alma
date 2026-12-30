@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"github.com/yetone/alma/server-go/internal/chanops"
 	"github.com/yetone/alma/server-go/internal/embeddings"
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 	"github.com/yetone/alma/server-go/internal/toolgen"
 	"github.com/yetone/alma/server-go/internal/toolmodel"
 )
@@ -35,10 +35,10 @@ func (b *Bot) mediaInGo() bool {
 }
 
 var (
-	mediaImageRe   = regexp.MustCompile(`(?i)\.(jpg|jpeg|png|gif|webp)$`)
-	selfieRe       = regexp.MustCompile(`(?i)alma[` + jsWS + `]+selfie`)
-	dataURLRe      = regexp.MustCompile(`(?s)^data:[^;]+;base64,(.+)$`)
-	voiceFileRe    = regexp.MustCompile(`\.(wav|ogg|mp3|opus)`)
+	mediaImageRe   = lazyre.New(`(?i)\.(jpg|jpeg|png|gif|webp)$`)
+	selfieRe       = lazyre.New(`(?i)alma[` + jsWS + `]+selfie`)
+	dataURLRe      = lazyre.New(`(?s)^data:[^;]+;base64,(.+)$`)
+	voiceFileRe    = lazyre.New(`\.(wav|ogg|mp3|opus)`)
 	mediaAudioExts = map[string]bool{"mp3": true, "wav": true, "ogg": true, "flac": true, "aac": true, "m4a": true, "opus": true}
 	toolImageExts  = map[string]bool{"jpg": true, "jpeg": true, "png": true, "gif": true, "webp": true, "bmp": true, "svg": true, "tiff": true, "heic": true, "heif": true, "avif": true}
 )
@@ -203,15 +203,16 @@ func extname(fp string) string {
 
 // isOwner is isOwnerChat(userId): USER.md's discord_id.
 func isOwner(userID string) bool {
-	if userID == "" {
-		return false
-	}
+	return userID != "" && userID == ownerDiscordID()
+}
+
+// ownerDiscordID is USER.md's discord_id, "" where it has none.
+func ownerDiscordID() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return false
+		return ""
 	}
-	id := readOwnerInfo(home).discordID
-	return id != "" && userID == id
+	return readOwnerInfo(home).discordID
 }
 
 // replyMedia is the 'media' call answered here (true), or Node's (false:

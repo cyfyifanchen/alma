@@ -138,6 +138,27 @@ func TestSbStatusUnread(t *testing.T) {
 	}
 }
 
+func TestSbStatusPersonalChat(t *testing.T) {
+	a, _ := sbStatusApp(t)
+	a.sb.pers.id, a.sb.pers.ti = "c1", 1
+	a.unread = map[string]bool{"c1": true}
+	if rows := a.sbStatusRows(); len(rows) != 1 || rows[0].t.ID != "c1" || rows[0].kind != sbStUnread {
+		t.Fatalf("unread personal chat: %+v", rows)
+	}
+	delete(a.unread, "c1")
+	if rows := a.sbStatusRows(); len(rows) != 0 {
+		t.Fatalf("read personal chat: %+v", rows)
+	}
+	a.generating = map[string]bool{"c1": true}
+	if rows := a.sbStatusRows(); len(rows) != 0 {
+		t.Fatalf("personal card already shows the spinner: %+v", rows)
+	}
+	a.msgPend = &msgPendState{approvals: []api.ApprovalRequest{{ThreadID: "c1"}}}
+	if rows := a.sbStatusRows(); len(rows) != 1 || rows[0].kind != sbStNeeds {
+		t.Fatalf("personal chat waiting for approval: %+v", rows)
+	}
+}
+
 // The open chat stays in sight under its project when the project is
 // shut, and only it.
 func TestSbCollapsedKeepsOpenChat(t *testing.T) {
@@ -220,7 +241,7 @@ func TestSbStatusShots(t *testing.T) {
 		png.Encode(f, tt.Image())
 		f.Close()
 		// hovered Add Project: the counts come up
-		if r, ok := tt.Find("Add Project"); ok {
+		if r, ok := tt.Find("Add project"); ok {
 			tt.Move(r.X+r.W/2, r.Y+r.H/2)
 			sbStatusFrames(tt)
 			f, _ := os.Create(dir + "/" + name + "-hover.png")

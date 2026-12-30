@@ -109,7 +109,9 @@ func (t *artTermTheme) cellColors(cl *vtCell) (fg, bg ui.Color, hasBg bool) {
 	if cl.At&vtInverse != 0 {
 		fg, bg, hasBg = bg, fg, true
 	}
-	fg = t.readable(fg, bg)
+	if !artTermIsShape(cl.R) { // artifacts_term_shapes.go
+		fg = t.readable(fg, bg)
+	}
 	if cl.At&vtDim != 0 {
 		fg = fg.Alpha(0.5)
 	}
@@ -131,6 +133,7 @@ type artTermRow struct {
 	seen uint32
 	runs []artTermRun
 	imgs []artTermImgRun
+	seps []artTermSep // artifacts_term_shapes.go
 }
 
 // artTermImgRun is cells of a row showing one image's parts side by
@@ -167,7 +170,7 @@ func (a *App) artTermMetrics(st *artTermState) *artTermMetrics {
 	if v, ok := a.artTermSetting("fontSize").(float64); ok && v > 0 {
 		size = float32(v)
 	}
-	key := fam + "|" + strconv.FormatFloat(float64(size), 'f', 2, 32)
+	key := fam + "|" + strconv.FormatFloat(float64(size), 'f', 2, 32) + "|" + hdtFontGen()
 	m := &st.metrics
 	if m.key == key {
 		return m
@@ -192,6 +195,11 @@ func (a *App) artTermMetrics(st *artTermState) *artTermMetrics {
 	return m
 }
 
+// artTermFit is the grid a w by h box holds (FitAddon).
+func artTermFit(w, h float32, m *artTermMetrics) (cols, rows int) {
+	return max(int((w-artTermScrollbarW)/m.cw), 2), max(int(h/m.ch), 1)
+}
+
 // artTermGrid builds the emulator's element.
 func (a *App) artTermGrid(c *ui.Context, p *theme.Palette, s *artState, ss *artTermSession) {
 	st := &s.term
@@ -209,8 +217,7 @@ func (a *App) artTermGrid(c *ui.Context, p *theme.Palette, s *artState, ss *artT
 	// never lags behind a sidebar/dock/window resize.
 	b := g.LayoutBounds()
 	if b.W > 0 && b.H > 0 {
-		cols := max(int((b.W-artTermScrollbarW)/m.cw), 2)
-		rows := max(int(b.H/m.ch), 1)
+		cols, rows := artTermFit(b.W, b.H, m)
 		if cols != ss.fitCols || rows != ss.fitRows {
 			ss.fitCols, ss.fitRows = cols, rows
 			ss.applySize()
@@ -241,6 +248,7 @@ func (a *App) artTermGrid(c *ui.Context, p *theme.Palette, s *artState, ss *artT
 		a.artTermPaste(ss, c.ReadClipboard())
 	}
 	focused := g.Focused()
+	st.gridFocused = focused // menusCloseInWindow's
 	vt := ss.vt
 	if seq := ss.focusReport(focused); seq != "" {
 		a.artTermSendRaw(ss, seq)
@@ -256,6 +264,11 @@ func (a *App) artTermGrid(c *ui.Context, p *theme.Palette, s *artState, ss *artT
 	if g.Shortcut(ui.Ctrl, ui.KeyL) {
 		a.artTermInput(st, ss, m, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyL, Mods: ui.Ctrl, Time: c.Now()})
 	}
+	// F5 likewise, which runs a cut-off turn again (retry_key.go).
+	if k, ok := a.retryTurnFnKey(); ok && g.Shortcut(0, k) {
+		a.artTermInput(st, ss, m, ui.InputEvent{Kind: ui.InputKeyDown, Key: k, Time: c.Now()})
+	}
+	a.artTermTabKeys(g, s) // artifacts_term_keys.go
 	g.ContextMenu(func(m *ui.Menu) {
 		if m.Item(i18n.T("herdr.screen.copy", "Copy")).Disabled(ss.sel.empty()).Chosen() {
 			if txt := ss.selText(); txt != "" {
@@ -368,6 +381,11 @@ func (ss *artTermSession) draw(p *ui.Painter, r ui.Rect, m *artTermMetrics, th *
 				}
 			}
 		}
+		for y, rw := range cache {
+			for _, sp := range rw.seps {
+				sp.draw(p, ui.Rect{X: r.X + float32(sp.col)*cw, Y: r.Y + float32(y)*ch, W: cw, H: ch})
+			}
+		}
 		w1TermDrawLink(p, r, m, th, ss) // w1_term_links.go
 		ss.drawCursor(p, r, m, th, focused, blinkOn)
 	})
@@ -401,8 +419,9 @@ func (ss *artTermSession) drawImages(p *ui.Painter, r ui.Rect, rows []*artTermRo
 				ss.bitmaps[ir.id] = bm
 			}
 			// The part in the image's own cells, cut to its picture.
-			x0, x1 := float32(ir.ix)*im.cw, min(float32(ir.ix+ir.n)*im.cw, im.dispW)
-			y0, y1 := float32(ir.iy)*im.ch, min(float32(ir.iy+1)*im.ch, im.dispH)
+			cx, cy := float32(ir.ix)*im.cw-im.offX, float32(ir.iy)*im.ch-im.offY
+			x0, x1 := max(cx, 0), min(cx+float32(ir.n)*im.cw, im.dispW)
+			y0, y1 := max(cy, 0), min(cy+im.ch, im.dispH)
 			if x1 <= x0 || y1 <= y0 {
 				continue
 			}
@@ -411,7 +430,7 @@ func (ss *artTermSession) drawImages(p *ui.Painter, r ui.Rect, rows []*artTermRo
 			kx, ky := m.cw/im.cw, m.ch/im.ch
 			p.ImageRegion(bm,
 				ui.Rect{X: x0 * sx, Y: y0 * sy, W: (x1 - x0) * sx, H: (y1 - y0) * sy},
-				ui.Rect{X: r.X + float32(ir.col)*m.cw, Y: r.Y + float32(y)*m.ch, W: (x1 - x0) * kx, H: (y1 - y0) * ky},
+				ui.Rect{X: r.X + float32(ir.col)*m.cw + (x0-cx)*kx, Y: r.Y + float32(y)*m.ch + (y0-cy)*ky, W: (x1 - x0) * kx, H: (y1 - y0) * ky},
 				ui.ImageOptions{})
 		}
 	}
@@ -481,7 +500,7 @@ func (ss *artTermSession) drawCursor(p *ui.Painter, r ui.Rect, m *artTermMetrics
 		return
 	}
 	p.Fill(cell, cur, 0)
-	if cl.R != 0 && cl.R != ' ' && cl.At&vtInvisible == 0 {
+	if cl.R != 0 && cl.R != ' ' && cl.R != vtPlaceholder && cl.At&vtInvisible == 0 {
 		f := m.font
 		if cl.At&vtBold != 0 {
 			f.Weight = 700
@@ -537,18 +556,27 @@ func (ss *artTermSession) row(l *vtLine, m *artTermMetrics, th *artTermTheme) *a
 	rw.ver, rw.seen = l.Ver, ss.frame
 	rw.runs = rw.runs[:0]
 	rw.imgs = rw.imgs[:0]
+	rw.seps = rw.seps[:0]
+	var place vtPlace
+	var before *vtPlace
 	for x := range l.Cells {
 		cl := &l.Cells[x]
-		if cl.Img == 0 {
+		id, ix, iy := cl.Img, int(cl.IX), int(cl.IY)
+		if cl.R == vtPlaceholder {
+			place = cl.placeholder(x, before)
+			before = &place
+			id, ix, iy = ss.vt.virtual(place), place.col, place.row
+		}
+		if id == 0 {
 			continue
 		}
 		if k := len(rw.imgs) - 1; k >= 0 {
-			if ir := &rw.imgs[k]; ir.id == cl.Img && ir.col+ir.n == x && ir.iy == int(cl.IY) && ir.ix+ir.n == int(cl.IX) {
+			if ir := &rw.imgs[k]; ir.id == id && ir.col+ir.n == x && ir.iy == iy && ir.ix+ir.n == ix {
 				ir.n++
 				continue
 			}
 		}
-		rw.imgs = append(rw.imgs, artTermImgRun{col: x, n: 1, id: cl.Img, ix: int(cl.IX), iy: int(cl.IY)})
+		rw.imgs = append(rw.imgs, artTermImgRun{col: x, n: 1, id: id, ix: ix, iy: iy})
 	}
 	var text []rune
 	var cols []int
@@ -602,11 +630,20 @@ func (ss *artTermSession) row(l *vtLine, m *artTermMetrics, th *artTermTheme) *a
 		}
 		cur.n++
 		r := cl.R
-		if r == 0 {
+		if r == 0 || r == vtPlaceholder {
+			r = ' '
+		}
+		if artTermDrawsSep(r) {
+			if !inv {
+				rw.seps = append(rw.seps, artTermSep{col: x, r: r, fg: fg})
+			}
 			r = ' '
 		}
 		text = append(text, r)
 		cols = append(cols, x)
+		if cl.R == vtPlaceholder {
+			continue // its marks only say which part of the image it is
+		}
 		for _, mk := range cl.Comb {
 			text = append(text, mk)
 			cols = append(cols, x)

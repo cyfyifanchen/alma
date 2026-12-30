@@ -28,6 +28,8 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- Asked whether Alma may draw Xiaomi's island (XiaomiFocus.kt). -->
+        <provider android:authorities="miui.statusbar.notification.public" />
     </queries>
 
     <application
@@ -134,6 +136,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".app.ApprovalReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".support.UpdateReceiver"
             android:exported="false">
             <intent-filter>
@@ -168,6 +174,11 @@
 
         <service
             android:name=".app.AgentsOngoing"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name=".app.SentKeepAlive"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 

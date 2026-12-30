@@ -16,6 +16,7 @@ import me.yetone.alma.chat.ReferenceKindInfo
 import me.yetone.alma.chat.SkillInfo
 import me.yetone.alma.chat.SubagentTaskStatus
 import me.yetone.alma.chat.ThreadListing
+import me.yetone.alma.chat.ToolExpand
 import me.yetone.alma.chat.TurnRailMark
 import me.yetone.alma.chat.Workspace
 import me.yetone.alma.support.DiskCache
@@ -41,8 +42,10 @@ data class AppSettings(
     val lightTheme: String?,
     val projectOrder: List<String>,
     val favoriteModels: List<String>,
-    /** Settings → Chat "Auto-collapse reasoning": live thinking stays folded until opened. */
+    /** Settings → Fold thinking: live thinking stays folded until opened. */
     val autoCollapseReasoning: Boolean = false,
+    /** Settings → Tool calls: how a run of them starts (chat/ToolExpand.kt). */
+    val toolCardDefaultExpand: ToolExpand = ToolExpand.Auto,
     /** The Mac sidebar's workspaces: named groups of its projects. */
     val spaces: List<SidebarSpace> = emptyList(),
     /** Each project's chats in the order they were dragged to on the computer
@@ -87,6 +90,7 @@ data class AppSettings(
             projectOrder = json?.get("ui")?.get("projectSidebarOrder")?.array?.mapNotNull { it.string } ?: emptyList(),
             favoriteModels = json?.get("favoriteModels")?.array?.mapNotNull { it.string } ?: emptyList(),
             autoCollapseReasoning = json?.get("chat")?.get("autoCollapseReasoning")?.bool ?: false,
+            toolCardDefaultExpand = ToolExpand.from(json?.get("ui")?.get("toolCardDefaultExpand")?.string),
             spaces = SidebarSpace.decode(json?.get("ui")?.get("sidebarSpaces")),
             projectThreadOrder = json?.get("ui")?.get("projectThreadOrder")?.obj.orEmpty()
                 .mapValues { (_, v) -> v.array?.mapNotNull { it.string }.orEmpty() }
@@ -204,6 +208,30 @@ class AlmaApi(val backend: Backend, val scope: String? = null, disk: DiskCache? 
         val s = scope ?: return
         val path = backendImagePath(url)?.takeIf { isImmutable(it) } ?: return
         d.remove(DiskCache.key(s, path, ""))
+        d.remove(DiskCache.key(s, path, SMALL_COPY))
+    }
+
+    /**
+     * The picture as a chat needs it to draw it [tall] pixels high. A
+     * computer's screenshot is a megabyte and more, of which a phone shows a
+     * third, and over the relay all of it was waited for (#707). Opening,
+     * saving and sharing ask for the picture itself, [imageData]; once that is
+     * here the chat uses it too. An older computer sends the picture whichever
+     * is asked for, and it is kept as what it is. Port of iOS `chatImageData`.
+     */
+    suspend fun chatImageData(url: String, tall: Int): ByteArray {
+        val path = (if (tall > 0 && !url.startsWith("data:")) backendImagePath(url) else null)
+            ?.takeIf { hasSmallCopy(it) } ?: return imageData(url)
+        val ask = path + (if ('?' in path) "&" else "?") + "preview=$tall"
+        val d = disk
+        if (scope == null || d == null || !isImmutable(path)) return check(backend.get(ask)).body
+        val whole = DiskCache.key(scope, path, "")
+        val small = DiskCache.key(scope, path, SMALL_COPY)
+        withContext(Dispatchers.IO) { d.data(whole) ?: d.data(small) }?.let { return it }
+        val answer = check(backend.get(ask))
+        val isSmall = answer.headers.keys.any { it.equals("x-alma-preview", ignoreCase = true) }
+        withContext(Dispatchers.IO) { d.store(answer.body, if (isSmall) small else whole) }
+        return answer.body
     }
 
     suspend fun health(): Boolean {
@@ -212,6 +240,11 @@ class AlmaApi(val backend: Backend, val scope: String? = null, disk: DiskCache? 
     }
 
     suspend fun macIdentity(): me.yetone.alma.pairing.MacIdentity? = me.yetone.alma.pairing.MacIdentity.of(check(backend.get("/api/health")).json)
+
+    /** How the computer's sign-in to the relay stands (GET
+     *  /api/mobile-relay/sign-in); 404 from an Alma before 0.4.3192. */
+    suspend fun relaySignIn(): me.yetone.alma.settings.RelaySignIn? =
+        me.yetone.alma.settings.RelaySignIn.of(check(backend.get("/api/mobile-relay/sign-in")).json)
 
     /** The computer's own Alma update: what it runs, and what its updater has. */
     suspend fun desktopUpdate(): DesktopUpdate = DesktopUpdate.from(check(backend.get("/api/update/status")).json)
@@ -252,6 +285,9 @@ class AlmaApi(val backend: Backend, val scope: String? = null, disk: DiskCache? 
 
     suspend fun setBackgroundModel(kind: me.yetone.alma.settings.BackgroundModel, id: String?): AppSettings =
         AppSettings.from(check(backend.put("/api/settings", kind.body(id))).json)
+
+    suspend fun setFold(change: me.yetone.alma.chat.FoldChange): AppSettings =
+        AppSettings.from(check(backend.put("/api/settings", change.body())).json)
 
     suspend fun setShowLeadChildrenInUnread(on: Boolean): AppSettings =
         AppSettings.from(check(backend.put("/api/settings", JsonValue.of("ui" to JsonValue.of("showLeadChildrenInUnread" to on)))).json)
@@ -688,8 +724,7 @@ class AlmaApi(val backend: Backend, val scope: String? = null, disk: DiskCache? 
     // Handoff questions
 
     suspend fun pendingQuestions(): List<PendingQuestion> {
-        val r = backend.get("/api/handoff/user-questions")
-        if (!r.isOK) return emptyList()
+        val r = check(backend.get("/api/handoff/user-questions"))
         return r.json?.array.orEmpty().mapNotNull { PendingQuestion.from(it) }
     }
 
@@ -702,8 +737,7 @@ class AlmaApi(val backend: Backend, val scope: String? = null, disk: DiskCache? 
     // Handoff tool approvals
 
     suspend fun pendingApprovals(): List<PendingApproval> {
-        val r = backend.get("/api/handoff/tool-approvals")
-        if (!r.isOK) return emptyList()
+        val r = check(backend.get("/api/handoff/tool-approvals"))
         return r.json?.array.orEmpty().mapNotNull { PendingApproval.from(it) }
     }
 
@@ -715,6 +749,37 @@ class AlmaApi(val backend: Backend, val scope: String? = null, disk: DiskCache? 
      *  every later tool runs without a card, in chats started anywhere. */
     suspend fun setAutoApproveToolRequests(on: Boolean): Boolean =
         backend.put("/api/settings", JsonValue.Obj(mapOf("security" to JsonValue.Obj(mapOf("autoApproveToolRequests" to JsonValue.Bool(on)))))).isOK
+
+    // Smart Classification (/api/smart-categories)
+
+    suspend fun smartCategories(): me.yetone.alma.threads.SmartCategoriesState =
+        me.yetone.alma.threads.SmartCategoriesState.from(check(backend.get("/api/smart-categories")).json)
+
+    suspend fun classifySmartCategories(
+        mode: String = "incremental",
+        language: String = "",
+    ): me.yetone.alma.threads.SmartCategoriesState {
+        val fields = mutableListOf<Pair<String, Any?>>("mode" to mode)
+        if (language.isNotEmpty()) fields += "language" to language
+        return me.yetone.alma.threads.SmartCategoriesState.from(
+            check(backend.post("/api/smart-categories/classify", JsonValue.of(*fields.toTypedArray()))).json,
+        )
+    }
+
+    suspend fun assignSmartCategory(threadId: String, categoryId: String): me.yetone.alma.threads.SmartCategoriesState =
+        me.yetone.alma.threads.SmartCategoriesState.from(
+            check(backend.put("/api/smart-categories", JsonValue.of("assign" to JsonValue.of("id" to threadId, "categoryId" to categoryId)))).json,
+        )
+
+    suspend fun renameSmartCategory(id: String, name: String): me.yetone.alma.threads.SmartCategoriesState =
+        me.yetone.alma.threads.SmartCategoriesState.from(
+            check(backend.put("/api/smart-categories", JsonValue.of("rename" to JsonValue.of("id" to id, "name" to name)))).json,
+        )
+
+    suspend fun removeSmartCategory(id: String): me.yetone.alma.threads.SmartCategoriesState =
+        me.yetone.alma.threads.SmartCategoriesState.from(
+            check(backend.put("/api/smart-categories", JsonValue.of("remove" to JsonValue.of("id" to id)))).json,
+        )
 
     companion object {
         const val THREAD_LIST_PATH = "/api/threads?fields=list&delta=1"
@@ -745,7 +810,16 @@ class AlmaApi(val backend: Backend, val scope: String? = null, disk: DiskCache? 
          * fetched every time.
          */
         fun isImmutable(path: String): Boolean =
-            (path.startsWith("/api/gallery/cache/") || path.startsWith("/api/herdr/image/")) && !path.contains('?')
+            (path.startsWith("/api/gallery/cache/") || path.startsWith("/api/herdr/image/") || path.startsWith("/api/bots/pictures/")) &&
+                !path.contains('?')
+
+        /** The disk cache's version of a picture's small copy, beside "" for the picture itself. */
+        const val SMALL_COPY = "small"
+
+        /** Whether the computer makes a small copy of the picture at [path]. */
+        fun hasSmallCopy(path: String): Boolean =
+            path.startsWith("/api/gallery/cache/") || path.startsWith("/api/files-abs-binary?") ||
+                path.startsWith("/api/herdr/image/") || path.startsWith("/api/herdr/sent?") || path.startsWith("/api/herdr/file?")
 
         /** `http://localhost:23001/api/gallery/cache/x.png` → `/api/gallery/cache/x.png` */
         /**

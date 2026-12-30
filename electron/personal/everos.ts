@@ -4,6 +4,7 @@ import { isAbsolute, join } from 'node:path';
 import { redactSecrets } from '../tools/secretRedaction';
 import { databaseService } from '../database-sqlite';
 import { conversationEntries, type ConversationEntry } from '../conversationFile';
+import { isOthersWords } from './othersWords';
 import { assessCheckIn, isFollowUpEntry, type CheckInReason } from './checkInMemory';
 
 type Episode = { id: string; thread: string; timestamp: number; text: string; original?: string; edited?: boolean };
@@ -79,6 +80,8 @@ export async function recallEverOS(threadId: string, dataDir: string): Promise<R
     const messages = databaseService.getActivePathMessages(threadId).slice(-400);
     const rows: Episode[] = [];
     for (const message of messages) {
+        // Routed messages can have role 'user'. Check authorship before losing their metadata.
+        if (isOthersWords(message)) continue;
         const timestamp = Date.parse(message.createdAt);
         if (!(timestamp >= since && timestamp <= now) || !safeId.test(message.id) || message.threadId !== threadId) continue;
         const [entry] = conversationEntries([message]);
@@ -96,7 +99,7 @@ export async function recallEverOS(threadId: string, dataDir: string): Promise<R
     const excluded = new Set(result.excluded.filter(id => safeId.test(id)));
     const live = databaseService.getThreadById(threadId);
     if (!memoryAllowed() || !live || live.isIncognito || live.workspaceId !== main.workspaceId || live.metadata?.botId) return empty;
-    const current = databaseService.getActivePathMessages(threadId).filter(m => !excluded.has(m.id));
+    const current = databaseService.getActivePathMessages(threadId).filter(m => !excluded.has(m.id) && !isOthersWords(m));
     const recent = new Set(current.slice(-400).map(m => m.id));
     const branches = new Map<string, Set<string>>();
     const history: ConversationEntry[] = [];
@@ -118,7 +121,8 @@ export async function recallEverOS(threadId: string, dataDir: string): Promise<R
         }
         if (!branches.get(row.thread)?.has(row.id)) continue;
         const original = databaseService.getMessageById(row.id);
-        if (!original || original.threadId !== row.thread || Date.parse(original.createdAt) !== row.timestamp) continue;
+        // Also verify authorship for notes saved before routed messages were filtered.
+        if (!original || original.threadId !== row.thread || Date.parse(original.createdAt) !== row.timestamp || isOthersWords(original)) continue;
         const [entry] = conversationEntries([original]);
         if (!entry || createHash('sha256').update(entry.text).digest('hex') !== row.original) continue;
         if (entry.text !== row.text && !row.edited) continue;

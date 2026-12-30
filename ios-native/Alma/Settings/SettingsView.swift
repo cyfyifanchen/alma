@@ -71,6 +71,7 @@ struct SettingsView: View {
                 switch app.road {
                 case .lan?: Text("Connected · Local network").foregroundStyle(Theme.accent)
                 case .tailscale?: Text("Connected · Direct over Tailscale").foregroundStyle(Theme.accent)
+                case .vpn?: Text("Connected · Direct over VPN").foregroundStyle(Theme.accent)
                 case .internet?: Text("Connected · Direct over the internet").foregroundStyle(Theme.accent)
                 case nil: Text("Connected · Direct").foregroundStyle(Theme.accent)
                 }
@@ -78,13 +79,12 @@ struct SettingsView: View {
             case nil: Text("Connected").foregroundStyle(Theme.accent)
             }
         case .connecting: Text("Connecting…").foregroundStyle(.secondary)
-        case .offline(let m): Text(m).foregroundStyle(Theme.Status.waiting)
+        // One line: the row under Connection has the rest.
+        case .offline(let m): Text(app.relaySignInBlocks ? app.relaySignIn?.title ?? m : m).foregroundStyle(Theme.Status.waiting)
         case .unpaired: Text("Not paired").foregroundStyle(.secondary)
         }
     }
 
-    /// One sentence that says when the phone will hear from the Mac, and
-    /// the one thing standing in the way when something does.
     private var notificationStatus: UNAuthorizationStatus {
         #if DEBUG
         // Screenshot runs: the simulator can't be granted notifications.
@@ -93,13 +93,52 @@ struct SettingsView: View {
         return app.notificationStatus
     }
 
+    /// How a Lead's child chats show in the list, and whether they notify.
+    @ViewBuilder private var leadRows: some View {
+        Toggle("Fold a Lead's chats under it", isOn: Binding(
+            get: { app.foldLeadThreads },
+            set: { Haptics.selection(); app.setFoldLeadThreads($0) }
+        ))
+        .toggleStyle(.almaSwitch)
+        .accessibilityIdentifier("settings.foldLeadThreads")
+        Toggle("Show Lead child chats in Unread", isOn: Binding(
+            get: { app.showLeadChildrenInUnread },
+            set: { Haptics.selection(); app.setShowLeadChildrenInUnread($0) }
+        ))
+        .toggleStyle(.almaSwitch)
+        .accessibilityIdentifier("settings.showLeadChildrenInUnread")
+        // Read by the computer for its pushes and its own notifications
+        // (server lead_mute.go).
+        Toggle("Mute Lead child threads", isOn: Binding(
+            get: { app.muteLeadChildNotifications },
+            set: { Haptics.selection(); app.setMuteLeadChildNotifications($0) }
+        ))
+        .toggleStyle(.almaSwitch)
+        .accessibilityIdentifier("settings.muteLeadChildren")
+        if app.muteLeadChildNotifications {
+            Toggle(isOn: Binding(
+                get: { app.notifyLeadChildNeedsYou },
+                set: { Haptics.selection(); app.setNotifyLeadChildNeedsYou($0) }
+            )) {
+                Text("Still notify when a child needs me")
+                Text("Approvals, questions and errors")
+            }
+            .toggleStyle(.almaSwitch)
+            .accessibilityIdentifier("settings.leadChildNeedsYou")
+        }
+    }
+
+    /// One sentence that says when the phone will hear from the Mac, and
+    /// the one thing standing in the way when something does.
     private var notificationsFooter: String {
         switch notificationStatus {
         case .denied:
             String(localized: "Alma can't tell you when a reply finishes or it has a question while you're away from your computer.")
         case .authorized, .provisional, .ephemeral:
             // A `where` clause would bind to the last pattern only, so branch inside.
-            app.pushCapable == false
+            app.pushBlocked == "relay"
+                ? String(localized: "Your computer uses a self-hosted relay without push keys, so it can't notify this phone. Notifications reach the Alma app only through the Alma relay.")
+                : app.pushCapable == false
                 ? String(localized: "Notifications travel through Remote Access. Turn it on in Alma on your computer (Settings → Remote Access) and pair again.")
                 : String(localized: "Alma tells you when a reply finishes or it has a question, while you're away from your computer.")
         default:
@@ -110,6 +149,15 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                // First, seen as Settings opens (X: @KoKoQwQ46).
+                if app.pairing != nil {
+                    Section {
+                        NavigationLink("Quota left") { QuotaPage() }
+                            .accessibilityIdentifier("settings.quota")
+                        NavigationLink("Usage") { UsagePage() }
+                            .accessibilityIdentifier("settings.usage")
+                    }
+                }
                 Section {
                     ForEach(app.pairings) { p in
                         Button {
@@ -155,30 +203,32 @@ struct SettingsView: View {
                         .accessibilityAddTraits(p.id == app.pairing?.id ? .isSelected : [])
                         .swipeActions {
                             Button("Forget", role: .destructive) { forgetting = p }
+                                .tint(Theme.Swipe.destructive)
                         }
                     }
                     Button {
                         adding = true
                     } label: {
-                        Label("Add a Device", systemImage: "plus")
+                        Label("Add a device", systemImage: "plus")
                     }
                     if app.pairings.count > 1 {
                         UpdateAllDevicesRow()
                     }
                 } header: {
-                    Text(app.pairings.count > 1 ? "Your Devices" : "Your Device")
+                    Text(app.pairings.count > 1 ? "Your devices" : "Your device")
                 } footer: {
                     if app.pairings.count > 1 {
-                        Text("Alma shows one device at a time; switch from the title of your chats. Notifications arrive from all of them; tapping one opens its device.")
+                        Text("Notifications arrive from all of them; tapping one opens its device.")
                     }
                 }
                 if let p = app.pairing {
                     Section(app.pairings.count > 1 ? p.title : String(localized: "Connection")) {
+                        RelaySignInRow()
                         LabeledContent("Host", value: p.link.host)
                         LabeledContent("Encryption", value: p.link.e2e ? String(localized: "End-to-end") : String(localized: "Transport only"))
                         LabeledContent("Paired", value: p.pairedAt.formatted(date: .abbreviated, time: .shortened))
                         DesktopUpdateRows()
-                        Button("Forget This Device", role: .destructive) { forgetting = p }
+                        Button("Forget this device", role: .destructive) { forgetting = p }
                             .foregroundStyle(.red)
                     }
                 }
@@ -197,7 +247,7 @@ struct SettingsView: View {
                             .accessibilityIdentifier("settings.notifySound")
                         if app.pushCapable == false {
                             LabeledContent("Delivery") {
-                                Text("Needs Remote Access").foregroundStyle(Theme.Status.waiting)
+                                Text(app.pushBlocked == "relay" ? "Not supported by this relay" : "Needs Remote Access").foregroundStyle(Theme.Status.waiting)
                             }
                         }
                     case .denied:
@@ -205,27 +255,6 @@ struct SettingsView: View {
                         Button("Turn on in iOS Settings") { PushCenter.shared.openSystemSettings() }
                     default:
                         Button("Enable notifications") { Task { await app.requestNotifications() } }
-                    }
-                    if app.pairing != nil {
-                        // Read by the computer for its pushes and its own
-                        // notifications (server lead_mute.go).
-                        Toggle("Mute Lead child threads", isOn: Binding(
-                            get: { app.muteLeadChildNotifications },
-                            set: { Haptics.selection(); app.setMuteLeadChildNotifications($0) }
-                        ))
-                        .toggleStyle(.almaSwitch)
-                        .accessibilityIdentifier("settings.muteLeadChildren")
-                        if app.muteLeadChildNotifications {
-                            Toggle(isOn: Binding(
-                                get: { app.notifyLeadChildNeedsYou },
-                                set: { Haptics.selection(); app.setNotifyLeadChildNeedsYou($0) }
-                            )) {
-                                Text("Still notify when a child needs me")
-                                Text("Approvals, questions and errors")
-                            }
-                            .toggleStyle(.almaSwitch)
-                            .accessibilityIdentifier("settings.leadChildNeedsYou")
-                        }
                     }
                 } header: {
                     Text("Notifications")
@@ -235,31 +264,6 @@ struct SettingsView: View {
                 .onChange(of: notifyLevel) { app.notifyPrefsChanged() }
                 .onChange(of: notifySound) { app.notifyPrefsChanged() }
                 .onChange(of: notifyBatch) { app.notifyPrefsChanged() }
-                if app.bots.supported {
-                    Section("Personal Bots & Rooms") {
-                        NavigationLink {
-                            BotsDirectoryView(onOpenThread: { dismiss() })
-                        } label: {
-                            HStack {
-                                Label("Bots & Rooms", systemImage: "person.2.fill")
-                                Spacer()
-                                let pending = app.bots.pendingProposals.count
-                                if pending > 0 {
-                                    Text("\(pending) new")
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 2)
-                                        .background(Theme.accent, in: Capsule())
-                                } else {
-                                    Text("\(app.bots.bots.count) bots · \(app.bots.rooms.count) rooms")
-                                        .font(.footnote)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                }
                 Section {
                     Picker("Use", selection: $phoneUse) {
                         ForEach(PhoneUse.allCases, id: \.self) { Text($0.label).tag($0) }
@@ -268,7 +272,7 @@ struct SettingsView: View {
                     // herdr only opens on herdr; Alma only can't open on it
                     // (Discord: royce).
                     if shownNow != .herdr {
-                        Picker("Open at Launch", selection: Binding(
+                        Picker("Open at launch", selection: Binding(
                             get: { shownNow == .alma && launchPage == .herdr ? .home : launchPage },
                             set: { launchPage = $0 }
                         )) {
@@ -277,9 +281,6 @@ struct SettingsView: View {
                             if shownNow == .both { Text("herdr").tag(LaunchPage.herdr) }
                         }
                     }
-                    Toggle("Games hint", isOn: Binding(get: { !gamesHintOff }, set: { gamesHintOff = !$0 }))
-                        .toggleStyle(.almaSwitch)
-                        .accessibilityIdentifier("settings.gamesHint")
                 } footer: {
                     if shownNow == .both { Text("herdr opens on the agent you had open last.") }
                 }
@@ -291,7 +292,7 @@ struct SettingsView: View {
                             FeaturesSettings()
                         } label: {
                             let hidden = Feature.hiddenCount(app.settings.hiddenFeatures)
-                            LabeledContent("Features to Show", value: hidden == 0 ? String(localized: "All") : String(localized: "\(hidden) hidden"))
+                            LabeledContent("Features to show", value: hidden == 0 ? String(localized: "All") : String(localized: "\(hidden) hidden"))
                         }
                         .accessibilityIdentifier("settings.features")
                         NavigationLink {
@@ -300,35 +301,44 @@ struct SettingsView: View {
                             LabeledContent("Providers", value: String(localized: "\(app.models.count) models"))
                         }
                         .accessibilityIdentifier("settings.providers")
+                        NavigationLink("Coding agents") { CodingAgentsSettings() }
+                            .accessibilityIdentifier("settings.codingAgents")
+                        if app.bots.supported {
+                            NavigationLink {
+                                BotsDirectoryView(onOpenThread: { dismiss() })
+                            } label: {
+                                let pending = app.bots.pendingProposals.count
+                                LabeledContent("Bots & Rooms", value: pending > 0
+                                    ? String(localized: "\(pending) new")
+                                    : String(localized: "\(app.bots.bots.count) bots · \(app.bots.rooms.count) rooms"))
+                            }
+                        }
+                        NavigationLink {
+                            SharedPagesSettings()
+                        } label: {
+                            let count = CardShareStore.shared.shares(for: app.pairing?.id).count
+                            if count > 0 {
+                                LabeledContent("Shared web pages", value: "\(count)")
+                            } else {
+                                Text("Shared web pages")
+                            }
+                        }
+                        .accessibilityIdentifier("settings.sharedPages")
                         BackgroundModelRow(kind: .tool)
+                        DefaultToolModeRow()
                     }
                     Section {
                         ChatSortPicker(layout: .projects, title: String(localized: "Projects"))
                             .accessibilityIdentifier("settings.projectThreadSort")
                         ChatSortPicker(layout: .gtd, title: "GTD")
                             .accessibilityIdentifier("settings.gtdThreadSort")
+                        ActivityFoldingRows()
                     } header: {
-                        Text("Chat Order")
+                        Text("Chats")
                     } footer: {
                         if app.projectThreadSort == .manual {
                             Text("Keep the order you dragged chats into on your computer. Synced with desktop.")
                         }
-                    }
-                    Section {
-                        Toggle("Fold a Lead's Chats Under It", isOn: Binding(
-                            get: { app.foldLeadThreads },
-                            set: { Haptics.selection(); app.setFoldLeadThreads($0) }
-                        ))
-                        .toggleStyle(.almaSwitch)
-                        .accessibilityIdentifier("settings.foldLeadThreads")
-                        Toggle("Show Lead child chats in Unread", isOn: Binding(
-                            get: { app.showLeadChildrenInUnread },
-                            set: { Haptics.selection(); app.setShowLeadChildrenInUnread($0) }
-                        ))
-                        .toggleStyle(.almaSwitch)
-                        .accessibilityIdentifier("settings.showLeadChildrenInUnread")
-                    } footer: {
-                        Text("By default, only the main Lead chat appears in Unread; child chats stay expandable under it, and approval or question alerts always show. Synced with desktop.")
                     }
                 }
                 Section("Appearance") {
@@ -341,7 +351,7 @@ struct SettingsView: View {
                     NavigationLink {
                         AppIconPicker()
                     } label: {
-                        LabeledContent("App Icon") {
+                        LabeledContent("App icon") {
                             HStack(spacing: SettingsGrid.inlineGapX) {
                                 Text(AppIconStore.shared.current.title)
                                     .foregroundStyle(.secondary)
@@ -350,7 +360,7 @@ struct SettingsView: View {
                         }
                     }
                     .accessibilityIdentifier("settings.appIcon")
-                    Picker("Text Size", selection: $textSize) {
+                    Picker("Text size", selection: $textSize) {
                         ForEach(TextSize.allCases) { Text($0.title).tag($0.rawValue) }
                     }
                     .accessibilityIdentifier("settings.textSize")
@@ -358,10 +368,11 @@ struct SettingsView: View {
                         .toggleStyle(.almaSwitch)
                         .accessibilityIdentifier("settings.chatWater")
                     // The water alone (Design/Effects.swift: ChatWater).
-                    Toggle("Chat water", isOn: $effects.chatWater)
-                        .toggleStyle(.almaSwitch)
-                        .disabled(!effects.visualEffects)
-                        .accessibilityIdentifier("settings.chatWaterOnly")
+                    if effects.visualEffects {
+                        Toggle("Chat water", isOn: $effects.chatWater)
+                            .toggleStyle(.almaSwitch)
+                            .accessibilityIdentifier("settings.chatWaterOnly")
+                    }
                 }
                 Section {
                     // Chat/LiveTranslate.swift: agents' English replies, in
@@ -371,12 +382,16 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("settings.liveTranslate")
+                    .onAppear { LiveTranslator.shared.refreshModel() }
+                    LiveEmphasisRow()
                     LiveLanguageRows()
                     if app.pairing != nil { BackgroundModelRow(kind: .translation) }
                 } header: {
                     Text("Live translation")
                 } footer: {
-                    LiveTranslateFooter()
+                    // Only with something to say: an empty one still takes
+                    // its room.
+                    if LiveTranslateFooter.speaks { LiveTranslateFooter() }
                 }
                 Section {
                     NavigationLink {
@@ -388,7 +403,7 @@ struct SettingsView: View {
                     Stepper(value: Binding(get: { Double(TerminalTextSize.clamped(CGFloat(terminalTextSize)).rounded()) },
                                            set: { terminalTextSize = $0 }),
                             in: Double(TerminalTextSize.range.lowerBound)...Double(TerminalTextSize.range.upperBound)) {
-                        LabeledContent("Text Size", value: "\(Int(TerminalTextSize.clamped(CGFloat(terminalTextSize)).rounded())) pt")
+                        LabeledContent("Text size", value: "\(Int(TerminalTextSize.clamped(CGFloat(terminalTextSize)).rounded())) pt")
                     }
                     .accessibilityIdentifier("settings.terminalTextSize")
                     NavigationLink {
@@ -401,7 +416,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Terminal")
                 } footer: {
-                    Text("Type a whole line on the phone and send it with Return, for slow connections. Off, every key goes to the computer as you press it, for programs like vim.")
+                    Text("Type a whole line, then send it with Return. Off, every key goes to the computer as you press it.")
                 }
                 Section {
                     NavigationLink {
@@ -419,14 +434,15 @@ struct SettingsView: View {
                     Text("On, her reply to each message you send is read out. Her speaker reads any reply.")
                 }
                 Section {
-                    DisclosureGroup("Advanced", isExpanded: $showsAdvanced) {
+                    FoldRow("Advanced", isExpanded: $showsAdvanced) {
                         // iOS 27.0 always keeps it (see ComposerPrefs.sendCanDismiss).
                         if ComposerPrefs.sendCanDismiss(ProcessInfo.processInfo.operatingSystemVersion) {
                             Toggle("Keep keyboard after sending", isOn: $keepKeyboardAfterSend)
                                 .toggleStyle(.almaSwitch)
                         }
-                        NavigationLink("Quick Phrases") { QuickPhrasesEditor() }
+                        NavigationLink("Quick phrases") { QuickPhrasesEditor() }
                         NavigationLink("Skills") { SkillsSettings() }
+                        if app.pairing != nil { leadRows }
                         Toggle(isOn: $screenNaturalScroll) {
                             Text("Natural scrolling")
                             Text("Remote screen in mouse mode")
@@ -462,11 +478,14 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings.notifyBatch")
                         // The Mac's own setting (Agents/HerdrSleepSetting.swift).
                         if let agents = app.agents { AgentSleepRow(agents: agents) }
+                        Toggle("Games hint", isOn: Binding(get: { !gamesHintOff }, set: { gamesHintOff = !$0 }))
+                            .toggleStyle(.almaSwitch)
+                            .accessibilityIdentifier("settings.gamesHint")
                         Picker("Connection route", selection: $routePreference) {
                             Text("Automatic").tag(RoutePreference.automatic)
-                            Text("Skip Tailscale").tag(RoutePreference.noTailnet)
+                            Text("Skip Tailscale / VPN").tag(RoutePreference.noTailnet)
                             Text("Relay only").tag(RoutePreference.relayOnly)
-                            Text("Tailscale only").tag(RoutePreference.tailnetOnly)
+                            Text("Tailscale / VPN only").tag(RoutePreference.tailnetOnly)
                         }
                         .onChange(of: routePreference) {
                             NotificationCenter.default.post(name: RoutePreference.changed, object: nil)
@@ -522,10 +541,15 @@ struct SettingsView: View {
             async let update: Void = app.refreshDesktopUpdate()
             let agents = app.agents
             async let sleep: Void? = agents?.loadSleepSetting()
+            if let b = app.api?.backend {
+                let macId = app.pairing?.id
+                Task { await CardShareStore.shared.loadIfNeeded(backend: b, computer: macId) }
+            }
             await app.refreshNotificationStatus()
             await update
             _ = await sleep
         }
+        .modifier(ToolModeRefresh(id: app.api == nil ? nil : ToolModes.newChat))
         // Restarts when a device is added, forgotten or switched to.
         .task(id: app.pairings.map(\.id) + [app.pairing?.id ?? ""]) { await watchPresence() }
         // No `.preferredColorScheme` here: the window's override (Appearance)
@@ -575,7 +599,7 @@ private struct TerminalFontPicker: View {
         .scrollContentBackground(.hidden)
         .background(Theme.Surface.grouped)
         .listRowBackground(Theme.Surface.cell)
-        .navigationTitle("Terminal Font")
+        .navigationTitle("Terminal font")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -591,11 +615,11 @@ private struct TerminalSchemePicker: View {
     var body: some View {
         List {
             Section {
-                row(.mac, title: String(localized: "Same as Computer"), subtitle: macSubtitle,
+                row(.mac, title: String(localized: "Same as computer"), subtitle: macSubtitle,
                     preview: TerminalScheme.base46(named: dark ? TerminalScheme.macDarkTheme : TerminalScheme.macLightTheme) ?? .alma(dark: dark))
                 row(.alma, title: "Alma", subtitle: String(localized: "Follows this device's appearance"), preview: .alma(dark: dark))
             } footer: {
-                Text("Same as Computer paints the theme the computer has chosen for this appearance, so both terminals look alike.")
+                Text("Same as computer paints the theme the computer has chosen for this appearance, so both terminals look alike.")
             }
             Section("Dark") {
                 ForEach(TerminalScheme.darkSchemes) { scheme in
@@ -612,7 +636,7 @@ private struct TerminalSchemePicker: View {
         .scrollContentBackground(.hidden)
         .background(Theme.Surface.grouped)
         .listRowBackground(Theme.Surface.cell)
-        .navigationTitle("Color Scheme")
+        .navigationTitle("Color scheme")
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -682,6 +706,20 @@ extension Bundle {
     }
 }
 
+/// Settings → Live translation, bilingual: which of the two stands out.
+private struct LiveEmphasisRow: View {
+    var body: some View {
+        let lt = LiveTranslator.shared
+        if lt.mode == .bilingual {
+            Picker("Emphasize", selection: Bindable(lt).translationFirst) {
+                Text("Original").tag(false)
+                Text("Translation").tag(true)
+            }
+            .accessibilityIdentifier("settings.liveTranslate.emphasis")
+        }
+    }
+}
+
 /// Settings → Live translation: from → into, the Mac's (both write the same
 /// liveTranslation settings).
 private struct LiveLanguageRows: View {
@@ -700,6 +738,10 @@ private struct LiveLanguageRows: View {
 
 /// Why nothing is translated.
 private struct LiveTranslateFooter: View {
+    @MainActor static var speaks: Bool {
+        LiveTranslator.shared.same || LiveTranslator.shared.model?.missing == true
+    }
+
     var body: some View {
         let lt = LiveTranslator.shared
         VStack(alignment: .leading, spacing: SettingsGrid.footerGapY) {
@@ -712,6 +754,5 @@ private struct LiveTranslateFooter: View {
                 Text("No model to translate with: set a tool model")
             }
         }
-        .onAppear { lt.refreshModel() }
     }
 }

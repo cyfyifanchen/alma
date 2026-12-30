@@ -28,9 +28,15 @@ type TurnACPConfig struct {
 	// SpawnCwd is where the agent process starts when that is not Cwd: an
 	// SSH project's agent runs on its host over ssh (Discord: tovelo).
 	SpawnCwd string `json:"spawnCwd,omitempty"`
+	// StdinFirst is what the process reads before the protocol: an SSH
+	// project's agent's environment.
+	StdinFirst string `json:"stdinFirst,omitempty"`
 	// AdditionalDirectories are the project's additional folders
 	// (electron/projectFolders.ts), sent as ACP's additionalDirectories.
 	AdditionalDirectories []string `json:"additionalDirectories,omitempty"`
+	// Ephemeral: Codex keeps the session in memory only, without a record in
+	// ~/.codex/sessions (chat.codexEphemeralChats / codexEphemeralScheduled).
+	Ephemeral bool `json:"ephemeral,omitempty"`
 	// CompactWindow is the Context Window set on the model, held for every
 	// agent (acpsession/g_compactguard.go).
 	CompactWindow int `json:"compactWindow,omitempty"`
@@ -70,6 +76,8 @@ type TurnACP struct {
 	// option for the model (codex-acp's "fast-mode"); nil leaves the agent's
 	// own.
 	FastMode *bool `json:"fastMode,omitempty"`
+	// Ultrafast raises that Fast to Ultrafast where the model has it.
+	Ultrafast bool `json:"ultrafast,omitempty"`
 }
 
 // TurnACPContinueResponse is the continuation row Node saved: the next

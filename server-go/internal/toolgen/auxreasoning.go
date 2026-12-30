@@ -4,12 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"regexp"
 	"strings"
 
 	"github.com/yetone/alma/server-go/ai"
 	"github.com/yetone/alma/server-go/ai/jsjson"
 	"github.com/yetone/alma/server-go/ai/provider"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 	"github.com/yetone/alma/server-go/internal/providers"
 	"github.com/yetone/alma/server-go/internal/turns"
 )
@@ -22,7 +22,7 @@ import (
 // Anthropic and Kimi don't think unless asked; moonshot, zai, volcengine and
 // ollama get no reasoning control in Node either.
 
-var openAIReasoningPrefix = regexp.MustCompile(`^(o1|o3|o4-mini)`)
+var openAIReasoningPrefix = lazyre.New(`^(o1|o3|o4-mini)`)
 
 // isOpenAIReasoningModelID is isOpenAIReasoningModelId.
 func isOpenAIReasoningModelID(modelID string) bool {
@@ -104,6 +104,9 @@ func auxReasoningOptions(typ, providerName, modelID string, entry *modelEntry, t
 	effort := auxEffort(thinking, levels)
 	switch typ {
 	case "openai":
+		if off := turns.ThinkingOffResponses(modelID); least && stored && off != nil {
+			return provider.ProviderOptions{"openai": off}
+		}
 		o := jsjson.Obj("reasoningEffort", effort, "reasoningSummary", nil)
 		forced := turns.ForcedResponsesReasoningOptions(modelID)
 		for _, k := range forced.Keys() {
@@ -128,8 +131,12 @@ func auxReasoningOptions(typ, providerName, modelID string, entry *modelEntry, t
 		}
 	case "custom":
 		po := provider.ProviderOptions{"openai": jsjson.Obj("reasoningEffort", effort, "reasoningSummary", nil)}
+		own := jsjson.Obj("reasoningEffort", effort)
+		if off := turns.ThinkingOffFields(modelID); least && stored && off != nil {
+			po["openai"], own = turns.ThinkingOffResponses(modelID), off
+		}
 		if key := strings.TrimSpace(strings.Split(providerName, ".")[0]); key != "" {
-			po[key] = jsjson.Obj("reasoningEffort", effort)
+			po[key] = own
 		}
 		return po
 	}

@@ -176,8 +176,339 @@ data class CardItem(val id: String, val status: String? = null) {
     }
 }
 
-/** The agents a board can start. Absent = the user's coding agent setting. */
-val BoardAgents = listOf(AgentKind.Claude, AgentKind.Codex, AgentKind.Pi)
+/** The coding agents a board can start (all Herdr coding agents). Absent = the user's coding agent setting. */
+val BoardAgents = AgentKind.entries.toList()
+
+data class BoardToolProgress(val tool: String, val target: String? = null, val step: Int = 0) {
+    val line: String get() = if (target != null) "$tool · $target" else tool
+
+    companion object {
+        fun from(j: JsonValue?): BoardToolProgress? {
+            val tool = j?.get("tool")?.string?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            return BoardToolProgress(tool, j["target"]?.string?.trim()?.takeIf { it.isNotEmpty() }, j["step"]?.int ?: 0)
+        }
+    }
+}
+
+data class BoardMetricSpec(
+    val name: String,
+    val unit: String? = null,
+    val parser: String = "regex",
+    val pattern: String? = null,
+    val direction: String = "lower",
+    val target: Double? = null,
+) {
+    fun format(v: Double): String {
+        val s = if (v == kotlin.math.floor(v)) v.toLong().toString() else String.format(java.util.Locale.US, "%.3f", v).trimEnd('0').trimEnd('.')
+        return if (unit.isNullOrEmpty()) s else "$s$unit"
+    }
+
+    fun toMap(): Map<String, Any?> = buildMap {
+        put("name", name)
+        put("parser", parser)
+        put("direction", direction)
+        unit?.let { put("unit", it) }
+        pattern?.let { put("pattern", it) }
+        target?.let { put("target", it) }
+    }
+
+    companion object {
+        fun from(j: JsonValue?): BoardMetricSpec? {
+            val name = j?.get("name")?.string?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            return BoardMetricSpec(
+                name = name,
+                unit = j["unit"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                parser = j["parser"]?.string?.trim()?.takeIf { it.isNotEmpty() } ?: "regex",
+                pattern = j["pattern"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                direction = j["direction"]?.string?.trim()?.takeIf { it.isNotEmpty() } ?: "lower",
+                target = j["target"]?.double,
+            )
+        }
+    }
+}
+
+data class BoardVerifySpec(
+    val command: String,
+    val timeoutSec: Int = 300,
+    val metric: BoardMetricSpec? = null,
+    val frozenPaths: List<String> = emptyList(),
+    val simplicityBias: Boolean = false,
+    val reviewGateEnabled: Boolean = false,
+) {
+    fun toMap(): Map<String, Any?> = buildMap {
+        put("command", command)
+        if (timeoutSec > 0) put("timeoutSec", timeoutSec)
+        metric?.let { put("metric", it.toMap()) }
+        if (frozenPaths.isNotEmpty()) put("frozenPaths", frozenPaths)
+        if (simplicityBias) put("simplicityBias", true)
+        if (reviewGateEnabled) put("reviewGate", mapOf("enabled" to true))
+    }
+
+    companion object {
+        fun from(j: JsonValue?): BoardVerifySpec? {
+            val cmd = j?.get("command")?.string?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            return BoardVerifySpec(
+                command = cmd,
+                timeoutSec = j["timeoutSec"]?.int ?: 300,
+                metric = BoardMetricSpec.from(j["metric"]),
+                frozenPaths = j["frozenPaths"]?.array?.mapNotNull { it.string } ?: emptyList(),
+                simplicityBias = j["simplicityBias"]?.bool ?: false,
+                reviewGateEnabled = j["reviewGate"]?.get("enabled")?.bool ?: false,
+            )
+        }
+    }
+}
+
+data class BoardAutopilotPolicy(
+    val enabled: Boolean,
+    val keepOrRevert: Boolean? = null,
+    val tracksCount: Int = 1,
+    val syncMode: String = "independent",
+    val maxAttempts: Int = 0,
+    val maxWallMinutes: Int = 0,
+    val maxCostUsd: Double = 0.0,
+) {
+    fun toMap(): Map<String, Any?> = buildMap {
+        put("enabled", enabled)
+        keepOrRevert?.let { put("keepOrRevert", it) }
+        if (tracksCount > 1) put("tracks", (1..tracksCount.coerceAtMost(8)).map { mapOf("id" to "t$it") })
+        if (syncMode.isNotEmpty()) put("syncMode", syncMode)
+        if (maxAttempts > 0) put("maxAttempts", maxAttempts)
+        if (maxWallMinutes > 0) put("maxWallMinutes", maxWallMinutes)
+        if (maxCostUsd > 0) put("maxCostUsd", maxCostUsd)
+    }
+
+    companion object {
+        fun from(j: JsonValue?): BoardAutopilotPolicy? {
+            if (j == null || j is JsonValue.Null) return null
+            return BoardAutopilotPolicy(
+                enabled = j["enabled"]?.bool ?: false,
+                keepOrRevert = j["keepOrRevert"]?.bool,
+                tracksCount = (j["tracks"]?.array?.size ?: 1).coerceAtLeast(1),
+                syncMode = j["syncMode"]?.string?.trim()?.takeIf { it.isNotEmpty() } ?: "independent",
+                maxAttempts = j["maxAttempts"]?.int ?: 0,
+                maxWallMinutes = j["maxWallMinutes"]?.int ?: 0,
+                maxCostUsd = j["maxCostUsd"]?.double ?: 0.0,
+            )
+        }
+    }
+}
+
+data class BoardRunSummary(
+    val runId: String,
+    val cardId: String,
+    val boardId: String,
+    val cardTitle: String,
+    val status: String,
+    val statusReason: String? = null,
+    val metricName: String? = null,
+    val metricUnit: String? = null,
+    val direction: String? = null,
+    val baselineMetric: Double? = null,
+    val bestMetric: Double? = null,
+    val totalAttempts: Int = 0,
+    val keptCount: Int = 0,
+    val undoneCount: Int = 0,
+    val activeTracks: Int = 0,
+    val costUsd: Double = 0.0,
+) {
+    companion object {
+        fun from(j: JsonValue?): BoardRunSummary? {
+            val runId = j?.get("runId")?.string?.takeIf { it.isNotBlank() } ?: return null
+            val cardId = j["cardId"]?.string?.takeIf { it.isNotBlank() } ?: return null
+            return BoardRunSummary(
+                runId = runId,
+                cardId = cardId,
+                boardId = j["boardId"]?.string ?: "",
+                cardTitle = j["cardTitle"]?.string ?: "",
+                status = j["status"]?.string ?: "running",
+                statusReason = j["statusReason"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                metricName = j["metricName"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                metricUnit = j["metricUnit"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                direction = j["direction"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                baselineMetric = j["baselineMetric"]?.double,
+                bestMetric = j["bestMetric"]?.double,
+                totalAttempts = j["totalAttempts"]?.int ?: 0,
+                keptCount = j["keptCount"]?.int ?: 0,
+                undoneCount = j["undoneCount"]?.int ?: 0,
+                activeTracks = j["activeTracks"]?.int ?: 0,
+                costUsd = j["costUsd"]?.double ?: 0.0,
+            )
+        }
+    }
+}
+
+data class BoardRunsOverview(
+    val boardId: String,
+    val activeRuns: Int = 0,
+    val needsYouRuns: Int = 0,
+    val completedRuns: Int = 0,
+    val totalAttempts: Int = 0,
+    val totalKept: Int = 0,
+    val totalUndone: Int = 0,
+    val totalCostUsd: Double = 0.0,
+    val runs: List<BoardRunSummary> = emptyList(),
+) {
+    companion object {
+        fun from(j: JsonValue): BoardRunsOverview = BoardRunsOverview(
+            boardId = j["boardId"]?.string ?: "",
+            activeRuns = j["activeRuns"]?.int ?: 0,
+            needsYouRuns = j["needsYouRuns"]?.int ?: 0,
+            completedRuns = j["completedRuns"]?.int ?: 0,
+            totalAttempts = j["totalAttempts"]?.int ?: 0,
+            totalKept = j["totalKept"]?.int ?: 0,
+            totalUndone = j["totalUndone"]?.int ?: 0,
+            totalCostUsd = j["totalCostUsd"]?.double ?: 0.0,
+            runs = j["runs"]?.array?.mapNotNull { BoardRunSummary.from(it) } ?: emptyList(),
+        )
+    }
+}
+
+data class BoardDiffStat(val files: Int = 0, val insertions: Int = 0, val deletions: Int = 0) {
+    companion object {
+        fun from(j: JsonValue?): BoardDiffStat = BoardDiffStat(
+            j?.get("files")?.int ?: 0, j?.get("insertions")?.int ?: 0, j?.get("deletions")?.int ?: 0,
+        )
+    }
+}
+
+data class BoardAttemptRecord(
+    val id: String,
+    val seq: Int,
+    val trackId: String,
+    val agent: String? = null,
+    val status: String,
+    val hypothesis: String? = null,
+    val metric: Double? = null,
+    val diffStat: BoardDiffStat = BoardDiffStat(),
+    val reason: String? = null,
+    val reviewSummary: String? = null,
+    val reviewPass: Boolean? = null,
+) {
+    companion object {
+        fun from(j: JsonValue?): BoardAttemptRecord? {
+            val id = j?.get("id")?.string?.takeIf { it.isNotBlank() } ?: return null
+            return BoardAttemptRecord(
+                id = id,
+                seq = j["seq"]?.int ?: 0,
+                trackId = j["trackId"]?.string ?: "",
+                agent = j["agent"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                status = j["status"]?.string ?: "undone",
+                hypothesis = j["hypothesis"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                metric = j["metric"]?.double,
+                diffStat = BoardDiffStat.from(j["diffStat"]),
+                reason = j["reason"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                reviewSummary = j["review"]?.get("summary")?.string?.trim()?.takeIf { it.isNotEmpty() },
+                reviewPass = j["review"]?.get("pass")?.bool,
+            )
+        }
+    }
+}
+
+data class BoardNextIdea(val id: String, val text: String, val tag: String? = null) {
+    companion object {
+        fun from(j: JsonValue?): BoardNextIdea? {
+            val id = j?.get("id")?.string?.takeIf { it.isNotBlank() } ?: return null
+            val text = j["text"]?.string?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            return BoardNextIdea(id, text, j["tag"]?.string?.trim()?.takeIf { it.isNotEmpty() })
+        }
+    }
+}
+
+data class BoardTrackState(
+    val id: String,
+    val label: String,
+    val agent: String? = null,
+    val paneId: String? = null,
+    val branch: String? = null,
+    val state: String,
+    val progress: BoardToolProgress? = null,
+    val error: String? = null,
+) {
+    companion object {
+        fun from(j: JsonValue?): BoardTrackState? {
+            val id = j?.get("id")?.string?.takeIf { it.isNotBlank() } ?: return null
+            return BoardTrackState(
+                id = id,
+                label = j["label"]?.string?.trim()?.takeIf { it.isNotEmpty() } ?: id,
+                agent = j["agent"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                paneId = j["paneId"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                branch = j["branch"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                state = j["state"]?.string ?: "queued",
+                progress = BoardToolProgress.from(j["progress"]),
+                error = j["error"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+            )
+        }
+    }
+}
+
+data class BoardRunState(
+    val id: String,
+    val boardId: String,
+    val cardId: String,
+    val cardTitle: String,
+    val status: String,
+    val statusReason: String? = null,
+    val verify: BoardVerifySpec? = null,
+    val baselineMetric: Double? = null,
+    val bestMetric: Double? = null,
+    val bestTrackId: String? = null,
+    val totalAttempts: Int = 0,
+    val keptCount: Int = 0,
+    val undoneCount: Int = 0,
+    val costUsd: Double = 0.0,
+    val tracks: List<BoardTrackState> = emptyList(),
+    val nextQueue: List<BoardNextIdea> = emptyList(),
+    val etag: String = "",
+) {
+    companion object {
+        fun from(j: JsonValue?): BoardRunState? {
+            val id = j?.get("id")?.string?.takeIf { it.isNotBlank() } ?: return null
+            return BoardRunState(
+                id = id,
+                boardId = j["boardId"]?.string ?: "",
+                cardId = j["cardId"]?.string ?: "",
+                cardTitle = j["cardTitle"]?.string ?: "",
+                status = j["status"]?.string ?: "running",
+                statusReason = j["statusReason"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                verify = BoardVerifySpec.from(j["verify"]),
+                baselineMetric = j["baselineMetric"]?.double,
+                bestMetric = j["bestMetric"]?.double,
+                bestTrackId = j["bestTrackId"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                totalAttempts = j["totalAttempts"]?.int ?: 0,
+                keptCount = j["keptCount"]?.int ?: 0,
+                undoneCount = j["undoneCount"]?.int ?: 0,
+                costUsd = j["costUsd"]?.double ?: 0.0,
+                tracks = j["tracks"]?.array?.mapNotNull { BoardTrackState.from(it) } ?: emptyList(),
+                nextQueue = j["nextQueue"]?.array?.mapNotNull { BoardNextIdea.from(it) } ?: emptyList(),
+                etag = j["etag"]?.string ?: "",
+            )
+        }
+    }
+}
+
+data class BoardRunDetail(
+    val run: BoardRunState? = null,
+    val attempts: List<BoardAttemptRecord> = emptyList(),
+    val unchanged: Boolean = false,
+) {
+    companion object {
+        fun from(j: JsonValue): BoardRunDetail = BoardRunDetail(
+            run = BoardRunState.from(j["run"]),
+            attempts = j["attempts"]?.array?.mapNotNull { BoardAttemptRecord.from(it) } ?: emptyList(),
+            unchanged = j["unchanged"]?.bool ?: false,
+        )
+    }
+}
+
+data class BoardAttemptDetail(val attempt: BoardAttemptRecord, val diff: String, val log: String) {
+    companion object {
+        fun from(j: JsonValue): BoardAttemptDetail? {
+            val att = BoardAttemptRecord.from(j["attempt"]) ?: return null
+            return BoardAttemptDetail(att, j["diff"]?.string ?: "", j["log"]?.string ?: "")
+        }
+    }
+}
 
 data class Board(
     val id: String,
@@ -204,6 +535,16 @@ data class Board(
     val projectSync: BoardProjectSync? = null,
     /** Why the last project sync failed, with the command that fixes it. */
     val projectSyncError: String? = null,
+    /** The folder [workspace] had when it was picked: two can share a name. */
+    val workspaceFolder: String? = null,
+    /** Each card starts in its own git worktree. */
+    val worktrees: Boolean = false,
+    /** Optional base git ref for new card worktrees. */
+    val worktreeBase: String? = null,
+    /** Board-level default verification contract. */
+    val verify: BoardVerifySpec? = null,
+    /** Board-level default autopilot policy. */
+    val autopilot: BoardAutopilotPolicy? = null,
 ) {
     /** "Sync with Project" shows where "Sync issues" does, and wherever a
      *  board is linked already (to unlink it). */
@@ -226,6 +567,11 @@ data class Board(
                 j["issuesError"]?.string?.trim()?.takeIf { it.isNotEmpty() },
                 BoardProjectSync.from(j["projectSync"]),
                 j["projectSyncError"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                j["workspaceFolder"]?.string?.takeIf { it.isNotBlank() },
+                j["worktrees"]?.bool ?: false,
+                j["worktreeBase"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                BoardVerifySpec.from(j["verify"]),
+                BoardAutopilotPolicy.from(j["autopilot"]),
             )
         }
     }
@@ -247,6 +593,7 @@ data class BoardChat(
     val agent: AgentKind?,
     val status: BoardChatStatus,
     val title: String?,
+    val progress: BoardToolProgress? = null,
 ) {
     companion object {
         fun from(j: JsonValue?): BoardChat? {
@@ -254,6 +601,7 @@ data class BoardChat(
             return BoardChat(
                 pane, j["workspaceId"]?.string, j["workspace"]?.string, AgentKind.of(j["agent"]?.string),
                 BoardChatStatus.of(j["status"]?.string), j["title"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                BoardToolProgress.from(j["progress"]),
             )
         }
     }
@@ -317,6 +665,10 @@ data class BoardCard(
     val tracked: Boolean = false,
     /** The thinking level its agent starts on; null = the agent's or model's own. */
     val reasoningEffort: String? = null,
+    val workspaceFolder: String? = null,
+    val verify: BoardVerifySpec? = null,
+    val autopilot: BoardAutopilotPolicy? = null,
+    val runSummary: BoardRunSummary? = null,
 ) {
     /** The pane to open, unless it was closed. */
     val openPane: String? get() = chat?.takeIf { it.status != BoardChatStatus.Gone }?.paneId
@@ -339,6 +691,10 @@ data class BoardCard(
                 CardIssue.from(j["issue"]), CardItem.from(j["item"]),
                 j["tracked"]?.bool ?: false,
                 j["reasoningEffort"]?.string?.trim()?.takeIf { it.isNotEmpty() },
+                j["workspaceFolder"]?.string?.takeIf { it.isNotBlank() },
+                BoardVerifySpec.from(j["verify"]),
+                BoardAutopilotPolicy.from(j["autopilot"]),
+                BoardRunSummary.from(j["runSummary"]),
             )
         }
     }
@@ -396,6 +752,60 @@ object BoardModelRules {
      *  model while the card runs the board's agent, else null. */
     fun inheritedModel(cardAgent: AgentKind?, board: Board?): String? =
         if (board != null && inheritsBoard(cardAgent, board.agent)) board.model else null
+
+    /** The folder a form's agent would start in: the place it names, else its
+     *  board's. "" when that isn't known. One inside WSL has the distro's
+     *  agents and models, not Windows' (Discord: jym, krin). */
+    fun folder(workspace: String, cwd: String, board: Board?, snapshot: HerdrSnapshot): String {
+        val place = normalize(workspace) ?: normalize(cwd)
+            ?: board?.let { normalize(place(it.workspace, it.workspaceFolder)) } ?: board?.cwd?.let(::normalize) ?: return ""
+        val (name, kept) = split(placeNow(place, snapshot))
+        val ws = snapshot.workspaces.firstOrNull { (it.label == name || it.id == name) && (kept.isEmpty() || it.folder == kept) }
+        val folder = if (ws != null) snapshot.workspaceFolder(ws).orEmpty() else kept.ifEmpty { name }
+        return folder.takeIf { absolute.containsMatchIn(it) }.orEmpty()
+    }
+
+    // Two workspaces can share a name, so a form keeps the one picked as its
+    // name with the folder it has, on a second line.
+
+    fun place(workspace: String?, folder: String?): String = when {
+        workspace.isNullOrBlank() -> ""
+        folder.isNullOrBlank() -> workspace.trim()
+        else -> workspace.trim() + "\n" + folder.trim()
+    }
+
+    fun split(place: String): Pair<String, String> = place.substringBefore('\n').trim() to place.substringAfter('\n', "").trim()
+
+    /** The place as the list has it: a workspace set by its name alone, or
+     *  its id, is the open one it names. */
+    fun placeNow(place: String, snapshot: HerdrSnapshot): String {
+        if (place.isBlank() || '\n' in place) return place
+        snapshot.workspaces.firstOrNull { it.id == place }?.let { return place(it.label, it.folder) }
+        val named = snapshot.workspaces.filter { it.label == place }.map { place(it.label, it.folder) }.distinct()
+        return named.singleOrNull() ?: place // more: which one isn't known
+    }
+
+    /** The computer's workspaces to pick from, place to title; those that
+     *  share a name say their folder too. */
+    fun places(snapshot: HerdrSnapshot): List<Pair<String, String>> {
+        val all = snapshot.workspaces.filter { it.label.isNotBlank() }.distinctBy { place(it.label, it.folder) }
+        return all.map { w ->
+            val short = w.shortFolder?.takeIf { all.count { it.label == w.label } > 1 }
+            place(w.label, w.folder) to (if (short != null) "${w.label} · $short" else w.label)
+        }
+    }
+
+    /** What a request says for a place; a null clears it. */
+    fun fields(place: String): Map<String, Any?> {
+        val (name, folder) = split(place)
+        return buildMap {
+            put("workspace", name.ifEmpty { null })
+            if (folder.isNotEmpty()) put("workspaceFolder", folder)
+        }
+    }
+
+    /** As its computer names it: `/…`, a Windows drive, a WSL share. */
+    private val absolute = Regex("""^(/|\\\\|[A-Za-z]:[\\/])""")
 
     /** Summary shown on the form's Model row. */
     fun displayName(model: String, inheritedModel: String?, inheritLabel: String, catalog: AgentLaunchCatalog?): String {
@@ -509,7 +919,7 @@ suspend fun AlmaApi.board(id: String): BoardDetail {
     return BoardDetail(board, j["cards"]?.array?.mapNotNull { BoardCard.from(it) } ?: emptyList())
 }
 
-/** Fields of a board to save: name, workspace, cwd, agent, parallel, follow,
+/** Fields of a board to save: name, workspace, workspaceFolder, cwd, agent, parallel, follow,
  *  project (true = keep it in its project's `.alma/boards.json`). A null
  *  clears it. */
 suspend fun AlmaApi.createBoard(fields: Map<String, Any?>): Board =
@@ -523,14 +933,15 @@ suspend fun AlmaApi.deleteBoard(id: String) { boardCheck(backend.delete("/api/bo
 suspend fun AlmaApi.addCard(boardId: String, fields: Map<String, Any?>): CardResult =
     cardResult(boardCheck(json("POST", "/api/boards/${enc(boardId)}/cards", JsonValue.wrap(fields))))
 
-/** title, body, column, index, workspace, cwd, agent, model. */
+/** title, body, column, index, workspace, workspaceFolder, cwd, agent, model. */
 suspend fun AlmaApi.updateCard(id: String, fields: Map<String, Any?>): CardResult =
     cardResult(boardCheck(json("PATCH", "/api/boards/cards/${enc(id)}", JsonValue.wrap(fields))))
 
 /** The models [agent] (empty = computer's default coding agent) can start on
- *  here (`GET /api/herdr/models?agent=`); null when unreachable or unsupported. */
-suspend fun AlmaApi.boardModels(agent: String): AgentLaunchCatalog? {
-    val path = "/api/herdr/models?agent=" + enc(agent)
+ *  here, in [cwd] where it is known (`GET /api/herdr/models?agent=`); null when
+ *  unreachable or unsupported. */
+suspend fun AlmaApi.boardModels(agent: String, cwd: String = ""): AgentLaunchCatalog? {
+    val path = "/api/herdr/models?agent=" + enc(agent) + if (cwd.isEmpty()) "" else "&cwd=" + enc(cwd)
     val r = try { backend.get(path) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { null }
     if (r == null || !r.isOK) return null
     return AgentLaunchCatalog.decode(r.json)
@@ -592,6 +1003,59 @@ suspend fun AlmaApi.boardByPane(pane: String): PaneBoard? {
     return PaneBoard(card, board)
 }
 
+suspend fun AlmaApi.boardRuns(boardId: String): BoardRunsOverview =
+    BoardRunsOverview.from(boardCheck(backend.get("/api/boards/${enc(boardId)}/runs")))
+
+suspend fun AlmaApi.cardRun(cardId: String, etag: String? = null, limit: Int = 200): BoardRunDetail {
+    val q = buildString {
+        append("?limit=$limit")
+        if (!etag.isNullOrEmpty()) append("&etag=${enc(etag)}")
+    }
+    return BoardRunDetail.from(boardCheck(backend.get("/api/boards/cards/${enc(cardId)}/run$q")))
+}
+
+suspend fun AlmaApi.startCardRun(cardId: String, fields: Map<String, Any?> = emptyMap()) {
+    boardCheck(json("POST", "/api/boards/cards/${enc(cardId)}/run/start", JsonValue.wrap(fields)))
+}
+
+suspend fun AlmaApi.pauseCardRun(cardId: String, resume: Boolean) {
+    boardCheck(json("POST", "/api/boards/cards/${enc(cardId)}/run/pause", JsonValue.of("resume" to resume)))
+}
+
+suspend fun AlmaApi.stopCardRun(cardId: String) {
+    boardCheck(json("POST", "/api/boards/cards/${enc(cardId)}/run/stop", JsonValue.of()))
+}
+
+suspend fun AlmaApi.checkCardRun(cardId: String, trackId: String? = null) {
+    val body = if (trackId.isNullOrEmpty()) JsonValue.of() else JsonValue.of("trackId" to trackId)
+    boardCheck(json("POST", "/api/boards/cards/${enc(cardId)}/run/check", body))
+}
+
+suspend fun AlmaApi.queueCardIdea(cardId: String, text: String? = null, removeId: String? = null) {
+    val map = buildMap<String, Any?> {
+        if (removeId != null) put("removeId", removeId)
+        if (text != null) {
+            put("text", text)
+            put("source", "user")
+        }
+    }
+    boardCheck(json("POST", "/api/boards/cards/${enc(cardId)}/run/queue", JsonValue.wrap(map)))
+}
+
+suspend fun AlmaApi.attemptDetail(cardId: String, attemptId: String): BoardAttemptDetail? =
+    BoardAttemptDetail.from(boardCheck(backend.get("/api/boards/cards/${enc(cardId)}/run/attempts/${enc(attemptId)}")))
+
+suspend fun AlmaApi.landCardRun(cardId: String, trackId: String?, strategy: String, markDone: Boolean): String {
+    val map = buildMap<String, Any?> {
+        put("strategy", strategy)
+        put("markDone", markDone)
+        put("cleanOthers", true)
+        if (!trackId.isNullOrEmpty()) put("trackId", trackId)
+    }
+    val j = boardCheck(json("POST", "/api/boards/cards/${enc(cardId)}/run/land", JsonValue.wrap(map)))
+    return j["result"]?.string ?: j["branch"]?.string ?: "ok"
+}
+
 // MARK: - Store
 
 /**
@@ -621,10 +1085,16 @@ class BoardStore(private val scope: CoroutineScope, private val memory: KeyValue
      *  looked up (a pane known not to be a card's is absent). */
     val panes = mutableStateMapOf<String, PaneBoard>()
     /** Cached `GET /api/herdr/models?agent=` catalogs for the current computer,
-     *  keyed by agent raw value (`""` = the computer's default coding agent). */
-    val models = mutableStateMapOf<String, AgentLaunchCatalog>()
+     *  by agent raw value (`""` = the computer's default coding agent) and folder. */
+    val models = mutableStateMapOf<Pair<String, String>, AgentLaunchCatalog>()
+    /** What [agent] can start on in [cwd] ("" = no folder known), once asked. */
+    fun launch(agent: String, cwd: String = ""): AgentLaunchCatalog? = models[agent to cwd]
     /** Bumped on every `board_changed`, so an open chat looks its card up again. */
     var revision by mutableIntStateOf(0); private set
+    /** Bumped on every `board_run_changed`, so Runs screens refresh. */
+    var runRevision by mutableIntStateOf(0); private set
+    val runsOverviews = mutableStateMapOf<String, BoardRunsOverview>()
+    val runDetails = mutableStateMapOf<String, BoardRunDetail>()
     private var listJob: Job? = null
 
     fun revision(id: String): Int = revisions[id] ?: 0
@@ -726,6 +1196,22 @@ class BoardStore(private val scope: CoroutineScope, private val memory: KeyValue
         refresh(api, 150)
     }
 
+    fun runChanged(boardId: String?, cardId: String?, api: AlmaApi?, computer: String? = null) {
+        runRevision++
+        if (computer != this.computer) return
+        if (boardId != null) revisions[boardId] = revision(boardId) + 1
+        api ?: return
+        scope.launch {
+            if (boardId != null) runCatching { runsOverviews[boardId] = api.boardRuns(boardId) }
+            if (cardId != null) {
+                runCatching {
+                    val det = api.cardRun(cardId, runDetails[cardId]?.run?.etag)
+                    if (!det.unchanged) runDetails[cardId] = det
+                }
+            }
+        }
+    }
+
     /** Which card's chat [pane] is, if any. A failed lookup keeps what was known. */
     suspend fun lookUp(api: AlmaApi, pane: String) {
         val found = try {
@@ -739,15 +1225,15 @@ class BoardStore(private val scope: CoroutineScope, private val memory: KeyValue
     }
 
     /** Fetches and caches `GET /api/herdr/models?agent=` for the current computer
-     *  (`""` = its default coding agent). Failures and still-loading responses
+     *  (`""` = its default coding agent) in [cwd]. Failures and still-loading responses
      *  are not cached so the next open retries. */
-    suspend fun loadModels(agent: String, api: AlmaApi?): AgentLaunchCatalog? {
-        models[agent]?.let { return it }
+    suspend fun loadModels(agent: String, api: AlmaApi?, cwd: String = ""): AgentLaunchCatalog? {
+        launch(agent, cwd)?.let { return it }
         api ?: return null
         val asked = computer to pairing
-        val catalog = api.boardModels(agent) ?: return null
+        val catalog = api.boardModels(agent, cwd) ?: return null
         if (asked != computer to pairing) return null
-        if (!catalog.loading) models[agent] = catalog
+        if (!catalog.loading) models[agent to cwd] = catalog
         return catalog
     }
 

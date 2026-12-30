@@ -201,6 +201,8 @@ var fastTiming = timing{
 	dialStuck:       time.Hour,
 	watchdog:        time.Hour,
 	drainPoll:       5 * time.Millisecond,
+	refusedMin:      20 * time.Millisecond,
+	refusedMax:      time.Hour,
 }
 
 func startClient(t *testing.T, cfg ClientConfig, tm timing) *Client {
@@ -380,6 +382,46 @@ func TestClientLocalSocketAndUnknownTunnel(t *testing.T) {
 	a.sendJSON(t, "t", "wopen", "id", "w3", "path", "/ws#x")
 	if msg := a.nextJSON(t, "werr").Val("message"); msg != "The URL contains a fragment identifier" {
 		t.Fatalf("werr %v", msg)
+	}
+}
+
+// TestTunnelStaysOnTheLocalServer: a path that does not begin with a slash
+// would be read as part of the address.
+func TestTunnelStaysOnTheLocalServer(t *testing.T) {
+	var dialed atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { dialed.Add(1) }))
+	defer other.Close()
+	away := "@" + strings.TrimPrefix(other.URL, "http://") + "/x"
+
+	relay := newMockRelay(t)
+	c := startClient(t, ClientConfig{ServerURL: relay.srv.URL, ConnectCode: "c", LocalAddr: localServer(t)}, fastTiming)
+	a := relay.accept(t)
+	a.register(t, 2)
+	waitState(t, c, "connected")
+	a.sendJSON(t, "t", "hreq", "id", "h1", "method", "GET", "path", away, "headers", jsonx.NewObject())
+	if msg := a.nextJSON(t, "herr").Val("message"); msg != badPath {
+		t.Fatalf("herr %v", msg)
+	}
+	a.sendJSON(t, "t", "wopen", "id", "w1", "path", away)
+	if msg := a.nextJSON(t, "werr").Val("message"); msg != badPath {
+		t.Fatalf("werr %v", msg)
+	}
+
+	relay2 := newMockRelay(t)
+	startClient(t, ClientConfig{ServerURL: relay2.srv.URL, ConnectCode: "e2e-code", LocalAddr: localServer(t), E2E: true}, fastTiming)
+	b := relay2.accept(t)
+	b.register(t, 2)
+	p := openPhone(t, b, "tun", "e2e-code")
+	p.s.SendFrame(frameOf("t", "hreq", "id", "1", "method", "GET", "path", away, "headers", jsonx.NewObject()))
+	if msg := p.next(t, "herr").Val("message"); msg != badPath {
+		t.Fatalf("herr %v", msg)
+	}
+	p.s.SendFrame(frameOf("t", "wopen", "id", "2", "path", away))
+	if msg := p.next(t, "werr").Val("message"); msg != badPath {
+		t.Fatalf("werr %v", msg)
+	}
+	if n := dialed.Load(); n != 0 {
+		t.Fatalf("the other server was asked %d times", n)
 	}
 }
 

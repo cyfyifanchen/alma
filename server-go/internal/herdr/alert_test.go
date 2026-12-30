@@ -2,6 +2,7 @@ package herdr
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -18,9 +19,48 @@ import (
 func TestPermissionPromptGolden(t *testing.T) {
 	cases, golden := goldenCases(t, "alert")
 	for i, c := range cases {
-		line := jsonx.MarshalString(obj("name", c.Val("name"), "out", ParsePermissionPrompt(strVal(c, "screen")).JS()))
+		line := jsonx.MarshalString(obj("name", c.Val("name"), "out", ParsePermissionPrompt(strVal(c, "screen")).JS(), "ask", askJS(AlertAsk(strVal(c, "screen")))))
 		if line != golden[i] {
 			t.Errorf("case %d %v:\n go: %s\n ts: %s", i, c.Val("name"), line, golden[i])
+		}
+	}
+}
+
+// askJS is alertAsk's null for "".
+func askJS(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+// TestAlertAskScreens: the words on the lock screen for the screens the
+// agents really drew.
+func TestAlertAskScreens(t *testing.T) {
+	raw, err := os.ReadFile("testdata/alertask-screens.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var screens []struct {
+		File, Ask string
+		Buttons   bool
+	}
+	if err := json.Unmarshal(raw, &screens); err != nil {
+		t.Fatal(err)
+	}
+	if len(screens) < 20 {
+		t.Fatalf("%d screens", len(screens))
+	}
+	for _, s := range screens {
+		b, err := os.ReadFile(filepath.Join("..", "..", "..", "desktop-native", "internal", "herdr", "testdata", s.File))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := AlertAsk(string(b)); got != s.Ask {
+			t.Errorf("%s:\n got %q\nwant %q", s.File, got, s.Ask)
+		}
+		if got := ParsePermissionPrompt(string(b)) != nil; got != s.Buttons {
+			t.Errorf("%s: buttons %v", s.File, got)
 		}
 	}
 }
@@ -190,7 +230,45 @@ func TestAgentStatusAlert(t *testing.T) {
 	if InputBoxShows(string(raw)) {
 		t.Error("subagent-approval.txt read as agy at its input box")
 	}
-	if got := js(alertOf(&statusRig{pane: agy, screen: string(raw)}, "blocked")); got != `{"paneId":"p1","title":"api · Fix the bug","body":"Needs your input · alma"}` {
+	// Working agy with subagents / swarm / overflow under its input box and a
+	// wrapped user message above it is at its input box, not asking a choice.
+	rule := strings.Repeat("─", 80)
+	workingSubagents := strings.Join([]string{
+		strings.Repeat("─", 60),
+		"> 选A，但是你要调整一下。首先，整个场景的质感还是没有像那个原推中那个视频的质感。",
+		"  一定的动感在的，比如说他抽完烟进入汽车，然后发动汽车把车开走。",
+		"",
+		"⣻ Calling MCP tool... 3s",
+		rule, ">", rule,
+		"  ● Swarm(Cards)  coordinator: @desktop-ui … · 9 posts",
+		"  ● Agent(worker: ui)  Running command · 1m06s",
+		"  ↓ 1 more",
+		rule,
+		"esc to cancel                              accept-edits · Gemini Neon · xhigh",
+	}, "\n")
+	if !InputBoxShows(workingSubagents) {
+		t.Error("working agy with subagents/swarm panel: InputBoxShows false")
+	}
+	if DialogShows(workingSubagents) || ShowsChoice(workingSubagents) || WaitsOnPerson(workingSubagents) {
+		t.Error("working agy with subagents/swarm panel read as waiting on a choice")
+	}
+	// Even with an unfamiliar panel under the input box, a wrapped message
+	// above the input box is never a bare choice.
+	unknownPanel := strings.Join([]string{
+		strings.Repeat("─", 60),
+		"> 选A，但是你要调整一下。",
+		"  一定的动感在的。",
+		"",
+		"⣻ Calling MCP tool... 3s",
+		rule, ">", rule,
+		"  Some future panel row",
+		rule,
+		"esc to cancel                              accept-edits · Gemini Neon · xhigh",
+	}, "\n")
+	if ShowsChoice(unknownPanel) || WaitsOnPerson(unknownPanel) {
+		t.Error("wrapped message above input box read as a choice")
+	}
+	if got := js(alertOf(&statusRig{pane: agy, screen: string(raw)}, "blocked")); got != `{"paneId":"p1","title":"api · Fix the bug","body":"Allow: Bash(touch s5.txt) · alma"}` {
 		t.Errorf("agy approval panel: %s", got)
 	}
 	r := &statusRig{}
@@ -282,7 +360,7 @@ func TestAlertMirrorsNode(t *testing.T) {
 		"send({ paneId: change.pane_id, ...alertText(change, snap, 'Finished', title), actions: 'done' });",
 		"if (!t.asks && t.busy) return;",
 		"if (change.to === 'blocked' && !t.asks && !t.pending) {",
-		"const what = prompt ? prompt.question : 'Needs your input';",
+		"const what = (screenText !== null && alertAsk(screenText)) || (prompt ? prompt.question : 'Needs your input');",
 		"...(prompt ? { actions: 'blocked' as const, screen: prompt.screen } : {}),",
 		"if (this.remoteAddress(change.pane_id)) return;",
 		"const cwd = p?.foreground_cwd || p?.cwd;\n        if (!cwd || !p?.agent) return;",

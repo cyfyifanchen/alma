@@ -18,7 +18,7 @@ import (
 // firstScreenAgents are core-source.ts FIRST_SCREEN_AGENTS: agents that
 // open on a question (Claude's and Codex's "do you trust this folder?")
 // before any turn.
-var firstScreenAgents = map[string]bool{"claude": true, "codex": true}
+var firstScreenAgents = map[string]bool{"claude": true, "codex": true, "codebuddy": true}
 
 // transcriptRecheckMs is TRANSCRIPT_RECHECK_MS: how long a found Codex
 // rollout is trusted before looking for a newer one.
@@ -33,6 +33,8 @@ type CoreStatusDeps struct {
 	Claude  *CoreClaude
 	// Sessions gives each terminal's session (sessionOf).
 	Sessions *CoreSessions
+	// CodeBuddy knows the CodeBuddys running here; nil for none.
+	CodeBuddy *CoreCodeBuddy
 	// ReadScreen wants a terminal's screen, for whether it waits on the
 	// person; answered with ScreenRead.
 	ReadScreen func(address string)
@@ -69,9 +71,12 @@ type CoreStatus struct {
 	transcripts map[string]transcriptAt
 	// asking: whether a terminal's screen, as last read, waits on the person.
 	asking map[string]bool
-	// agyScreens: the terminal's screen was last read as agy's, for a dialog
-	// of its own (AgyDialogAsks).
-	agyScreens    map[string]bool
+	// screenOf: the agent whose own way a terminal's screen was last read:
+	// "agy" for a dialog of its own (AgyDialogAsks), "hermes" for all it does
+	// (HermesScreen), none for WaitsOnPerson.
+	screenOf map[string]string
+	// hermes: what a terminal's Hermes did when its screen last told.
+	hermes        map[string]string
 	screenReadAt  map[string]float64
 	screenAskedAt map[string]float64
 	// titles: each terminal's title as last seen.
@@ -87,7 +92,8 @@ func NewCoreStatus(deps CoreStatusDeps) *CoreStatus {
 		turns:         map[string]*statusTurn{},
 		transcripts:   map[string]transcriptAt{},
 		asking:        map[string]bool{},
-		agyScreens:    map[string]bool{},
+		screenOf:      map[string]string{},
+		hermes:        map[string]string{},
 		screenReadAt:  map[string]float64{},
 		screenAskedAt: map[string]float64{},
 		titles:        map[string]any{},
@@ -166,23 +172,16 @@ func titleWords(v any) string {
 // reported after the agent exits to its shell (herdrdev/herdr-core#57),
 // which would list a bare shell as an agent. A terminal back at the shell
 // it started with has no agent: hc says so elsewhere; on Windows, where hc
-// names the shell regardless, the process list does.
+// names the shell regardless, the process list does. So it does for a shell
+// run for a command (`sh -c 'pi "…"; true'`, runsScript), in front all the
+// while: its agent was gone from the list with its status (X: @shenggxhz).
 func (s *CoreStatus) DropLeftStatus(terminals []*jsonx.Object) {
 	ask := false
 	for _, t := range terminals {
-		status := objOf(t.Val("status"))
-		if status == nil || (!jsonx.Truthy(status.Val("state")) && !jsonx.Truthy(status.Val("app"))) {
+		if !statusAtShell(t) {
 			continue
 		}
-		fg := objOf(t.Val("foreground"))
-		var fgPid any
-		if fg != nil {
-			fgPid = fg.Val("pid")
-		}
-		if !IsShellTerminal(t) || !jsonx.Truthy(fgPid) || (jsonx.Truthy(t.Val("pid")) && fgPid != t.Val("pid")) {
-			continue
-		}
-		if s.Deps.Windows && liveLocal(t) {
+		if (s.Deps.Windows || runsScript(t)) && liveLocal(t) {
 			ask = true
 			if s.Deps.Claude.shellKeepsAgent(t) {
 				continue
@@ -193,6 +192,21 @@ func (s *CoreStatus) DropLeftStatus(terminals []*jsonx.Object) {
 	if ask {
 		s.Deps.Claude.RefreshProcesses(false)
 	}
+}
+
+// statusAtShell: a terminal at the shell it started with, with an agent's
+// status.
+func statusAtShell(t *jsonx.Object) bool {
+	status := objOf(t.Val("status"))
+	if status == nil || (!jsonx.Truthy(status.Val("state")) && !jsonx.Truthy(status.Val("app"))) {
+		return false
+	}
+	fg := objOf(t.Val("foreground"))
+	var fgPid any
+	if fg != nil {
+		fgPid = fg.Val("pid")
+	}
+	return IsShellTerminal(t) && jsonx.Truthy(fgPid) && (!jsonx.Truthy(t.Val("pid")) || fgPid == t.Val("pid"))
 }
 
 // shellKeepsAgent: no process list yet, or an agent runs under the
@@ -207,25 +221,30 @@ func (c *CoreClaude) shellKeepsAgent(t *jsonx.Object) bool {
 func (s *CoreStatus) ScreenRead(address, text string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.agyScreens[address] {
+	switch s.screenOf[address] {
+	case "agy":
 		s.asking[address] = AgyDialogAsks(text)
-	} else {
+	case "hermes":
+		if state := HermesScreen(text); state != "" {
+			s.hermes[address] = state
+		}
+	default:
 		s.asking[address] = WaitsOnPerson(text)
 	}
 }
 
 // readScreen is readScreen: a terminal's screen read in the background, at
-// most every 2 s, for asking; agy's for a dialog of its own (AgyDialogAsks).
-func (s *CoreStatus) readScreen(address string, agy bool) {
+// most every 2 s, for asking; of: the agent read in its own way (screenOf).
+func (s *CoreStatus) readScreen(address, of string) {
 	now := s.now()
 	if s.screenReadAt[address] > now-2_000 {
 		return
 	}
 	s.screenReadAt[address] = now
-	if agy {
-		s.agyScreens[address] = true
+	if of != "" {
+		s.screenOf[address] = of
 	} else {
-		delete(s.agyScreens, address)
+		delete(s.screenOf, address)
 	}
 	if s.Deps.ReadScreen != nil {
 		s.Deps.ReadScreen(address)
@@ -276,6 +295,8 @@ func (s *CoreStatus) transcriptFile(agent, kind, value, cwd string) string {
 		file = herdrtranscript.FindCodexTranscript(value, s.codexHomes())
 	case herdrtranscript.IsPiAgent(agent):
 		file = herdrtranscript.FindPiTranscript(kind, value, s.Deps.Home)
+	case agent == "codebuddy" && s.Deps.CodeBuddy != nil:
+		file = herdrtranscript.FindCodeBuddyTranscript(value, cwd, s.Deps.CodeBuddy.Dir)
 	}
 	if file != "" {
 		s.transcripts[key] = transcriptAt{file: file, at: s.now()}
@@ -316,7 +337,7 @@ func (s *CoreStatus) InferStatus(terminals []*jsonx.Object) {
 	// waits: the screen read decides; blocked since it first asked.
 	waits := func(t *jsonx.Object, address string, status *jsonx.Object, app string) {
 		kept[address] = true
-		s.readScreen(address, false)
+		s.readScreen(address, "")
 		if !s.asking[address] {
 			delete(s.screenAskedAt, address)
 			return
@@ -357,7 +378,7 @@ func (s *CoreStatus) InferStatus(terminals []*jsonx.Object) {
 		// hc calls the pane done and the transcript ends in their message.
 		if (reported == "done" || reported == "error" || reported == "idle") && c.AgentOf(t) == "agy" {
 			kept[address] = true
-			s.readScreen(address, true)
+			s.readScreen(address, "agy")
 			if !s.asking[address] {
 				delete(s.screenAskedAt, address)
 				continue
@@ -375,6 +396,35 @@ func (s *CoreStatus) InferStatus(terminals []*jsonx.Object) {
 			continue
 		}
 		agent := c.AgentOf(t)
+		// Hermes reports nothing to hc and keeps no transcript Alma reads:
+		// its message box's mark says what it does.
+		if agent == "hermes" {
+			kept[address] = true
+			s.readScreen(address, "hermes")
+			state, kindOut := s.hermes[address], ""
+			if state == "" {
+				continue
+			}
+			if state == "ask" {
+				state, kindOut = "blocked", "ask"
+			}
+			entry := s.turns[address]
+			if entry == nil || entry.file != "" {
+				entry = &statusTurn{}
+				s.turns[address] = entry
+			}
+			// Back at its box from a turn Alma saw run: done, until seen.
+			if state == "idle" && entry.state != "" && entry.state != "idle" {
+				state = "done"
+			}
+			if state != entry.state {
+				entry.state = state
+				entry.since = now
+			}
+			t.Set("status", statusWith(status, agent, state, kindOut))
+			t.Set("status_ms", entry.since)
+			continue
+		}
 		var read func([]string) *Turn
 		if agent != "" {
 			read = TurnReaders[agent]
@@ -394,6 +444,20 @@ func (s *CoreStatus) InferStatus(terminals []*jsonx.Object) {
 		stOK := false
 		if file != "" {
 			mtime, size, stOK = statFile(file)
+		}
+		run, runAt := "", 0.0
+		if agent == "codebuddy" && s.Deps.CodeBuddy != nil {
+			run, runAt = s.Deps.CodeBuddy.Run(t)
+			// It makes its session's file as it starts, before its first
+			// screen is answered: an empty one says nothing yet.
+			stOK = stOK && size > 0
+		}
+		if run == "idle" && !stOK {
+			// At its prompt with nothing said yet, or on its first screen
+			// (signing in, trusting the folder).
+			t.Set("status", statusWith(status, agent, "idle", ""))
+			waits(t, address, status, agent)
+			continue
 		}
 		if agent != "" && !stOK && firstScreenAgents[agent] {
 			// No turn yet: the agent may be on its first screen, asking
@@ -425,6 +489,28 @@ func (s *CoreStatus) InferStatus(terminals []*jsonx.Object) {
 			s.turns[address] = entry
 		}
 		turn := entry.turn
+		if run == "idle" && entry.written > runAt {
+			run = "" // written since it said so
+		}
+		if run != "" {
+			// CodeBuddy says it itself.
+			said := Turn{State: "idle"}
+			if turn != nil {
+				said = *turn
+			}
+			switch {
+			case run == "idle":
+				if said.Asks = false; said.State != "idle" {
+					said.State = "done"
+				}
+			case run == "waiting_for_permission":
+				said.State = "blocked"
+			default:
+				said.State = "working"
+			}
+			said.ToolPending = false
+			turn = &said
+		}
 		if turn == nil {
 			continue
 		}
@@ -457,11 +543,11 @@ func (s *CoreStatus) InferStatus(terminals []*jsonx.Object) {
 		if turn.Asks {
 			state = "blocked"
 		} else if state == "working" && turn.ToolPending && now-entry.written > 1_500 {
-			s.readScreen(address, false)
+			s.readScreen(address, "")
 			if s.asking[address] {
 				state = "blocked"
 			}
-		} else {
+		} else if state != "blocked" {
 			delete(s.asking, address)
 		}
 		if state != entry.state {
@@ -490,9 +576,14 @@ func (s *CoreStatus) InferStatus(terminals []*jsonx.Object) {
 			delete(s.screenReadAt, a)
 		}
 	}
-	for a := range s.agyScreens {
+	for a := range s.screenOf {
 		if !kept[a] {
-			delete(s.agyScreens, a)
+			delete(s.screenOf, a)
+		}
+	}
+	for a := range s.hermes {
+		if !kept[a] || s.screenOf[a] != "hermes" {
+			delete(s.hermes, a)
 		}
 	}
 	for a := range s.screenAskedAt {
@@ -500,6 +591,21 @@ func (s *CoreStatus) InferStatus(terminals []*jsonx.Object) {
 			delete(s.screenAskedAt, a)
 		}
 	}
+}
+
+// CodeBuddyWorks is whether the CodeBuddy in t is on a turn, not waiting to be
+// allowed something: as it says, else as its session was last read.
+func (s *CoreStatus) CodeBuddyWorks(t *jsonx.Object) bool {
+	if s.Deps.CodeBuddy == nil {
+		return false
+	}
+	if run, _ := s.Deps.CodeBuddy.Run(t); run != "" {
+		return run != "idle" && run != "waiting_for_permission"
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e := s.turns[addressOf(t)]
+	return e != nil && e.state == "working"
 }
 
 // idleAt is claudeIdleAt: when the Claude in a terminal last said it was

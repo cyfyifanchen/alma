@@ -63,6 +63,16 @@ describe('lead core', () => {
         expect(leadBashRefusal('alma run "make it"')).not.toBeNull();
     });
 
+    // A shell script reads an unquoted `#2` as a comment, so the command
+    // went out with no thread at all (Discord: Been).
+    it('writes thread numbers in commands without a #', () => {
+        const texts = [reportText([{ n: 2, title: 'Tests', agent: 'codex', computer: null, state: 'done', lastReply: 'ok' }], 0), LEAD_SKILL_BODY];
+        for (const text of texts) {
+            expect(text).toMatch(/alma lead read <n>/);
+            expect(text).not.toMatch(/alma lead \w+ \[?#/);
+        }
+    });
+
     it('writes the report and the lead context', () => {
         const r = reportText([{ n: 2, title: 'Tests', agent: 'codex', computer: 'mac1', state: 'done', lastReply: 'All green.' }], 1);
         expect(r).toContain('#2 "Tests" (Codex on mac1) finished.');
@@ -77,7 +87,7 @@ describe('lead core', () => {
         expect(c).toContain('Goal: Ship it');
         expect(c).toContain('#1 A — Alma, working');
         // One digest by who has to act, and nothing is done without evidence.
-        for (const w of ['one digest of all the threads', '- Needs you:', '- Finished:', '- Running:', 'what was run and what that showed']) expect(c).toContain(w);
+        for (const w of ['one digest of all the threads', '- Needs you:', '- Finished:', '- Running:', 'what was run and what that showed', "hold it against the goal and the user's latest instructions", 'never drops something the user asked for']) expect(c).toContain(w);
         expect(r).toContain('without saying what it ran and what that showed goes back');
         const b = childBrief({ leadTitle: 'L', leadRef: 'alma:l', title: 'T', brief: 'Do it.', n: 3 });
         expect(b).toContain('what you checked, as each command or step you ran and what it showed');
@@ -177,6 +187,11 @@ function fakeHost() {
                 if (body.title === 'Blocked') {
                     panes.push({ pane_id: 'w1:p99', agent: body.agent ?? 'claude', agent_status: 'blocked' });
                     throw new Error('that chat is waiting on the user; answer it first, or open a new chat');
+                }
+                if (body.title === 'Trust') {
+                    // Another new chat opened meanwhile: only the message names this one.
+                    panes.push({ pane_id: 'hc:t41', agent: body.agent ?? 'claude', agent_status: 'idle' }, { pane_id: 'hc:t42', agent: body.agent ?? 'claude', agent_status: 'blocked' });
+                    throw new Error("not_started: the agent didn't start on it. Look at that chat (`alma herdr read --pane hc:t42`): the task may still be sitting in its input box");
                 }
                 if (body.pane) return { pane_id: body.pane, workspace_id: 'w1', agent: 'claude', reused: true, cwd: '/' } as never;
                 const pane_id = `w1:p${++nextId}`;
@@ -514,6 +529,13 @@ describe('LeadService', () => {
         expect((svc.links({ ref: 'alma:lead1' }) as { children: { state: string }[] }).children[0].state).toBe('needs_you');
     });
 
+    it('takes the pane a refusal names in backticks', async () => {
+        const { svc } = make();
+        svc.startLead({ ref: 'alma:lead1' });
+        const c = await svc.spawn({ lead: 'alma:lead1', agent: 'codex', title: 'Trust', brief: 'b' });
+        expect(c).toMatchObject({ ref: 'herdr:hc:t42', n: 1 });
+    });
+
     it('sends a herdr thread a follow-up and refuses one mid-turn', async () => {
         const { f, svc } = make();
         svc.startLead({ ref: 'alma:lead1' });
@@ -592,6 +614,11 @@ describe('LeadService', () => {
         const again = new LeadService({ file: path.join(dir, 'leads.json'), host: f.host, now: () => now });
         expect(again.isLeadThread('lead1')).toBe(true);
         expect(again.all().leads[0]).toMatchObject({ ref: 'alma:lead1', counts: { total: 0 }, children: [], childItems: [] });
+        // Archived, or of a lead that no longer shows: a thread still.
+        expect(again.all().childThreads).toEqual(['old']);
+        svc.stopLead({ ref: 'alma:lead1' });
+        expect(svc.all()).toEqual({ leads: [], childThreads: ['old'] });
+        svc.startLead({ ref: 'alma:lead1' });
         svc.archive({ lead: 'alma:lead1', child: '#1', archived: false });
         expect(svc.all().leads[0].children).toEqual(['alma:old']);
         expect(svc.all().leads[0].childItems).toEqual([
@@ -626,7 +653,7 @@ describe('LeadService', () => {
             cwd: string;
             defaultAgent: string;
         };
-        expect(t.agents.map(a => a.id)).toEqual(['alma', 'claude', 'codex', 'pi', 'omp', 'amp', 'opencode', 'devin', 'agy', 'grok']);
+        expect(t.agents.map(a => a.id)).toEqual(['alma', 'claude', 'codex', 'pi', 'omp', 'amp', 'opencode', 'devin', 'hermes', 'agy', 'grok', 'codebuddy']);
         expect(t.agents.find(a => a.id === 'agy')!.label).toBe('Antigravity');
         expect(t.agents.find(a => a.id === 'opencode')!.label).toBe('OpenCode');
         expect(t.agents.find(a => a.id === 'grok')!.label).toBe('Grok Build');
@@ -637,7 +664,7 @@ describe('LeadService', () => {
         expect(t.cwd).toBe('/code/app');
         expect(t.defaultAgent).toBe('claude');
 
-        for (const ag of ['omp', 'amp', 'opencode', 'devin', 'grok'] as const) {
+        for (const ag of ['omp', 'amp', 'opencode', 'devin', 'hermes', 'grok', 'codebuddy'] as const) {
             const spawned = await svc.spawn({ lead: 'alma:lead1', agent: ag, title: `Task ${ag}`, brief: 'do it' });
             expect(spawned.agent).toBe(ag);
             const handed = await svc.handoff({ from: 'alma:lead1', to: { agent: ag }, note: 'go' });

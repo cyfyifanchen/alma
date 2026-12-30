@@ -214,6 +214,19 @@ final class LeadTests: XCTestCase {
         XCTAssertEqual(LeadAskDraft(a).answers(a), [LeadAskAnswer()], "none ticked is an answer on a screen")
     }
 
+    /// The chats a lead has put away come beside the leads (Discord: jym).
+    func testAllNamesTheChatsPutAway() async throws {
+        let backend = StubLeadBackend()
+        backend.answer = (200, try XCTUnwrap(JSONValue.parse(Data(#"{"leads":[{"ref":"alma:c1","children":["alma:k1"]}],"childThreads":["k1","old",3]}"#.utf8))))
+        let api = LeadAPI(backend: backend)
+        let all = try await api.all()
+        XCTAssertEqual(all.leads.map(\.ref), ["alma:c1"])
+        XCTAssertEqual(all.childThreads, ["k1", "old"])
+        backend.answer = (200, ["leads": []])
+        let older = try await api.all()
+        XCTAssertTrue(older.childThreads.isEmpty)
+    }
+
     func testDetailAndAnswerRequests() async throws {
         let backend = StubLeadBackend()
         backend.answer = (200, try XCTUnwrap(JSONValue.parse(Data("""
@@ -294,8 +307,10 @@ final class LeadTests: XCTestCase {
         XCTAssertEqual(Lead.agentTitle("amp"), "Amp")
         XCTAssertEqual(Lead.agentTitle("opencode"), "OpenCode")
         XCTAssertEqual(Lead.agentTitle("devin"), "Devin")
+        XCTAssertEqual(Lead.agentTitle("hermes"), "Hermes")
         XCTAssertEqual(Lead.agentTitle("agy"), "Antigravity")
         XCTAssertEqual(Lead.agentTitle("grok"), "Grok Build")
+        XCTAssertEqual(Lead.agentTitle("codebuddy"), "CodeBuddy Code")
     }
 
     func testClientRequests() async throws {
@@ -311,6 +326,15 @@ final class LeadTests: XCTestCase {
         XCTAssertEqual(c.n, 6)
         XCTAssertEqual(backend.calls.last?.body?["brief"], "do x")
         XCTAssertNil(backend.calls.last?.body?["agent"])
+
+        // (X: @T_t__biu) Delete, from an Alma that has it.
+        XCTAssertFalse(c.deletable)
+        XCTAssertEqual(LeadChild(["ref": "herdr:p1", "deletable": true])?.deletable, true)
+        backend.answer = (200, ["ok": true])
+        try await api.delete(lead: "alma:c1", child: "herdr:p1")
+        XCTAssertEqual(backend.calls.last?.path, "/api/lead/delete")
+        XCTAssertEqual(backend.calls.last?.body?["lead"], "alma:c1")
+        XCTAssertEqual(backend.calls.last?.body?["child"], "herdr:p1")
 
         backend.answer = (409, ["error": "The chat is mid-turn"])
         do {

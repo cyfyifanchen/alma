@@ -11,7 +11,15 @@ const state = await vi.hoisted(async () => {
     const root = temp.mkdtempSync(os.tmpdir() + '/alma-reason-');
     vi.stubEnv('ALMA_USER_DATA_DIR', root);
     vi.stubEnv('ALMA_EVEROS_OWNER', '');
-    return { root, enabled: true, hidden: false, main: 'main', rows: [] as string[], create: vi.fn(() => ({ id: 'side' })) };
+    return {
+        root,
+        metadata: [] as Record<string, unknown>[],
+        enabled: true,
+        hidden: false,
+        main: 'main',
+        rows: [] as string[],
+        create: vi.fn(() => ({ id: 'side' })),
+    };
 });
 vi.mock('../headless/electron-shim', () => ({ app: { isPackaged: false, getPath: () => state.root } }));
 vi.mock('../database-sqlite', () => ({
@@ -21,6 +29,7 @@ vi.mock('../database-sqlite', () => ({
         getActivePathMessages: () =>
             state.rows.map((text, i) => ({
                 id: 'msg-' + i,
+                metadata: state.metadata[i],
                 createdAt: new Date(Date.now() - 1000 + i).toISOString(),
                 message: { role: 'user', parts: [{ type: 'text', text }] },
             })),
@@ -39,6 +48,7 @@ beforeEach(() => {
     state.hidden = false;
     state.main = 'main';
     state.rows = [plan];
+    state.metadata = [];
     fs.mkdirSync(state.root, { recursive: true });
     service = new CronService(1);
     service['ws'] = { readyState: 1, send, close: vi.fn() } as unknown as NonNullable<CronService['ws']>;
@@ -79,6 +89,31 @@ it.each([
     expect(send).not.toHaveBeenCalled();
     expect(fs.existsSync(path.join(state.root, 'conversation-snapshots'))).toBe(false);
 });
+it.each([
+    { text: plan, metadata: { webhook: 'team' } },
+    { text: '[Incoming notification from WeChat] ' + plan, metadata: { personalRunId: 'routed' } },
+])("keeps another person's plan out of the preview and dispatch: $text", async ({ text, metadata }) => {
+    state.rows = [text];
+    state.metadata = [metadata];
+    expect(await previewCheckIn(() => state.main, state.root)).toMatchObject({ reason: 'none', sources: [] });
+    expect((await run()).error).toBe('[Skipped] No open check-in plan');
+    expect(state.create).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(fs.existsSync(path.join(state.root, 'conversation-snapshots'))).toBe(false);
+});
+
+it("keeps the owner's assignment even when a webhook says it is cancelled", async () => {
+    state.rows = [plan, 'Interview cancelled.'];
+    state.metadata = [{ personalRunId: 'assigned' }, { webhook: 'team' }];
+    expect(await previewCheckIn(() => state.main, state.root)).toMatchObject({ reason: 'ready', sources: [{ text: plan }] });
+    await run();
+    expect(send).toHaveBeenCalledTimes(1);
+    const dir = path.join(state.root, 'conversation-snapshots');
+    const snapshot = fs.readFileSync(path.join(dir, fs.readdirSync(dir)[0]), 'utf8');
+    expect(snapshot).toContain(plan);
+    expect(snapshot).not.toContain('Interview cancelled.');
+});
+
 it('allows a supported plan and still sends no request on preview', async () => {
     const result = await previewCheckIn(() => state.main, state.root);
     expect(result.reason).toBe('ready');

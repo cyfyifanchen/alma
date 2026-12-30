@@ -14,10 +14,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/yetone/alma/desktop-native/internal/i18n"
+	"github.com/yetone/alma/desktop-native/internal/lazyre"
 )
 
 // ChatBackend reaches one host: Base is http://127.0.0.1:port for this
@@ -122,7 +124,12 @@ func (b *ChatBackend) Post(ctx context.Context, path string, body any) (ChatResp
 // server's code for it when it gave one.
 type ChatAgentError struct{ Msg, Code string }
 
-func (e *ChatAgentError) Error() string { return e.Msg }
+func (e *ChatAgentError) Error() string {
+	if e.Code == "open_elsewhere" { // the server's words are English (X: @elespitter)
+		return i18n.T("herdr.composer.openElsewhere", "This conversation is open in another app, such as ChatGPT on that computer, so Codex can't write to it here. Close it there, then send again.")
+	}
+	return e.Msg
+}
 
 func chatJmap(v any) map[string]any { m, _ := v.(map[string]any); return m }
 
@@ -217,14 +224,27 @@ func (b *ChatBackend) Screen(ctx context.Context, paneID string, ansi bool) (str
 // host and returns its path there. A named file goes as octet-stream (a
 // .json sent as application/json would be parsed by the host's JSON parser).
 func (b *ChatBackend) Upload(ctx context.Context, data []byte, mimeType, name string) (string, error) {
-	q := ""
+	return b.UploadTo(ctx, data, mimeType, name, "")
+}
+
+// UploadTo is Upload targeted at an hc machine when machine is non-empty,
+// so files attached to a chat on another machine land on that machine's disk.
+func (b *ChatBackend) UploadTo(ctx context.Context, data []byte, mimeType, name, machine string) (string, error) {
+	var params []string
 	ct := mimeType
 	if ct == "" {
 		ct = "application/octet-stream"
 	}
 	if name != "" {
-		q = "?name=" + chatEncodeURI(name)
+		params = append(params, "name="+chatEncodeURI(name))
 		ct = "application/octet-stream"
+	}
+	if machine != "" {
+		params = append(params, "machine="+chatEncodeURI(machine))
+	}
+	q := ""
+	if len(params) > 0 {
+		q = "?" + strings.Join(params, "&")
 	}
 	r, err := b.Request(ctx, "POST", "/api/herdr/upload"+q, data, ct)
 	if err != nil {
@@ -240,6 +260,24 @@ func (b *ChatBackend) Upload(ctx context.Context, data []byte, mimeType, name st
 		return "", &ChatAgentError{Msg: s}
 	}
 	return "", &ChatAgentError{Msg: fmt.Sprintf("Upload failed (HTTP %d).", r.Status)}
+}
+
+// File is the bytes of a file on the agent's computer that its chat may show
+// (MediaPath).
+func (b *ChatBackend) File(ctx context.Context, path string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", b.URL(MediaPath(path)), nil)
+	if err != nil {
+		return nil, err
+	}
+	res, err := b.HTTP.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d", res.StatusCode)
+	}
+	return io.ReadAll(res.Body)
 }
 
 // RestartAgent is the request half of AgentsStore.restartAgent: one
@@ -429,7 +467,7 @@ func (b *ChatBackend) SubagentTail(ctx context.Context, paneID, toolID string, l
 
 // reHcBlocked is herdr-core's own refusal, "t13 is blocked (permission)",
 // from an Alma that passes it on without a code.
-var reHcBlocked = regexp.MustCompile(`^\S+ is blocked \([\w-]+\)$`)
+var reHcBlocked = lazyre.New(`^\S+ is blocked \([\w-]+\)$`)
 
 // AgentBlocked: the message was refused because the agent waits on the
 // person (agent_blocked; herdr-core's "is blocked (permission)"). Its words

@@ -67,15 +67,16 @@ class DesktopUpdateTest {
         }
         assertEquals("Alma 0.4.2 已就绪", t.lookup("Alma 0.4.2 is ready"))
         assertEquals("重启电脑上的 Alma 以完成更新？", t.lookup("Restart Alma on the computer to update?"))
-        assertEquals("检查更新", t.lookup("Check for Updates"))
-        assertEquals("已是最新版本", t.lookup("Up to Date"))
+        assertEquals("检查更新", t.lookup("Check for updates"))
+        assertEquals("已是最新版本", t.lookup("Up to date"))
         assertEquals("在你的电脑上", t.lookup("On your computer"))
     }
 
     @Test fun theNoteNamesTheComputer() {
-        assertEquals("On HQ", me.yetone.alma.settings.desktopUpdateWhere("HQ", zh = false))
-        assertEquals("在 HQ 上", me.yetone.alma.settings.desktopUpdateWhere("HQ", zh = true))
-        assertEquals("On your computer", me.yetone.alma.settings.desktopUpdateWhere(null, zh = false))
-        assertEquals("On your computer", me.yetone.alma.settings.desktopUpdateWhere(" ", zh = true))
+        assertEquals("On HQ", me.yetone.alma.settings.desktopUpdateWhere("HQ", lang = "en"))
+        assertEquals("在 HQ 上", me.yetone.alma.settings.desktopUpdateWhere("HQ", lang = "zh"))
+        assertEquals("HQ에서", me.yetone.alma.settings.desktopUpdateWhere("HQ", lang = "ko"))
+        assertEquals("On your computer", me.yetone.alma.settings.desktopUpdateWhere(null, lang = "en"))
+        assertEquals("On your computer", me.yetone.alma.settings.desktopUpdateWhere(" ", lang = "zh"))
     }
 }

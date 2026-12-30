@@ -18,13 +18,13 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 )
 
 // Error is LeadError: a refusal with its HTTP status.
@@ -75,15 +75,16 @@ type herdrEffortSpec struct {
 // herdrAgentEfforts mirrors herdr/agent_models.go agentLaunches so `alma lead spawn --agent <coding> --effort <e>`
 // forwards each agent's native effort flag instead of silently dropping it (Discord: youngw).
 var herdrAgentEfforts = map[string]herdrEffortSpec{
-	"claude": {[]string{"low", "medium", "high", "xhigh", "max"}, func(e string) []string { return []string{"--effort", e} }},
-	"codex":  {[]string{"low", "medium", "high", "xhigh"}, func(e string) []string { return []string{"-c", "model_reasoning_effort=" + e} }},
-	"pi":     {[]string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}, func(e string) []string { return []string{"--thinking", e} }},
-	"omp":    {[]string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}, func(e string) []string { return []string{"--thinking", e} }},
-	"agy":    {[]string{"low", "medium", "high", "xhigh", "max"}, func(e string) []string { return []string{"--effort", e} }},
-	"grok":   {[]string{"low", "medium", "high", "xhigh"}, func(e string) []string { return []string{"--reasoning-effort", e} }},
+	"claude":    {[]string{"low", "medium", "high", "xhigh", "max"}, func(e string) []string { return []string{"--effort", e} }},
+	"codex":     {[]string{"low", "medium", "high", "xhigh"}, func(e string) []string { return []string{"-c", "model_reasoning_effort=" + e} }},
+	"pi":        {[]string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}, func(e string) []string { return []string{"--thinking", e} }},
+	"omp":       {[]string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}, func(e string) []string { return []string{"--thinking", e} }},
+	"agy":       {[]string{"low", "medium", "high", "xhigh", "max"}, func(e string) []string { return []string{"--effort", e} }},
+	"grok":      {[]string{"low", "medium", "high", "xhigh"}, func(e string) []string { return []string{"--reasoning-effort", e} }},
+	"codebuddy": {[]string{"minimal", "low", "medium", "high", "xhigh", "max"}, func(e string) []string { return []string{"--effort", e} }},
 }
 
-const herdrEffortSupportedList = "alma, claude, codex, pi, omp, agy, grok"
+const herdrEffortSupportedList = "alma, claude, codex, pi, omp, agy, grok, codebuddy"
 
 func resolveLeadEffort(agent, effort string) ([]string, error) {
 	if effort == "" {
@@ -199,6 +200,22 @@ type ChildLinker interface {
 	LinkLeadChild(ctx context.Context, childThreadID, leadThreadID string)
 }
 
+// OrderKeeper is an optional Host extension: what a conversation has been
+// told to keep to for as long as it leads (a Legion operation's standing
+// orders), "" for nothing. The first message said it once, and a long
+// conversation is cut down to a summary that leaves it out.
+type OrderKeeper interface {
+	OrdersFor(ref string) string
+}
+
+// ordersFor asks the host; never under s.mu.
+func (s *Service) ordersFor(ref string) string {
+	if k, ok := s.host().(OrderKeeper); ok {
+		return k.OrdersFor(ref)
+	}
+	return ""
+}
+
 // ChildArchiver is an optional Host extension: an Alma child's own archive
 // state follows `alma lead archive` (by is the lead's ref). It is called
 // without the service's lock held.
@@ -291,6 +308,10 @@ type childRec struct {
 	// LastState is the state last seen; ReportedState the state last
 	// handed to the lead ("" = armed: the next stop is told).
 	LastState, ReportedState string
+	// Owed: the stop in ReportedState waits to be told. Kept, as the queue
+	// itself is not: a restart in between lost the report, and the lead
+	// waited for a thread that was long done.
+	Owed bool
 	// Pulls are the pull requests that are its own, Phase where its work
 	// stood when it stopped (pull.go).
 	Pulls []*pullRec
@@ -301,8 +322,11 @@ type childRec struct {
 type leadRec struct {
 	Ref, Title, Goal string
 	Active           bool
+	Held             bool // the user stopped it with everybody in it (hold.go)
 	Created, Updated int64
 	Children         []*childRec
+	// LastN is the highest number a deleted thread had: none gets it again.
+	LastN int
 }
 
 type handoffRec struct {
@@ -426,6 +450,7 @@ type Service struct {
 	woken        map[string]bool
 	pendOrder    []string
 	pending      map[string]*pendRec
+	failed       map[string]*failRec
 	ticking      bool
 	notesDone    chan struct{}
 	compAt       int64
@@ -451,6 +476,7 @@ func New(o Options) *Service {
 		lastPolled:   map[string]int64{},
 		woken:        map[string]bool{},
 		pending:      map[string]*pendRec{},
+		failed:       map[string]*failRec{},
 		remote:       map[string]*remoteCache{},
 		remoteAgents: map[string]*remoteAgentsCache{},
 	}
@@ -607,8 +633,8 @@ func parseStore(b []byte, s *Service) bool {
 		if !ok {
 			continue
 		}
-		l := &leadRec{Ref: str(lo.Val("ref")), Title: str(lo.Val("title")), Goal: str(lo.Val("goal")), Active: lo.Val("active") == true,
-			Created: int64(num(lo.Val("createdAt"))), Updated: int64(num(lo.Val("updatedAt")))}
+		l := &leadRec{Ref: str(lo.Val("ref")), Title: str(lo.Val("title")), Goal: str(lo.Val("goal")), Active: lo.Val("active") == true, Held: lo.Val("held") == true,
+			Created: int64(num(lo.Val("createdAt"))), Updated: int64(num(lo.Val("updatedAt"))), LastN: int(num(lo.Val("lastN")))}
 		if l.Ref == "" {
 			l.Ref = k
 		}
@@ -618,10 +644,14 @@ func parseStore(b []byte, s *Service) bool {
 			if !ok {
 				continue
 			}
+			reported := str(co.Val("reportedState"))
+			if co.Val("owed") == true {
+				reported = "" // not told before the restart: told now
+			}
 			l.Children = append(l.Children, &childRec{Ref: str(co.Val("ref")), Agent: str(co.Val("agent")), Computer: computerFrom(co.Val("computer")),
 				Title: str(co.Val("title")), Origin: str(co.Val("origin")), Brief: str(co.Val("brief")), N: int(num(co.Val("n"))),
 				Created: int64(num(co.Val("createdAt"))), Archived: co.Val("archived") == true, Isolated: co.Val("isolated") == true,
-				LastState: str(co.Val("lastState")), ReportedState: str(co.Val("reportedState")),
+				LastState: str(co.Val("lastState")), ReportedState: reported,
 				Pulls: pullRecsFrom(co.Val("pulls")), Phase: str(co.Val("phase"))})
 		}
 		// Version 1 marked every lead active, herdr chats included, before a herdr chat had lead mode.
@@ -660,6 +690,9 @@ func (c *childRec) json() *jsonx.Object {
 	}
 	o.Set("lastState", c.LastState)
 	o.Set("reportedState", c.ReportedState)
+	if c.Owed {
+		o.Set("owed", true)
+	}
 	if len(c.Pulls) > 0 {
 		ps := make([]any, len(c.Pulls))
 		for i, r := range c.Pulls {
@@ -682,6 +715,12 @@ func (s *Service) storeJSON() *jsonx.Object {
 		o.Set("title", l.Title)
 		o.Set("goal", l.Goal)
 		o.Set("active", l.Active)
+		if l.Held {
+			o.Set("held", true)
+		}
+		if l.LastN > 0 {
+			o.Set("lastN", l.LastN)
+		}
 		o.Set("createdAt", l.Created)
 		o.Set("updatedAt", l.Updated)
 		kids := make([]any, len(l.Children))
@@ -1036,6 +1075,25 @@ func (s *Service) AllAlmaPairs() [][2]string {
 	return out
 }
 
+// HerdrPairs puts the pane of each herdr thread still on a lead's list in out
+// with the lead's pane, both on this computer.
+func (s *Service) HerdrPairs(out map[string]string) {
+	s.lock()
+	defer s.mu.Unlock()
+	for _, k := range s.order {
+		l := s.leads[k]
+		lp := ParseRef(l.Ref)
+		if lp == nil || lp.Kind != "herdr" || lp.ComputerID != "" {
+			continue
+		}
+		for _, c := range l.Children {
+			if cp := ParseRef(c.Ref); !c.Archived && cp != nil && cp.Kind == "herdr" && cp.ComputerID == "" && cp.Pane != lp.Pane {
+				out[cp.Pane] = lp.Pane
+			}
+		}
+	}
+}
+
 // IsAlmaChild reports whether threadID is an Alma child belonging to any Lead
 // recorded in leads.json (excluding self-references).
 func (s *Service) IsAlmaChild(threadID string) bool {
@@ -1112,6 +1170,9 @@ func (s *Service) ContextFor(threadID string) (string, bool) {
 		return "", false
 	}
 	rule := s.pullRule(context.Background()) // reads the settings: not under the lock
+	if o := s.ordersFor(AlmaRef(threadID)); o != "" {
+		rule += "\n" + o
+	}
 	s.lock()
 	defer s.mu.Unlock()
 	l := s.leads[AlmaRef(threadID)]
@@ -1301,9 +1362,11 @@ func (s *Service) deliverNotes(ctx context.Context) {
 	for _, ref := range keys {
 		s.lock()
 		text, ok := s.pendingNotes.get(ref)
-		if ok && s.leads[ref] == nil {
+		if l := s.leads[ref]; ok && l == nil {
 			s.pendingNotes.del(ref)
 			ok = false
+		} else if ok && l.Held {
+			ok = false // waits until the user lets it go on
 		}
 		s.mu.Unlock()
 		if !ok {
@@ -1430,7 +1493,29 @@ func (s *Service) All(ctx context.Context) *jsonx.Object {
 	}
 	r := jsonx.NewObject()
 	r.Set("leads", out)
+	r.Set("childThreads", s.childThreadsLocked())
 	return r
+}
+
+// childThreadsLocked is every Alma chat some lead has as a thread, archived
+// ones and those of a lead All no longer lists included. A client keeps
+// these out of its unread list; from `leads` alone, a thread handed over or
+// archived, or one of a lead at rest, was a chat of the user's own again
+// (postmortem 627).
+func (s *Service) childThreadsLocked() []any {
+	out, seen := []any{}, map[string]bool{}
+	for _, k := range s.order {
+		l := s.leads[k]
+		for _, c := range l.Children {
+			p := ParseRef(c.Ref)
+			if p == nil || p.Kind != "alma" || p.ThreadID == "" || c.Ref == l.Ref || seen[p.ThreadID] {
+				continue
+			}
+			seen[p.ThreadID] = true
+			out = append(out, p.ThreadID)
+		}
+	}
+	return out
 }
 
 // ── Children ─────────────────────────────────────────────────────
@@ -1475,10 +1560,13 @@ func (s *Service) view(ctx context.Context, c *childRec) *jsonx.Object {
 		o.Set("isolated", true)
 	}
 	o.Set("open", openOf(c.Ref, c.Computer))
+	if _, ok := s.host().(ChildDeleter); ok {
+		o.Set("deletable", true) // an older server has no /api/lead/delete
+	}
 	return o
 }
 
-var childNum = regexp.MustCompile(`^#?(\d+)$`)
+var childNum = lazyre.New(`^#?(\d+)$`)
 
 // childOf is a lead's thread by ref or #n; s.mu held.
 func (s *Service) childOf(l *leadRec, v any) (*childRec, error) {
@@ -1545,7 +1633,7 @@ func (s *Service) leadFor(b *jsonx.Object, childKey string) (*leadRec, error) {
 }
 
 func nextN(l *leadRec) int {
-	n := 0
+	n := l.LastN
 	for _, c := range l.Children {
 		n = max(n, c.N)
 	}
@@ -1643,7 +1731,11 @@ func (s *Service) Spawn(ctx context.Context, b *jsonx.Object) (*jsonx.Object, er
 	}
 	s.lock()
 	l := s.ensureLead(ctx, leadRef, leadP, "")
+	err = l.refuseHeld(b)
 	s.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
 	computer, err := s.findComputer(ctx, b.Val("computer"))
 	if err != nil {
 		return nil, err
@@ -1654,7 +1746,7 @@ func (s *Service) Spawn(ctx context.Context, b *jsonx.Object) (*jsonx.Object, er
 	var agent string
 	if b.Has("agent") {
 		if !IsAgent(b.Val("agent")) {
-			return nil, errf(400, "agent is alma, claude, codex, pi, omp, amp, opencode, devin, agy or grok")
+			return nil, errf(400, "agent is alma, claude, codex, pi, omp, amp, opencode, devin, hermes, agy, grok or codebuddy")
 		}
 		agent = b.Val("agent").(string)
 	} else if isolated && cwd == "" && workspace == "" && computer == nil {
@@ -1810,7 +1902,7 @@ func (s *Service) Spawn(ctx context.Context, b *jsonx.Object) (*jsonx.Object, er
 	return s.view(ctx, child), nil
 }
 
-var paneInMsg = regexp.MustCompile(`--pane ([^` + jsWS + `]+)`)
+var paneInMsg = lazyre.New(`--pane ([^` + jsWS + `\x60]+)`)
 
 func (s *Service) home() string {
 	if s.o.Home != "" {
@@ -1908,6 +2000,9 @@ func (s *Service) send(ctx context.Context, b *jsonx.Object, asked bool) (*jsonx
 	}
 	s.lock()
 	l, err := s.leadFor(b, "child")
+	if err == nil {
+		err = l.refuseHeld(b)
+	}
 	if err != nil {
 		s.mu.Unlock()
 		return nil, err
@@ -2045,6 +2140,35 @@ func (s *Service) send(ctx context.Context, b *jsonx.Object, asked bool) (*jsonx
 	return out, nil
 }
 
+// hasAncestor walks from the proposed child to the proposed lead. Include
+// archived links, as IsChild does. Legacy stores may have aliases, multiple
+// parents or even cycles. Both arguments are canonical refs. s.mu held.
+func (s *Service) hasAncestor(node, target string) bool {
+	children := make(map[string][]*childRec, len(s.leads))
+	for _, l := range s.leads {
+		if ref := canonicalRef(l.Ref); ref != "" {
+			children[ref] = append(children[ref], l.Children...)
+		}
+	}
+	seen := map[string]bool{target: true}
+	queue := []string{target}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		for _, c := range children[cur] {
+			ref := canonicalRef(c.Ref)
+			if ref == node {
+				return true
+			}
+			if ref != "" && !seen[ref] {
+				seen[ref] = true
+				queue = append(queue, ref)
+			}
+		}
+	}
+	return false
+}
+
 // Attach puts a conversation that exists under a lead.
 func (s *Service) Attach(ctx context.Context, b *jsonx.Object) (*jsonx.Object, error) {
 	leadRef, leadP, err := s.ref(b.Val("lead"), "lead")
@@ -2055,20 +2179,29 @@ func (s *Service) Attach(ctx context.Context, b *jsonx.Object) (*jsonx.Object, e
 	if err != nil {
 		return nil, err
 	}
-	if ref == leadRef {
+	leadCanon, childCanon := canonicalRef(leadRef), canonicalRef(ref)
+	if childCanon == leadCanon {
 		return nil, errf(400, "a lead cannot lead itself")
 	}
-	d := s.describeRef(ctx, p)
 	s.lock()
+	if s.hasAncestor(leadCanon, childCanon) {
+		s.mu.Unlock()
+		return nil, errf(400, "a lead cannot attach an ancestor")
+	}
+	s.mu.Unlock()
+	d := s.describeRef(ctx, p)
+	s.refreshOne(ctx, ref, p, nil, false, "")
+	s.lock()
+	defer s.mu.Unlock()
+	// Another attach may have changed the graph during the host calls.
+	if s.hasAncestor(leadCanon, childCanon) {
+		return nil, errf(400, "a lead cannot attach an ancestor")
+	}
 	l := s.ensureLead(ctx, leadRef, leadP, "")
 	var computer *Computer
 	if p.Kind == "herdr" && p.ComputerID != "" {
 		computer = s.computerLabel(p.ComputerID)
 	}
-	s.mu.Unlock()
-	s.refreshOne(ctx, ref, p, nil, false, "")
-	s.lock()
-	defer s.mu.Unlock()
 	state := "idle"
 	if lv := s.live[ref]; lv != nil {
 		state = lv.State

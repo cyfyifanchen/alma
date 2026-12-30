@@ -190,10 +190,10 @@ class AgentFleet(
 
     val needsYou: List<HerdrPane>
         // Stable: each computer's own order within an urgency.
-        get() = members.flatMap { m -> AgentsModel.waitingOnYou(snapshotOf(m), m.model.handled).map { it.scoped(m.scope) } }.filter { it.id !in mirrored }.sortedBy { it.urgency }
+        get() = members.flatMap { m -> snapshotOf(m).let { s -> AgentsModel.waitingOnYou(s, m.model.handled, m.model.putAwayDone(s)) }.map { it.scoped(m.scope) } }.filter { it.id !in mirrored }.sortedBy { it.urgency }
 
     val doneUnread: List<HerdrPane>
-        get() = members.flatMap { m -> AgentsModel.doneUnread(snapshotOf(m), m.model.readDone).map { it.scoped(m.scope) } }
+        get() = members.flatMap { m -> snapshotOf(m).let { s -> AgentsModel.doneUnread(s, m.model.readDone, m.model.putAwayDone(s)) }.map { it.scoped(m.scope) } }
             .filter { it.id !in mirrored }
             .sortedByDescending { it.lastActive ?: java.time.Instant.MIN }
 
@@ -208,9 +208,48 @@ class AgentFleet(
             return keeping.flatMap { m -> m.model.pinned.orEmpty().map { HerdrScope.scoped(it, m.scope) } }
         }
 
+    /** null when no computer listed keeps synced Later (older Alma everywhere). */
+    val later: Map<String, java.time.Instant>?
+        get() {
+            val keeping = members.filter { it.model.later != null }
+            if (keeping.isEmpty()) return null
+            return buildMap {
+                for (m in keeping) {
+                    for ((tabId, until) in m.model.later.orEmpty()) {
+                        put(HerdrScope.scoped(tabId, m.scope), until)
+                    }
+                }
+            }
+        }
+
+    fun keepsLater(tabID: String): Boolean = member(tabID)?.model?.later != null
+
+    /** The chats marked Done, and when; null when no computer listed keeps
+     *  them (older Alma everywhere). */
+    val doneTabs: Map<String, java.time.Instant>?
+        get() {
+            val keeping = members.filter { it.model.doneTabs != null }
+            if (keeping.isEmpty()) return null
+            return buildMap {
+                for (m in keeping) for ((tabId, at) in m.model.doneTabs.orEmpty()) put(HerdrScope.scoped(tabId, m.scope), at)
+            }
+        }
+
+    /** Whether the computer of this tab keeps the chats marked Done. */
+    fun keepsDone(tabID: String): Boolean = member(tabID)?.model?.doneTabs != null
+
     val swarmUnder: Map<String, String>
         get() = buildMap {
             for (m in members) for ((k, v) in AgentSwarmTeam.under(snapshotOf(m), m.model.swarms)) put(HerdrScope.scoped(k, m.scope), HerdrScope.scoped(v, m.scope))
+        }
+
+    /** Every computer's Alma leads, by the ids the list knows. */
+    val almaLeads: List<AgentAlmaLead>
+        get() = members.flatMap { m ->
+            m.model.almaLeads.map { l ->
+                if (m.scope == null) l
+                else l.copy(id = HerdrScope.scoped(l.id, m.scope), panes = l.panes.map { HerdrScope.scoped(it, m.scope) }, here = false)
+            }
         }
 
     val startable: List<AgentKind>
@@ -380,6 +419,14 @@ class AgentFleet(
 
     fun setWorkspacePinned(ws: HerdrWorkspace, on: Boolean) { member(ws.id)?.model?.setWorkspacePinned(ws.local, on) }
 
+    fun setLater(tab: HerdrTab, until: java.time.Instant?) {
+        member(tab.id)?.model?.setLater(HerdrScope.local(tab.id), until)
+    }
+
+    suspend fun setDone(tab: HerdrTab, done: Boolean, at: java.time.Instant? = null) {
+        member(tab.id)?.model?.setDone(HerdrScope.local(tab.id), done, at)
+    }
+
     /** Whether the computer of this id is answering with its own snapshot:
      *  what the phone keeps about its tabs can be tidied. */
     fun isLive(id: String): Boolean {
@@ -435,11 +482,19 @@ class AgentFleet(
         prompt: String,
         args: List<String> = emptyList(),
         permissionMode: String? = null,
+        account: String? = null,
         onStep: ((WorktreeStep) -> Unit)? = null,
     ): CreatedTab? {
         val m = member(ws.id) ?: return null
-        val out = m.model.newAgentTabAndPrompt(ws.local, cwd, agent, worktree, prompt, args, permissionMode, onStep) ?: return null
+        val out = m.model.newAgentTabAndPrompt(ws.local, cwd, agent, worktree, prompt, args, permissionMode, account, onStep) ?: return null
         return CreatedTab(HerdrScope.scoped(out.paneID, m.scope), out.promptError)
+    }
+
+    /** The further logins a new chat of [agent] in the workspace can start
+     *  on: only in Herdr Core's workspaces on the computer itself. */
+    fun accounts(ws: HerdrWorkspace, agent: AgentKind): List<HerdrAccount> {
+        if (!ws.machine.isNullOrEmpty() || !HerdrScope.local(ws.id).startsWith("hc:")) return emptyList()
+        return member(ws.id)?.model?.accounts?.filter { it.agent == agent.raw }.orEmpty()
     }
 
     /** What [agent] can be started on, on the workspace's computer. */
@@ -450,31 +505,118 @@ class AgentFleet(
     suspend fun commands(ws: HerdrWorkspace, agent: AgentKind, cwd: String? = null): List<AgentCommand> =
         member(ws.id)?.model?.commands(agent.raw, cwd = cwd).orEmpty()
 
+    /** The saved prompts of the workspace's computer. */
+    suspend fun prompts(ws: HerdrWorkspace): List<me.yetone.alma.chat.PromptInfo>? =
+        member(ws.id)?.model?.prompts()
+
     /** "@" subagents / "$" skills for a lazy new chat tab before its pane exists. */
     suspend fun mentions(ws: HerdrWorkspace, agent: AgentKind, cwd: String? = null): List<AgentCommand> =
         member(ws.id)?.model?.mentions(agent.raw, cwd = cwd).orEmpty()
 
-    /** Saves follow-up text typed while a lazy worktree chat was being created. */
-    fun saveDraft(text: String, scopedPaneId: String) {
+    /** Saves follow-up text typed while a lazy worktree chat was being created,
+     *  and its [blank] still selected. A draft the chat has by now is newer: it stays. */
+    fun saveDraft(text: String, scopedPaneId: String, blank: me.yetone.alma.chat.FieldSelection?) {
         val (scope, local) = HerdrScope.split(scopedPaneId)
         val pid = scope ?: member(scopedPaneId)?.model?.pairingId
+        if (AgentComposerDrafts.hasDraft(scopedPaneId, pid)) return
         AgentComposerDrafts.saveText(pid, local, text)
+        if (blank != null) AgentComposerDrafts.giveBlank(pid, local, blank)
     }
 
-    /** Uploads raw attachment bytes to the computer owning [workspaceId]. */
-    suspend fun upload(data: ByteArray, mimeType: String, name: String? = null, workspaceId: String): String {
-        val m = member(workspaceId) ?: throw AgentError("That computer isn't answering.")
-        return m.model.upload(data, mimeType, name)
+    /** Uploads raw attachment bytes to the computer the workspace's chats run on. */
+    suspend fun upload(data: ByteArray, mimeType: String, name: String?, ws: HerdrWorkspace): String {
+        val m = member(ws.id) ?: throw AgentError("That computer isn't answering.")
+        return m.model.upload(data, mimeType, name, ws.machine)
     }
 
-    /** Uploads a large local file (e.g. transcoded video) to the computer owning [workspaceId]. */
-    suspend fun upload(file: java.io.File, mimeType: String, name: String, workspaceId: String): String {
-        val m = member(workspaceId) ?: throw AgentError("That computer isn't answering.")
-        return m.model.upload(file, mimeType, name)
+    /** The same for a large local file (e.g. transcoded video). */
+    suspend fun upload(file: java.io.File, mimeType: String, name: String, ws: HerdrWorkspace): String {
+        val m = member(ws.id) ?: throw AgentError("That computer isn't answering.")
+        return m.model.upload(file, mimeType, name, ws.machine)
     }
 
     fun kick() { for (m in members) m.model.kick() }
     fun refreshAgents() { for (m in members) m.model.refreshAgents() }
+
+    // Smart Classification (merged across listed computers)
+
+    val smartCategories: me.yetone.alma.threads.SmartCategoriesState
+        get() {
+            if (members.isEmpty()) return me.yetone.alma.threads.SmartCategoriesState.Empty
+            if (members.size == 1 && members[0].scope == null) return members[0].model.smartCategories
+            val cats = ArrayList<me.yetone.alma.threads.SmartCategory>()
+            val asgs = LinkedHashMap<String, me.yetone.alma.threads.SmartAssignment>()
+            var running = false
+            var err = ""
+            var errCode = ""
+            var updatedAt = 0.0
+            var model = ""
+            for (m in members) {
+                val st = m.model.smartCategories
+                if (st.running) running = true
+                if (err.isEmpty() && st.error.isNotEmpty()) {
+                    err = st.error
+                    errCode = st.errorCode
+                }
+                if (st.updatedAt > updatedAt) updatedAt = st.updatedAt
+                if (model.isEmpty() && st.model.isNotEmpty()) model = st.model
+                for (c in st.orderedCategories) {
+                    val scopedId = HerdrScope.scoped(c.id, m.scope)
+                    val title = if (many) "${c.name} · ${m.title}" else c.name
+                    cats += c.copy(id = scopedId, name = title, order = cats.size)
+                }
+                for ((tid, a) in st.assignments) {
+                    asgs[HerdrScope.scoped(tid, m.scope)] = a.copy(categoryId = HerdrScope.scoped(a.categoryId, m.scope))
+                }
+            }
+            return me.yetone.alma.threads.SmartCategoriesState(
+                categories = cats,
+                assignments = asgs,
+                updatedAt = updatedAt,
+                model = model,
+                running = running,
+                error = err,
+                errorCode = errCode,
+            )
+        }
+
+    fun smartCategories(forTabId: String): List<me.yetone.alma.threads.SmartCategory> =
+        member(forTabId)?.model?.smartCategories?.orderedCategories.orEmpty()
+
+    fun smartCategoryId(forTabId: String): String? {
+        val m = member(forTabId) ?: return null
+        val local = HerdrScope.local(forTabId)
+        val cid = m.model.smartCategories.assignments[local]?.categoryId ?: return null
+        return if (m.model.smartCategories.categories.any { it.id == cid }) cid else null
+    }
+
+    suspend fun loadSmartCategories() = coroutineScope {
+        for (m in members) async { m.model.loadSmartCategories() }
+    }
+
+    suspend fun classifySmartCategories(mode: String = "recluster") = coroutineScope {
+        val lang = me.yetone.alma.threads.smartClassifyLanguageTag()
+        for (m in members) {
+            if (m.model.connected && m.model.herdrOnline) {
+                async { m.model.classifySmartCategories(mode, lang) }
+            }
+        }
+    }
+
+    suspend fun assignSmartCategory(tab: HerdrTab, categoryId: String) {
+        val m = member(tab.id) ?: return
+        m.model.assignSmartCategory(HerdrScope.local(tab.id), categoryId)
+    }
+
+    suspend fun renameSmartCategory(scopedCategoryId: String, name: String) {
+        val m = member(scopedCategoryId) ?: return
+        m.model.renameSmartCategory(HerdrScope.local(scopedCategoryId), name)
+    }
+
+    suspend fun removeSmartCategory(scopedCategoryId: String) {
+        val m = member(scopedCategoryId) ?: return
+        m.model.removeSmartCategory(HerdrScope.local(scopedCategoryId))
+    }
 
     /** The chats' own words, asked of every computer listed at once. */
     suspend fun searchChats(query: String): Map<String, String> = coroutineScope {

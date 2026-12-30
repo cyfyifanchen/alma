@@ -50,10 +50,27 @@ enum CodeURL {
         return URL(string: "http://" + t)
     }
 
+    /// The computer's own address: on the phone it leads nowhere.
+    static func loopback(_ url: URL) -> Bool {
+        guard let host = url.host?.lowercased() else { return false }
+        return host == "localhost" || host.hasSuffix(".localhost") || host == "::1" || host.hasPrefix("127.")
+    }
+
+    /// Whether `text` can have an address in it: a colon with a slash or a
+    /// port after it. Most output has none, and its words need no look.
+    static func mayHold(_ text: String) -> Bool {
+        var colon = false
+        for c in text.utf8 {
+            if colon, c == 0x2F || (0x30...0x39).contains(c) { return true }
+            colon = c == 0x3A
+        }
+        return false
+    }
+
     /// The words of `text` that are wholly an address, the brackets, quotes
     /// and sentence punctuation around them left out.
     static func words(in text: String) -> [(range: Range<String.Index>, url: URL)] {
-        guard text.contains(":") else { return [] }
+        guard mayHold(text) else { return [] }
         var out: [(Range<String.Index>, URL)] = []
         var i = text.startIndex
         while i < text.endIndex {
@@ -119,18 +136,27 @@ enum CodeURL {
 
     // MARK: Output
 
-    /// A command's output with its addresses links, in the output's own
-    /// colour, a faint underline the only sign: a tap opens them.
+    /// A command's output with its addresses links; `dress` gives them
+    /// their look.
+    static func linked(_ text: String) -> NSAttributedString {
+        let out = NSMutableAttributedString(string: text)
+        for w in words(in: text) { out.addAttribute(.link, value: w.url, range: NSRange(w.range, in: text)) }
+        return out
+    }
+
     static func linked(_ text: String, color: Color) -> AttributedString {
-        var a = AttributedString(text)
-        for w in words(in: text) {
-            guard let lo = AttributedString.Index(w.range.lowerBound, within: a),
-                  let hi = AttributedString.Index(w.range.upperBound, within: a) else { continue }
-            a[lo..<hi].link = w.url
-            a[lo..<hi].foregroundColor = color
-            a[lo..<hi].underlineStyle = Text.LineStyle(pattern: .solid, color: color.opacity(0.45))
+        var out = AttributedString(linked(text))
+        dress(&out, color: color)
+        return out
+    }
+
+    /// The links in the output's own colour, a faint underline the only
+    /// sign: a tap opens them.
+    static func dress(_ text: inout AttributedString, color: Color) {
+        for range in text.runs.filter({ $0.link != nil }).map(\.range) {
+            text[range].foregroundColor = color
+            text[range].underlineStyle = Text.LineStyle(pattern: .solid, color: color.opacity(0.45))
         }
-        return a
     }
 }
 
@@ -160,13 +186,13 @@ struct SelectableUnlessLinked: ViewModifier {
 /// the phone: where an agent's computer can open it, it opens there.
 struct LoopbackOpensOnComputer: ViewModifier {
     @Environment(\.openOnComputer) private var openOnComputer
+    @Environment(AppModel.self) private var app: AppModel?
 
     func body(content: Content) -> some View {
         if let openOnComputer {
-            content.environment(\.openURL, OpenURLAction { url in
-                if ThreadLink.id(url) != nil || ComposeLink.parse(url) != nil { return ThreadLink.open(url) } // the root's action, which this one hides
-                guard let host = url.host?.lowercased(),
-                      host == "localhost" || host.hasSuffix(".localhost") || host == "::1" || host.hasPrefix("127.") else { return ThreadLink.web(url) }
+            content.environment(\.openURL, OpenURLAction { [weak app] url in
+                if ThreadLink.id(url) != nil || ComposeLink.parse(url) != nil { return ThreadLink.open(url, in: app) } // the root's action, which this one hides
+                guard CodeURL.loopback(url) else { return ThreadLink.web(url, in: app) }
                 openOnComputer(url)
                 return .handled
             })
@@ -188,7 +214,8 @@ enum ThreadLink {
         return id
     }
 
-    static func open(_ url: URL) -> OpenURLAction.Result {
+    /// `app`: whose computer the message is on, when not the one on screen.
+    static func open(_ url: URL, in app: AppModel? = nil) -> OpenURLAction.Result {
         if let compose = ComposeLink.parse(url) {
             MainActor.assumeIsolated {
                 Haptics.impact(.light)
@@ -196,11 +223,11 @@ enum ThreadLink {
             }
             return .handled
         }
-        guard let id = id(url) else { return web(url) }
+        guard let id = id(url) else { return web(url, in: app) }
         // A light tap as the chat comes in, so the jump is felt (Discord: Been).
         MainActor.assumeIsolated {
             Haptics.impact(.light)
-            AppDelegate.app?.open(threadId: id, push: true)
+            (app ?? AppDelegate.app)?.open(threadId: id, push: true)
         }
         return .handled
     }
@@ -209,10 +236,10 @@ enum ThreadLink {
     /// reading it and coming back is one swipe; Safari is one tap further,
     /// in the page's own toolbar and in the message's long-press menu
     /// (Discord: EC).
-    static func web(_ url: URL) -> OpenURLAction.Result {
+    static func web(_ url: URL, in app: AppModel? = nil) -> OpenURLAction.Result {
         // A file on the computer opens in the file preview (Discord: TheSiren).
         if let path = FileLink.path(url) {
-            MainActor.assumeIsolated { FileLink.open(path) }
+            MainActor.assumeIsolated { FileLink.open(path, in: app) }
             return .handled
         }
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https", url.host != nil else { return .systemAction }

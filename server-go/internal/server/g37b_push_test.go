@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/yetone/alma/server-go/internal/jsonx"
 	"github.com/yetone/alma/server-go/internal/mobilepush"
@@ -16,6 +17,7 @@ import (
 	"github.com/yetone/alma/server-go/internal/nodechild"
 	"github.com/yetone/alma/server-go/internal/router"
 	"github.com/yetone/alma/server-go/internal/routetest"
+	"github.com/yetone/alma/server-go/internal/threads"
 )
 
 const g37bSchema = `
@@ -130,6 +132,74 @@ func TestG37bReplyNotifyGo(t *testing.T) {
 	if err := run("t2", "m1", ""); !errors.Is(err, errReplyNotifyNode) {
 		t.Fatalf("personal state: %v", err)
 	}
+}
+
+// A cron reply's notice (CronPost) goes the way a turn's does: with Node
+// idle Go sends it, and Node stays down.
+func TestCronReplyNotifyLeavesNodeIdle(t *testing.T) {
+	s, db, _ := pushServer(t)
+	t.Setenv("ALMA_MOBILE_PUSH_IGNORE_IDLE", "1")
+	s.Threads = &threads.Service{}
+	out := make(chan *jsonx.Object, 4)
+	s.Push.Send = func(f *jsonx.Object) bool { out <- f; return true }
+	if _, err := db.Exec(`INSERT INTO chat_threads (id, title) VALUES ('t1', 'Alma')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO chat_messages (id, message) VALUES ('m1', '{"role":"assistant","parts":[{"type":"text","text":"Take a break."}]}')`); err != nil {
+		t.Fatal(err)
+	}
+	s.replyNotify("t1", "m1", "")
+	select {
+	case <-out:
+	case <-time.After(10 * time.Second):
+		t.Fatal("no push")
+	}
+	if !s.nodeIdle() {
+		t.Fatal("Node was woken")
+	}
+	select {
+	case <-out:
+		t.Fatal("pushed twice")
+	case <-time.After(50 * time.Millisecond):
+	}
+}
+
+// The personal agent's main conversation speaks in her name, whatever its own
+// title is; every other conversation keeps its title (X: @T_t__biu).
+func TestMainConversationPushTitle(t *testing.T) {
+	t.Setenv("ALMA_USER_DATA_DIR", t.TempDir())
+	t.Setenv("ALMA_MOBILE_PUSH_IGNORE_IDLE", "1")
+	db, _ := openBotsServerTestDB(t)
+	exec := func(q string) {
+		t.Helper()
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := `'2026-03-01T10:00:00.000Z', '2026-03-01T10:00:00.000Z'`
+	exec(`INSERT INTO chat_threads (id, title, created_at, updated_at) VALUES ('main', 'Trip to Kyoto', ` + at + `), ('t1', 'Deploy', ` + at + `)`)
+	s, _, sent := pushServerOn(t, db)
+	s.Registry = router.New("")
+	var calls []string
+	g38Personal(s, &calls)
+	ctx := context.Background()
+	writePersonalState(t, `{"settings":{"threadId":"main"}}`)
+	s.personalAttachIdle(ctx)
+	ask := func(thread, want string) {
+		t.Helper()
+		*sent = nil
+		if err := s.phoneQuestion(ctx, thread, "r", "", "Which one?"); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(*sent, "\n"); got != "question|"+want+"|Which one?|r" {
+			t.Errorf("%s: sent %q, want the title %q", thread, got, want)
+		}
+	}
+	exec(`DELETE FROM bots`)
+	ask("main", "Alma")
+	exec(`INSERT INTO bots (id, slug, name, is_default, soul_path, created_at, updated_at) VALUES ('alma', 'alma', ' Mia ', 1, '', ` + at + `)`)
+	ask("main", "Mia")
+	ask("t1", "Deploy")
 }
 
 func TestG37bQuestionPushGo(t *testing.T) {

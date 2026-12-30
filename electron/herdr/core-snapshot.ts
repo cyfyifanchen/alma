@@ -100,6 +100,7 @@ const ALIASES: Record<string, string> = {
     antigravity: 'agy',
     'antigravity-cli': 'agy',
     qoder: 'qodercli',
+    qoderclicn: 'qodercli',
     'kilo-code': 'kilo',
     kilocode: 'kilo',
     'open-code': 'opencode',
@@ -122,6 +123,7 @@ const PACKAGES: Record<string, string> = {
     '@openai/codex': 'codex',
     '@mariozechner/pi-coding-agent': 'pi',
     '@earendil-works/pi-coding-agent': 'pi',
+    '@oh-my-pi/pi-coding-agent': 'omp',
     '@google/gemini-cli': 'gemini',
     'opencode-ai': 'opencode',
     '@sourcegraph/amp': 'amp',
@@ -143,6 +145,14 @@ function wrappedAgent(wrapper: string, next: string | undefined): string | null 
 }
 
 /**
+ * Whether a runtime's `-c` code or `-m` module is Hermes. Its launcher is
+ * Python run with the code that imports its CLI (`python3 -I -c '… from
+ * hermes_cli.main import main …' <args>`), so no word of the command is
+ * called hermes.
+ */
+const hermesCode = (flag: string | undefined, arg: string) => (flag === '-c' && arg.includes('hermes_cli')) || (flag === '-m' && /^hermes_cli(\.|$)/.test(arg));
+
+/**
  * The coding agent a terminal is running, from what it reports (hc's
  * status record names its app) or else from its foreground command. The
  * process name alone won't do: Claude Code's binary is named after its
@@ -157,8 +167,9 @@ export function coreAgentOf(t: CoreTerminal): string | null {
         if (named) return named;
     }
     const argv = t.foreground?.argv?.length ? t.foreground.argv : (t.argv ?? []);
-    for (const arg of argv.slice(0, 6)) {
+    for (const [i, arg] of argv.slice(0, 6).entries()) {
         if (arg.startsWith('-')) continue;
+        if (hermesCode(argv[i - 1], arg)) return 'hermes';
         // Claude Code's native install: ~/.local/share/claude/versions/<version>.
         if (/[\\/]claude[\\/]versions[\\/][^\\/]+$/.test(arg)) return 'claude';
         // happy's own launchers for Claude.
@@ -344,10 +355,18 @@ function paneNamesIn(node: LayoutNode | null | undefined, out: Map<string, strin
     return out;
 }
 
-/** What Herdr.app calls a space without a name: where its first terminal is. */
+/** A folder of a Windows computer: a drive's or a share's. */
+const WIN_PLACE = /^(?:[A-Za-z]:[\\/]|\\\\)/;
+
+/**
+ * What Herdr.app calls a space without a name: where its first terminal is.
+ * By the folder's own kind of path: a Windows computer's workspace went by
+ * its whole path on a Mac (Discord: kars).
+ */
 function placeName(dir: string | null | undefined, home: string): string {
     if (!dir) return '';
     if (dir === home) return '~';
+    if (WIN_PLACE.test(dir)) return path.win32.basename(dir) || dir.replace(/[\\/]+$/, '');
     return path.basename(dir);
 }
 

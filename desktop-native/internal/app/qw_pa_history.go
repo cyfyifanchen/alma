@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -123,7 +124,7 @@ func qwPaHistoryDialog(c *ui.Context, p *theme.Palette, a *App, h *qwPaHist, pre
 			switch {
 			case !h.loaded:
 				ui.Row(c).Padding(26, 0).Justify(ui.Center).Children(func() {
-					ui.Text(c, T("common.loading", "Loading...")).FontSize(13).LineHeight(1.5).TextColor(p.MutedForeground)
+					ui.Text(c, T("common.loading", "Loading…")).FontSize(13).LineHeight(1.5).TextColor(p.MutedForeground)
 				})
 			case len(h.execs) == 0:
 				ui.Column(c).Padding(39, 0).AlignItems(ui.Center).Children(func() {
@@ -158,7 +159,7 @@ func qwPaHistCard(c *ui.Context, p *theme.Palette, a *App, h *qwPaHist, ex api.Q
 				if ex.AttachmentCount > 0 {
 					ui.Row(c).Gap(3.25).AlignItems(ui.Center).Margin(3.25, 0, 0, 0).Children(func() {
 						ui.Icon(c, qwPaPaperclip).Size(12, 12).TextColor(p.MutedForeground)
-						ui.Text(c, fmt.Sprintf("%d %s", ex.AttachmentCount, T("promptApps.history.attachments", "attachments"))).FontSize(textXs).LineHeight(lhXs).TextColor(p.MutedForeground)
+						ui.Text(c, i18n.Counted(strconv.Itoa(ex.AttachmentCount), T("promptApps.history.attachments", "attachments"))).FontSize(textXs).LineHeight(lhXs).TextColor(p.MutedForeground)
 					})
 				}
 			})

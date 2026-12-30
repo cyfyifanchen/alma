@@ -14,7 +14,11 @@ class AlmaApplication : Application() {
         me.yetone.alma.support.CrashLog.install(this)
         Platform.init(this)
         AppIconManager.refresh(this)
-        Thread({ AppIconImages.prewarm(resources) }, "app-icon-prewarm").apply { priority = Thread.MIN_PRIORITY }.start()
+        Thread({ AppIconImages.prewarm(resources); me.yetone.alma.artifacts.TerminalFont.current.unpack(this) }, "app-icon-prewarm").apply { priority = Thread.MIN_PRIORITY }.start()
+        // Her picture for the first frame of her home (PersonalHomeView).
+        Thread({
+            if (me.yetone.alma.support.Defaults.string("home.personal") != "false") runCatching { me.yetone.alma.personal.MascotPicture.get(resources) }
+        }, "mascot-picture").start()
         me.yetone.alma.support.CrashLog.carryIntoLog()
         PushCenter.setup(this)
         Log.app.info("launch · ${Log.deviceLine}")
@@ -28,6 +32,7 @@ class AlmaApplication : Application() {
                 me.yetone.alma.relay.AppPresence.becameActive()
                 me.yetone.alma.support.LaunchGuard.foreground()
                 app.resume(); me.yetone.alma.support.AppUpdate.resume()
+                me.yetone.alma.agents.SentDownloads.resume()
             }
             override fun onStop(owner: LifecycleOwner) {
                 me.yetone.alma.relay.AppPresence.wentToBackground()

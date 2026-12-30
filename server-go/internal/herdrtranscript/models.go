@@ -3,7 +3,6 @@ package herdrtranscript
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"time"
 
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 )
 
 // The models a Claude Code session has been configured with, for the
@@ -218,20 +218,61 @@ func modelConfig(processEnv map[string]string, layers []any, argvModel, argvEffo
 	return c
 }
 
-// readJSONObject is readJson: a file's JSON when it is an object.
+// readJSONObject is readJson: a file's JSON when it is an object. It is
+// shared by everyone who asks, and only to be read.
+//
+// Claude's settings files are asked for by every Claude pane whose
+// transcript names no permission mode, on every look at the agents: what a
+// file held is kept while it is the same file, of the same size and time.
 func readJSONObject(file string) (any, bool) {
+	fi, err := os.Stat(file)
+	if err != nil {
+		return nil, false
+	}
+	jsonFiles.Lock()
+	kept, ok := jsonFiles.m[file]
+	jsonFiles.Unlock()
+	if ok && kept.fi.Size() == fi.Size() && kept.fi.ModTime().Equal(fi.ModTime()) && os.SameFile(kept.fi, fi) {
+		return kept.v, kept.v != nil
+	}
 	b, err := os.ReadFile(file)
 	if err != nil {
 		return nil, false
 	}
-	j, ok := parseJSON(b)
-	if !ok {
-		return nil, false
+	var v any
+	if j, ok := parseJSON(b); ok {
+		if o, isObj := jsonx.AsObject(j); isObj {
+			jsonx.Share(o)
+			v = j
+		}
 	}
-	if _, isObj := jsonx.AsObject(j); !isObj {
-		return nil, false
+	// One written just now may be written again within the same tick of the
+	// file system's clock, and one that grew since the look is another.
+	if time.Since(fi.ModTime()) > jsonFileSettled && int64(len(b)) == fi.Size() {
+		jsonFiles.Lock()
+		if jsonFiles.m == nil || len(jsonFiles.m) >= jsonFilesMost {
+			jsonFiles.m = map[string]jsonFile{}
+		}
+		jsonFiles.m[file] = jsonFile{fi, v}
+		jsonFiles.Unlock()
 	}
-	return j, true
+	return v, v != nil
+}
+
+const (
+	jsonFileSettled = 2 * time.Second
+	jsonFilesMost   = 256
+)
+
+// jsonFile is what a file held (nil: no object) when it was fi.
+type jsonFile struct {
+	fi os.FileInfo
+	v  any
+}
+
+var jsonFiles struct {
+	sync.Mutex
+	m map[string]jsonFile
 }
 
 // ManagedSettingsPath is managedSettingsPath.
@@ -327,7 +368,7 @@ const modelVar = `(?:ANTHROPIC_(?:MODEL|SMALL_FAST_MODEL|CUSTOM_MODEL_OPTION|DEF
 
 var (
 	reEnv       = re(`(?:^|\s)(` + modelVar + `)=(\S*)`)
-	reModelVar  = regexp.MustCompile(`^` + modelVar + `$`)
+	reModelVar  = lazyre.New(`^` + modelVar + `$`)
 	reArgvModel = re(`(?:^|\s)--model(?:=|\s+)(\S+)`)
 	reArgvEffort = re(`(?:^|\s)--effort(?:=|\s+)(\S+)`)
 	reEnvStart  = re(`\s[A-Za-z_][A-Za-z0-9_]*=`)

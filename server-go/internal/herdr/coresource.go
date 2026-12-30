@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/yetone/alma/server-go/internal/herdrtranscript"
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 )
 
 // HerdrCoreSource (core-source.ts): herdr-core and Herdr.app as the old
@@ -44,6 +44,9 @@ type CoreSourceOptions struct {
 	ClaudeConfigDirs func() []string
 	// Processes is the process list; nil is ps (PowerShell on Windows).
 	Processes func() (*Processes, error)
+	// ProcessFolder is the folder process pid works in, "" when not known;
+	// nil: processFolder. Asked on Windows only.
+	ProcessFolder func(pid int) string
 	// Codex finds each Codex pane's thread; nil is a CodexSessionFinder
 	// for Home (on Windows, the Codexes under terminals' shells).
 	Codex CodexFinder
@@ -54,6 +57,8 @@ type CoreSourceOptions struct {
 	MirrorDir string
 	// AskStart asks when a pi process began (AskPiStart).
 	AskStart func(windows bool, pid float64) (string, bool)
+	// ProcessEnv is CoreSessionsDeps' ProcessEnv; nil reads none.
+	ProcessEnv func(pid int, names ...string) map[string]string
 	// Go runs what Node does once a promise settles; nil: a goroutine.
 	Go func(func())
 	// Alive is process.kill(pid, 0) succeeding; nil: herdrtranscript.PidAlive.
@@ -83,6 +88,8 @@ type CoreSource struct {
 	Claude   *CoreClaude
 	Sessions *CoreSessions
 	Status   *CoreStatus
+	// Far is the sleeping chats of the other computers hc is connected to.
+	Far *FarSleep
 
 	mu sync.Mutex
 	// machines: the other machines hc is connected to, in the order first seen.
@@ -101,14 +108,21 @@ type CoreSource struct {
 	// wslMachines: hc's machine for each WSL distro, by distro.
 	wslMachines map[string]*wslMachineEntry
 	// panePerms: live claude/codex permission_mode inferred from terminal argv.
-	panePerms        map[string]string
-	startedPerms     map[string]startedPerm
+	panePerms    map[string]string
+	startedPerms map[string]startedPerm
+	// accounts: the person's further logins (nil: none); paneAccounts, the
+	// one each terminal's label names.
+	accounts         *AgentAccounts
+	paneAccounts     map[string]string
 	claudeSetPerms   map[string]startedPerm
 	beforeLocalShell func()
 	outOfPtys        func() int
 
 	typing coreTyping
 	procs  procLoad
+
+	// What hc last answered Snapshot, parsed.
+	keptList, keptLayout keptAnswer
 
 	// view is view.json as seen() last read it.
 	view struct {
@@ -131,6 +145,9 @@ type coreFeatures struct {
 
 // NewCoreSource is new HerdrCoreSource(client, options).
 func NewCoreSource(client CoreCaller, opts CoreSourceOptions) *CoreSource {
+	if opts.ProcessFolder == nil {
+		opts.ProcessFolder = processFolder
+	}
 	s := &CoreSource{
 		client:           client,
 		opts:             opts,
@@ -159,6 +176,7 @@ func NewCoreSource(client CoreCaller, opts CoreSourceOptions) *CoreSource {
 	if s.exec == nil {
 		s.exec = s.hcExec
 	}
+	s.Far = newFarSleep(s.exec, s.now, s.async)
 	label := func(address string, labels *jsonx.Object) {
 		s.async(func() {
 			_, _ = s.client.Call("terminal.label", obj("terminal", address, "labels", labels), 3*time.Second)
@@ -210,12 +228,21 @@ func NewCoreSource(client CoreCaller, opts CoreSourceOptions) *CoreSource {
 	if pidAlive == nil {
 		pidAlive = func(pid float64) bool { return herdrtranscript.PidAlive(int(pid)) }
 	}
+	codeBuddy := NewCoreCodeBuddy(herdrtranscript.CodeBuddyHome(os.Getenv("CODEBUDDY_CONFIG_DIR"), s.home), s.now)
+	codeBuddy.PidOf = func(t *jsonx.Object) int {
+		if opts.Windows { // the shell is all hc names there
+			pid, _, _ := s.Claude.AgentUnderShell(t)
+			return pid
+		}
+		return pidOrFg(t)
+	}
 	s.Sessions = NewCoreSessions(CoreSessionsDeps{
-		Home:     s.home,
-		Windows:  opts.Windows,
-		Claude:   s.Claude,
-		Codex:    codex,
-		Machines: s.namedMachines,
+		Home:      s.home,
+		Windows:   opts.Windows,
+		Claude:    s.Claude,
+		Codex:     codex,
+		CodeBuddy: codeBuddy,
+		Machines:  s.namedMachines,
 		ReadPiScreen: func(address string) {
 			s.readScreen(address, s.Sessions.PiScreenRead)
 		},
@@ -225,15 +252,17 @@ func NewCoreSource(client CoreCaller, opts CoreSourceOptions) *CoreSource {
 				s.Sessions.PiStartAnswer(pid, out, failed)
 			})
 		},
-		Label:    label,
-		PidAlive: pidAlive,
-		Now:      opts.Now,
+		Label:      label,
+		PidAlive:   pidAlive,
+		ProcessEnv: opts.ProcessEnv,
+		Now:        opts.Now,
 	})
 	s.Status = NewCoreStatus(CoreStatusDeps{
-		Home:     s.home,
-		Windows:  opts.Windows,
-		Claude:   s.Claude,
-		Sessions: s.Sessions,
+		Home:      s.home,
+		Windows:   opts.Windows,
+		Claude:    s.Claude,
+		Sessions:  s.Sessions,
+		CodeBuddy: codeBuddy,
 		ReadScreen: func(address string) {
 			s.readScreen(address, s.Status.ScreenRead)
 		},
@@ -345,6 +374,20 @@ func (s *CoreSource) hcExec(machine, line string, timeoutS int) (MachineResult, 
 // MachineExec runs a shell line on another machine through hc (a
 // project's logo is read there this way).
 func (s *CoreSource) MachineExec() MachineExec { return s.exec }
+
+// anotherComputer is whether hc's machine name is another computer: not one
+// of wsl, this computer's distros (on Windows, once machine.list named it).
+func (s *CoreSource) anotherComputer(name string, wsl map[string]bool) bool {
+	if wsl[name] {
+		return false
+	}
+	if !s.opts.Windows {
+		return true
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.machinesListed[name]
+}
 
 // IsWslMachine is isWslMachine: whether hc's machine name is a WSL
 // distro, this computer's own.
@@ -541,11 +584,12 @@ func (s *CoreSource) Snapshot() (*jsonx.Object, error) {
 	wg.Add(3)
 	go func() {
 		defer wg.Done()
-		list, listErr = s.client.Call("terminal.list", map[string]any{}, 5*time.Second)
+		list, listErr = s.callKept(&s.keptList, "terminal.list", map[string]any{})
 	}()
 	go func() {
 		defer wg.Done()
-		doc, _ = s.Layout()
+		r, _ := s.callKept(&s.keptLayout, "doc.get", map[string]any{"name": layoutDoc})
+		doc = objOf(r)
 	}()
 	go func() {
 		defer wg.Done()
@@ -566,7 +610,7 @@ func (s *CoreSource) Snapshot() (*jsonx.Object, error) {
 	}
 	for _, v := range raw {
 		if t := objOf(v); t != nil {
-			terminals = append(terminals, t)
+			terminals = append(terminals, t.Clone()) // the list is shared (keptAnswer)
 		}
 	}
 	last := map[string]float64{}
@@ -586,9 +630,12 @@ func (s *CoreSource) Snapshot() (*jsonx.Object, error) {
 	s.mu.Lock()
 	s.lastTerminals, s.localTerminals = last, local
 	s.mu.Unlock()
+	s.followAgentFolders(local)
+	s.noteAccounts(terminals)
 	s.notePermissionModes(terminals)
 	s.lookAtMachines(terminals)
 	wsl := s.noteWslMachines(terminals)
+	s.Far.Look(terminals, s.Claude.AgentOf, func(name string) bool { return s.anotherComputer(name, wsl) })
 	s.Status.NoticeTitles(terminals)
 	s.Status.DropLeftStatus(terminals)
 	s.Sessions.FindSessions(terminals)
@@ -640,13 +687,18 @@ func (s *CoreSource) SetStartedPermissionMode(address, mode string) {
 
 // ClaudeSettingsPerm returns the cached observed permission mode configured by
 // Claude Code's settings.json layers for cwd ("" if unset).
-func (s *CoreSource) ClaudeSettingsPerm(cwd string) string {
-	return s.claudeSettingsPerm(cwd, s.now())
+// account is the further login the chat is on, {} for the default one.
+func (s *CoreSource) ClaudeSettingsPerm(cwd string, account AgentAccount) string {
+	return s.claudeSettingsPerm(cwd, account, s.now())
 }
 
-func (s *CoreSource) claudeSettingsPerm(cwd string, now float64) string {
+func (s *CoreSource) claudeSettingsPerm(cwd string, account AgentAccount, now float64) string {
+	key := cwd
+	if account.Dir != "" {
+		key += "\n" + account.Dir
+	}
 	s.mu.Lock()
-	if cached, ok := s.claudeSetPerms[cwd]; ok && now-cached.at < 5_000 {
+	if cached, ok := s.claudeSetPerms[key]; ok && now-cached.at < 5_000 {
 		s.mu.Unlock()
 		return cached.mode
 	}
@@ -659,12 +711,15 @@ func (s *CoreSource) claudeSettingsPerm(cwd string, now float64) string {
 		}
 		managed = herdrtranscript.ManagedSettingsPath(runtime.GOOS)
 	}
+	if account.Dir != "" {
+		configDir = account.Dir
+	}
 	mode := ClaudeSettingsPermissionMode(configDir, cwd, managed)
 	s.mu.Lock()
 	if s.claudeSetPerms == nil {
 		s.claudeSetPerms = map[string]startedPerm{}
 	}
-	s.claudeSetPerms[cwd] = startedPerm{mode: mode, at: now}
+	s.claudeSetPerms[key] = startedPerm{mode: mode, at: now}
 	s.mu.Unlock()
 	return mode
 }
@@ -689,6 +744,39 @@ func (s *CoreSource) PermissionMode(paneID string) string {
 	return ""
 }
 
+// noteAccounts keeps which account each terminal's label names.
+func (s *CoreSource) noteAccounts(terminals []*jsonx.Object) {
+	var by map[string]string
+	if len(s.accounts.List()) > 0 {
+		by = map[string]string{}
+		for _, t := range terminals {
+			if id, _ := labelOf(t, AccountLabel); id != "" {
+				by[addressOf(t)] = id
+			}
+		}
+	}
+	s.mu.Lock()
+	s.paneAccounts = by
+	s.mu.Unlock()
+}
+
+// PaneAccount is the account the agent in a core pane was started on, by its
+// terminal's label; {} for none.
+func (s *CoreSource) PaneAccount(paneID string) AgentAccount {
+	addr := paneID
+	if isCoreID(paneID) {
+		addr = fromCoreID(paneID)
+	}
+	s.mu.Lock()
+	id := s.paneAccounts[addr]
+	s.mu.Unlock()
+	if id == "" {
+		return AgentAccount{}
+	}
+	x, _ := s.accounts.Get(id)
+	return x
+}
+
 func (s *CoreSource) notePermissionModes(terminals []*jsonx.Object) {
 	perms := map[string]string{}
 	now := s.now()
@@ -708,16 +796,26 @@ func (s *CoreSource) notePermissionModes(terminals []*jsonx.Object) {
 			}
 		}
 		var argv []string
-		if s.opts.Windows && IsShellTerminal(t) {
+		if shellMayHoldAgent(s.opts.Windows, t) {
+			// A list from before the agent was started again still has the
+			// one it replaced (alma-releases#1114).
+			s.mu.Lock()
+			sp, started := s.startedPerms[addr]
+			s.mu.Unlock()
+			if started && now-sp.at < 30_000 && s.listedAt() <= sp.at {
+				s.Claude.RefreshProcesses(true)
+				continue
+			}
+			s.Claude.RefreshProcesses(false)
 			if _, a, ok := s.Claude.AgentUnderShell(t); ok && len(a) > 0 {
 				argv = a
 			}
 		}
 		if len(argv) == 0 {
-			argv = strsOf(val(objOf(t.Val("foreground")), "argv"))
+			argv = ownArgv(agent, t, strsOf(val(objOf(t.Val("foreground")), "argv")))
 		}
 		if len(argv) == 0 {
-			argv = strsOf(t.Val("argv"))
+			argv = ownArgv(agent, t, strsOf(t.Val("argv")))
 		}
 		if agent == "pi" {
 			if MachineOf(addr) == "" {
@@ -745,7 +843,7 @@ func (s *CoreSource) notePermissionModes(terminals []*jsonx.Object) {
 				if cwd == "" {
 					cwd, _ = t.Val("cwd").(string)
 				}
-				if sm := s.claudeSettingsPerm(cwd, now); sm != "" {
+				if sm := s.claudeSettingsPerm(cwd, s.PaneAccount(addr), now); sm != "" {
 					perms[addr] = sm
 					continue
 				}
@@ -1062,7 +1160,7 @@ func (c *CoreClaude) treeOf(root int) []ProcStart {
 	return procs
 }
 
-var uuidRe = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+var uuidRe = lazyre.New(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 // codexUnderShells is codexUnderShells: on Windows, the Codexes under this
 // machine's terminals' shells, from the last process list.

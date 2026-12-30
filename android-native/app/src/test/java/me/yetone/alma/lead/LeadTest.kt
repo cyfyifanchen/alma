@@ -94,6 +94,12 @@ class LeadTest {
         assertFalse(c.archived)
     }
 
+    /** The chats a lead has put away come beside the leads (Discord: jym). */
+    @Test fun decodesChildThreads() {
+        assertEquals(listOf("a", "b"), LeadJson.childThreads(JsonValue.parse("""{"leads":[],"childThreads":["a","b",3]}""")))
+        assertTrue(LeadJson.childThreads(JsonValue.parse("""{"leads":[]}""")).isEmpty())
+    }
+
     @Test fun decodesAllAndTargets() {
         val all = LeadJson.all(JsonValue.parse("""{"leads":[{"ref":"alma:t1","title":"Ship","goal":"g","active":true,"open":{"threadId":"t1"},
             "counts":{"total":4,"working":1,"needs_you":2,"done":1}}]}"""))
@@ -125,8 +131,10 @@ class LeadTest {
         assertEquals("Amp", LeadL.agent("amp"))
         assertEquals("OpenCode", LeadL.agent("opencode"))
         assertEquals("Devin", LeadL.agent("devin"))
+        assertEquals("Hermes", LeadL.agent("hermes"))
         assertEquals("Antigravity", LeadL.agent("agy"))
         assertEquals("Grok Build", LeadL.agent("grok"))
+        assertEquals("CodeBuddy Code", LeadL.agent("codebuddy"))
     }
 
     @Test fun handoffRequest() {
@@ -449,6 +457,17 @@ class LeadTest {
     }
 
     private val pr = """{"number":7,"url":"https://github.com/a/b/pull/7","title":"Fix","state":"OPEN","draft":false,"branch":"x","base":"main","checks":"failure"}"""
+
+    // (X: @T_t__biu) Delete, from an Alma that has it.
+    @Test fun deletesAThread() = runBlocking {
+        assertFalse(LeadJson.child(JsonValue.parse("""{"ref":"herdr:p1"}"""))!!.deletable)
+        assertTrue(LeadJson.child(JsonValue.parse("""{"ref":"herdr:p1","deletable":true}"""))!!.deletable)
+        val s = Server(json = """{"ok":true}""")
+        LeadApi(s).delete("alma:c1", "herdr:p1")
+        assertEquals("/api/lead/delete", s.calls.last().path)
+        assertEquals("alma:c1", s.calls.last().body?.get("lead")?.string)
+        assertEquals("herdr:p1", s.calls.last().body?.get("child")?.string)
+    }
 
     @Test fun detailAndAnswerRequests() = runBlocking {
         val s = Server(json = """{"child":{"ref":"herdr:p1","n":1,"agent":"claude","state":"needs_you","ask":$approval},"says":" Done. ","pr":$pr}""")

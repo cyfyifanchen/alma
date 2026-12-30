@@ -133,6 +133,9 @@ const abortLike = (e: unknown) => e instanceof Error && (e.name === 'AbortError'
  * of backing off (Discord: SongRenShuo).
  */
 export function providerErrorWins(cause: unknown, providerError: Error | undefined, signal?: AbortSignal): unknown {
+    // A real Stop during retry can leave an earlier transport error in the
+    // stream observer. Only an explicit abort signal supersedes that error.
+    if (signal?.aborted && signal.reason instanceof Error && signal.reason.name === 'AbortError') return signal.reason;
     if (!providerError || signal?.aborted || !abortLike(cause) || abortLike(providerError)) return cause;
     return providerError;
 }
@@ -273,7 +276,7 @@ for (const [, task] of tasks) {
     if (goLiveTasks.has(task.id)) continue;
     // resumed too: a resumed run is a running one (Discord: SongRenShuo)
     if (task.status === 'running' || task.status === 'created' || task.status === 'resumed') {
-        task.status = 'completed';
+        task.status = 'failed';
         task.result = {
             success: false,
             result: '',

@@ -1,5 +1,7 @@
 package me.yetone.alma.agents
 
+import me.yetone.alma.chat.ChatFileParts
+import me.yetone.alma.networking.AlmaApi
 import me.yetone.alma.support.JsonValue
 import me.yetone.alma.support.L10n
 import org.junit.Assert.assertEquals
@@ -40,6 +42,22 @@ class HerdrSentTest {
         assertEquals(listOf("/tmp/w/chart.html"), HerdrSent.files("alma send widget '/tmp/w/chart.html'"))
     }
 
+    /** Where the command's output goes is no part of the widget's title. */
+    @Test fun titleWithoutRedirections() {
+        for ((cmd, title) in listOf(
+            """alma send widget "/tmp/demo.html" "交互预览标题" 2>&1""" to "交互预览标题",
+            """alma send widget /tmp/demo.html Q3 sales >/dev/null 2>&1""" to "Q3 sales",
+            """alma send widget /tmp/demo.html Q3 sales > /tmp/out.log""" to "Q3 sales",
+            """alma send widget /tmp/demo.html Q3 sales &>>/tmp/out.log && echo ok""" to "Q3 sales",
+            """alma send widget /tmp/demo.html Q3 sales 2>&1 | tail -1""" to "Q3 sales",
+            """alma send widget /tmp/demo.html Q3 sales &""" to "Q3 sales",
+            """2>/dev/null alma send widget /tmp/demo.html Top 10 </dev/null""" to "Top 10",
+            """alma send widget /tmp/demo.html "A > B & C < D" "2">&1""" to "A > B & C < D 2",
+        )) {
+            assertEquals(cmd, listOf(HerdrSent.Sent("/tmp/demo.html", true, title)), HerdrSent.sends(cmd))
+        }
+    }
+
     @Test fun shellWords() {
         assertEquals(listOf("a", "&&", "b c", "|", "d", ";", "e", "||", "f", "&", "g"), HerdrSent.shellWords("""a&&"b c"|d;e || f & g"""))
         assertEquals(listOf("one", "two"), HerdrSent.shellWords("one \\\ntwo"))
@@ -56,10 +74,47 @@ class HerdrSentTest {
         assertEquals(emptyList<String>(), HerdrSent.files(tool("alma send file /tmp/a.pdf", name = "exec_command")))
     }
 
+    private fun ran(cmd: String, result: String, name: String = "Bash", done: Boolean = true, isError: Boolean = false) =
+        HerdrSent.sends(HerdrToolCall("t", name, null, mapOf("command" to JsonValue.Str(cmd)), result, emptyList(), isError, done))
+
+    /** The line `alma send` prints says what was sent, whatever the command
+     *  line looks like: a PDF sent with `"$A" send file` had no card, and was
+     *  not under Artifacts. */
+    @Test fun whatTheSendPrinted() {
+        val file = " to the user: it shows in their Alma chat as a file they can open."
+        val widget = " to the user: their Alma chat draws it as a live widget."
+        val pdf = "/Users/me/out/赞助方案（12 月版）.pdf"
+        val sent = listOf(HerdrSent.Sent(pdf))
+        val none = emptyList<HerdrSent.Sent>()
+        assertEquals(sent, ran("A=\$(command -v alma || echo ~/.local/bin/alma); \"\$A\" send file \"$pdf\" \"方案\"; echo \"exit \$?\"", "✅ Sent $pdf$file\nexit 0"))
+        assertEquals(sent, ran("bash deliver.sh", "made it\r\n✅ Sent $pdf$file\r\n"))
+        assertEquals(sent, ran("bash deliver.sh", "✅ Sent $pdf$file", name = "exec"))
+        // Sent, then a later step failed.
+        assertEquals(sent, ran("alma send file \"\$F\" && false", "✅ Sent $pdf$file", isError = true))
+        assertEquals(none, ran("bash deliver.sh", "✅ Sent $pdf$file", done = false))
+        // Not a line of its own, not a path, not sent.
+        assertEquals(none, ran("grep -rn Sent .", "a.txt:3:✅ Sent $pdf$file"))
+        assertEquals(none, ran("bash deliver.sh", "✅ Sent r.pdf$file"))
+        assertEquals(none, ran("bash deliver.sh", "✅ Sent text to their Alma chat"))
+        assertEquals(listOf(HerdrSent.Sent("C:\\Users\\me\\r.pdf")), ran("bash deliver.sh", "✅ Sent C:\\Users\\me\\r.pdf$file"))
+        // An older CLI's words leave it to the command line.
+        assertEquals(listOf(HerdrSent.Sent("/tmp/r.pdf")), ran("alma send file /tmp/r.pdf", "✅ Sent r.pdf$file"))
+        // A widget has its title from the command, and is drawn only when
+        // the command sent one.
+        val page = "✅ Sent /tmp/w.html$widget"
+        assertEquals(listOf(HerdrSent.Sent("/tmp/w.html", true, "Q3 sales")), ran("alma send widget /tmp/w.html Q3 sales", page))
+        assertEquals(listOf(HerdrSent.Sent("/tmp/w.html", true)), ran("\"\$A\" send widget \"\$W\"", page))
+        assertEquals(listOf(HerdrSent.Sent("/tmp/w.html")), ran("cat notes.txt", page))
+    }
+
     @Test fun routeAndCard() {
         assertEquals("/api/herdr/sent?pane=p%201&path=/Users/me/a%20b.pdf", HerdrSent.url("p 1", "/Users/me/a b.pdf"))
         assertEquals("/api/herdr/sent?pane=p1&path=~/Downloads/r.pdf", HerdrSent.url("p1", "~/Downloads/r.pdf"))
         assertEquals("报告 (v2).pdf", HerdrSent.name("/Users/me/out/报告 (v2).pdf"))
+        assertEquals("r.pdf", HerdrSent.name("""C:\Users\me\r.pdf"""))
+        val videoRoute = HerdrSent.url("hc:t1kc", "/tmp/breeze_ref/promo_A.mp4")
+        assertEquals(true, ChatFileParts.isVideo(HerdrSent.name("/tmp/breeze_ref/promo_A.mp4"), null))
+        assertEquals(videoRoute, AlmaApi.backendImagePath(videoRoute))
         assertEquals(true, HerdrSent.isImage("/tmp/x.PNG"))
         assertEquals(false, HerdrSent.isImage("/tmp/x.pdf"))
         assertEquals("Update Alma on your computer to do this from here.", HerdrSent.failure(404, "Route not found"))

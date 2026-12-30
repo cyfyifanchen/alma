@@ -59,7 +59,7 @@ func TestVoicePageHoldsReadAloud(t *testing.T) {
 	}
 	sh.frames(20)
 	prev := float32(-1)
-	for _, text := range []string{"SPEECH INPUT", "Enable Speech Input", "READ ALOUD", "Auto-read chat replies", "VOICES"} {
+	for _, text := range []string{"Speech input", "Enable speech input", "Read aloud", "Auto-read chat replies", "Voices"} {
 		y := float32(-1)
 		for _, r := range sh.tt.FindAll(text) {
 			if r.X >= swSidebarW && r.H > 0 {
@@ -176,10 +176,10 @@ func TestVoiceTestRecognitionLocal(t *testing.T) {
 	s := &sh.a.sw
 	s.set("whisper.enabled", true)
 	sh.frames(30)
-	if sh.tt.HasText("Try the Voice") || sh.tt.HasText("Test Connection") {
+	if sh.tt.HasText("Try the voice") || sh.tt.HasText("Test connection") {
 		t.Fatalf("speech input still offers a listening test: %q", sh.tt.Texts())
 	}
-	if sh.tt.HasText("Fastest, lowest accuracy") {
+	if sh.tt.HasText("75 MB · Fastest, least accurate") {
 		t.Errorf("the model list is open with a model downloaded")
 	}
 	sh.click(t, "Test")
@@ -192,13 +192,13 @@ func TestVoiceTestRecognitionLocal(t *testing.T) {
 	}
 	fake.mu.Lock()
 	defer fake.mu.Unlock()
-	if fake.path != spModelPath("/models", "base") || fake.lang != speechTestLang || !bytes.Equal(fake.wav, speechTestClip) {
+	if fake.path != spModelPath("/models", "base") || fake.lang != speechTestLang || !bytes.Equal(fake.wav, speechTestClip()) {
 		t.Fatalf("transcribed %d bytes in %q with %q", len(fake.wav), fake.lang, fake.path)
 	}
 	voiceShot(t, sh, "voice-local-test")
-	sh.click(t, "Available Models")
+	sh.click(t, "Available models")
 	sh.frames(10)
-	if !sh.tt.HasText("Fastest, lowest accuracy") {
+	if !sh.tt.HasText("75 MB · Fastest, least accurate") {
 		t.Errorf("Available Models did not open: %q", sh.tt.Texts())
 	}
 	voiceShot(t, sh, "voice-local-models")
@@ -250,14 +250,14 @@ func TestVoiceTestRecognitionCloud(t *testing.T) {
 	b := bodies[0]
 	cfg, _ := b["config"].(map[string]any)
 	audio, _ := base64.StdEncoding.DecodeString(b["audio"].(string))
-	if b["provider"] != "deepgram" || cfg["apiKey"] != "test-key" || b["language"] != speechTestLang || !bytes.Equal(audio, speechTestClip) {
+	if b["provider"] != "deepgram" || cfg["apiKey"] != "test-key" || b["language"] != speechTestLang || !bytes.Equal(audio, speechTestClip()) {
 		t.Fatalf("sent provider %v config %v language %v and %d bytes", b["provider"], cfg, b["language"], len(audio))
 	}
 }
 
 // The clip is the 16 kHz mono 16-bit WAV a dictation sends.
 func TestVoiceTestClip(t *testing.T) {
-	c := speechTestClip
+	c := speechTestClip()
 	if len(c) < 44 || string(c[:4]) != "RIFF" || string(c[8:12]) != "WAVE" {
 		t.Fatal("not a WAV")
 	}

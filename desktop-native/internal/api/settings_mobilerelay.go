@@ -39,6 +39,8 @@ type MobileRelayStatus struct {
 
 	LanFirewall    *N1MobileRelayLanFirewall `json:"lanFirewall"`    // n1: e5602717
 	AutoDeviceName string                    `json:"autoDeviceName"` // n1: 62685f9c
+
+	SignIn *MobileRelaySignIn `json:"signIn"` // nil from an older server
 }
 
 // MobileRelayStatus fetches the relay's public status.
@@ -99,6 +101,10 @@ type MobileRelayProbe struct {
 		RTTMs *float64 `json:"rttMs"`
 		Error string   `json:"error"`
 	} `json:"tunnel"`
+	// Push and Turn: what the relay can do. OK false without an Error means
+	// its owner hasn't set it up.
+	Push  *MobileRelayAbility `json:"push"`
+	Turn  *MobileRelayAbility `json:"turn"`
 	Phone *struct {
 		ActiveTunnels  *float64 `json:"activeTunnels"`
 		ConnectedNow   *bool    `json:"connectedNow"`
@@ -107,10 +113,37 @@ type MobileRelayProbe struct {
 	CheckedAt float64 `json:"checkedAt"`
 }
 
+// MobileRelayAbility is one thing the relay can or can't do.
+type MobileRelayAbility struct {
+	OK    bool   `json:"ok"`
+	Error string `json:"error"`
+}
+
 // MobileRelayProbe runs the probe (it takes up to ~10s).
 func (c *Client) MobileRelayProbe(ctx context.Context) (*MobileRelayProbe, error) {
 	var out MobileRelayProbe
 	if err := c.do(ctx, "POST", "/api/mobile-relay/probe", nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// MobileRelaySignIn is GET /api/mobile-relay/sign-in, and the data of the
+// "relay_sign_in" event: whether the relay still takes this computer's
+// sign-in (server-go/internal/mobilerelay/renew.go).
+type MobileRelaySignIn struct {
+	// State is none, ok, renewing, expiring, expired or refused.
+	State       string `json:"state"`
+	ExpiresAt   int64  `json:"expiresAt"` // ms; 0 for a key that names no end
+	Reason      string `json:"reason"`
+	NeedsSignIn bool   `json:"needsSignIn"`
+}
+
+// MobileRelaySignIn asks how the relay sign-in stands. A server from
+// before the route answers 404.
+func (c *Client) MobileRelaySignIn(ctx context.Context) (*MobileRelaySignIn, error) {
+	var out MobileRelaySignIn
+	if err := c.do(ctx, "GET", "/api/mobile-relay/sign-in", nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

@@ -61,6 +61,9 @@ type Service struct {
 	Ready func(ctx context.Context) (bool, error)
 	// Embed is nodebridge.MemoryEmbed; without it the writes stay in Node.
 	Embed Embedder
+	// Warm gets the embedding model ready while a turn's search is still
+	// being rewritten; nil: it is loaded when it is needed.
+	Warm func(ctx context.Context)
 	// Rewrite is QueryRewriter; without it search stays in Node.
 	Rewrite Rewriter
 	// Rebuild runs the embedding rebuild (rebuild.go); nil leaves it,
@@ -84,6 +87,11 @@ type Service struct {
 	mcpWait time.Duration
 	// fill is fillVectors' state.
 	fill vectorFill
+
+	// Failing tells the clients once that extraction's model fails, and with
+	// nil that it works again (extracthealth.go).
+	Failing func(failure *jsonx.Object)
+	health  extractHealth
 }
 
 // memories table (database-schema.ts), Drizzle column order.
@@ -328,6 +336,9 @@ func (s *Service) stats(w http.ResponseWriter, r *http.Request, _ []byte, _ bool
 	out, err := Stats(db)
 	if err != nil {
 		return httpx.ErrDefer
+	}
+	if f := s.extractFailure(db); f != nil {
+		out.Set("extraction", f)
 	}
 	httpx.JSON(w, r, 200, out)
 	return nil

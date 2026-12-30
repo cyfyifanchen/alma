@@ -22,6 +22,11 @@ export function isResumable(agent: string | null | undefined): agent is Resumabl
     return agent === 'claude' || agent === 'codex' || agent === 'pi' || agent === 'omp' || agent === 'agy';
 }
 
+/** An agent started again in its pane on the session it has: a CodeBuddy too, whose chats can't be slept or archived yet. */
+function canRestart(agent: string | null | undefined): agent is ResumableAgent | 'codebuddy' {
+    return isResumable(agent) || agent === 'codebuddy';
+}
+
 interface FlagTable {
     /** Flags that take one value. */
     value: string[];
@@ -69,10 +74,11 @@ const FLAGS: Record<ResumableAgent, FlagTable> = {
         dropValue: ['--session-id'],
     },
     codex: {
-        value: ['-m', '--model', '-c', '--config', '-p', '--profile', '-s', '--sandbox', '-a', '--ask-for-approval', '-C', '--cd', '--local-provider'],
-        variadic: ['--add-dir', '-i', '--image', '--enable', '--disable'],
-        bool: ['--yolo', '--dangerously-bypass-approvals-and-sandbox', '--full-auto', '--search', '--oss', '--no-alt-screen'],
-        dropBool: ['--last', '--all'],
+        value: ['-m', '--model', '-c', '--config', '-p', '--profile', '-s', '--sandbox', '-a', '--ask-for-approval', '-C', '--cd', '--local-provider', '--add-dir', '--enable', '--disable', '--env', '--remote', '--remote-auth-token-env'],
+        variadic: ['-i', '--image'],
+        bool: ['--yolo', '--dangerously-bypass-approvals-and-sandbox', '--full-auto', '--search', '--oss', '--no-alt-screen', '--no-daemon', '--approve-for-me', '--dangerously-bypass-hook-trust', '--strict-config', '--cloud'],
+        // --worktree makes another worktree, and `codex resume` refuses it.
+        dropBool: ['--last', '--all', '--include-non-interactive', '--worktree'],
         dropValue: [],
         dropSub: ['resume', 'fork'],
     },
@@ -184,6 +190,37 @@ const FLAGS: Record<ResumableAgent, FlagTable> = {
 
 /** Flag tables for non-archive-resumable agents that still support live permission-mode restarts. */
 const EXTRA_FLAGS: Partial<Record<PermissionModeAgent, FlagTable>> = {
+    codebuddy: {
+        value: [
+            '--model',
+            '--effort',
+            '--permission-mode',
+            '--permission-mode-before-plan',
+            '--subagent-permission-mode',
+            '--context-window',
+            '--autocompact',
+            '--append-system-prompt',
+            '--system-prompt',
+            '--system-prompt-file',
+            '--prompt-vars-file',
+            '--settings',
+            '--setting-sources',
+            '--agent',
+            '--agents',
+            '--tools',
+            '--tool-mode',
+            '--text-to-image-model',
+            '--image-to-image-model',
+            '--channels',
+            '--max-turns',
+            '--port',
+            '--host',
+        ],
+        variadic: ['--add-dir', '--mcp-config', '--allowedTools', '--disallowedTools', '--plugin-dir', '-H', '--header'],
+        bool: ['-y', '--dangerously-skip-permissions', '--verbose', '--ide', '--strict-mcp-config', '--brief', '--multitask', '--swarm'],
+        dropBool: ['-c', '--continue', '-p', '--print', '--fork-session', '--resume-create-missing', '--worktree', '-w'],
+        dropValue: ['--session-id', '--worktree-branch'],
+    },
     opencode: {
         value: ['--server', '--log-level'],
         variadic: [],
@@ -297,6 +334,11 @@ export function keptFlags(agent: PermissionModeAgent, argv: string[]): string[] 
     const words = self >= 0 ? argv.slice(self + 1) : [];
     const out: string[] = [];
     const isFlag = (w: string) => w.startsWith('-') && w !== '-';
+    // A word that can be a flag's value though the flag isn't known to take
+    // one (or how many): never the subcommand that opens a session. `codex
+    // --no-daemon resume <id>` kept "resume" as --no-daemon's value, and the
+    // next start ran `codex --no-daemon resume resume <id>` (X: @Xiao_mig).
+    const value = (i: number) => i < words.length && !isFlag(words[i]) && !t.dropSub?.includes(words[i]);
     for (let i = 0; i < words.length; i++) {
         const w = words[i];
         if (w === '--') break; // what follows is the prompt
@@ -320,8 +362,8 @@ export function keptFlags(agent: PermissionModeAgent, argv: string[]): string[] 
         out.push(w);
         if (inline || t.bool.includes(name)) continue;
         if (t.variadic.includes(name)) {
-            while (i + 1 < words.length && !isFlag(words[i + 1])) out.push(words[++i]);
-        } else if (t.value.includes(name) || (i + 1 < words.length && !isFlag(words[i + 1]))) {
+            while (value(i + 1)) out.push(words[++i]);
+        } else if (t.value.includes(name) || value(i + 1)) {
             // A flag we don't know is taken to have a value when a word follows.
             if (i + 1 < words.length) out.push(words[++i]);
         }
@@ -329,9 +371,19 @@ export function keptFlags(agent: PermissionModeAgent, argv: string[]): string[] 
     return out;
 }
 
-/** The arguments that open `session` again (an id, or pi's session file). */
+/**
+ * The arguments that open `session` again (an id, or pi's session file). The
+ * flags may have been kept by an earlier Alma, with a "resume" in them
+ * (keptFlags), in the record of an agent put to sleep or archived: they are
+ * read once more.
+ */
 export function resumeArgs(agent: PermissionModeAgent, flags: string[], session: string): string[] {
-    if (agent === 'codex') return [...flags, 'resume', session];
+    if (agent === 'codex') {
+        // Codex brings back the chat's own folders, and refuses --add-dir on
+        // resume, so the chat would not open (openai/codex#69148).
+        const kept = keptFlags(agent, [agent, ...flags]);
+        return [...kept.filter((arg, i) => arg !== '--add-dir' && !arg.startsWith('--add-dir=') && kept[i - 1] !== '--add-dir'), 'resume', session];
+    }
     if (agent === 'pi' || agent === 'opencode') return [...flags, '--session', session];
     if (agent === 'amp') return [...flags, 'threads', 'continue', session];
     // omp's --resume takes the session file as well as an id.
@@ -401,7 +453,7 @@ export async function restartAgent(
         if (!supportsPermissionMode(agent)) {
             throw new HerdrRpcError('unsupported_agent', `${agent ?? 'this agent'} does not support per-pane permission modes`);
         }
-    } else if (!isResumable(agent)) {
+    } else if (!canRestart(agent)) {
         throw new HerdrRpcError('unsupported_agent', `${agent ?? 'this agent'} can't be restarted from here`);
     }
     if (!session && (!permissionMode || !pane.agent)) throw new HerdrRpcError('no_agent_session', 'the agent has no session to open again');

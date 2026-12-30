@@ -21,13 +21,13 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 )
 
 // WokenCarryMS is how long a woken chat may show what it showed asleep (Carry).
@@ -36,7 +36,7 @@ const WokenCarryMS = 60_000
 // agentOnlyTitle is a terminal title that names only the agent, the shell or
 // a path (desktop herdr genericTitle).
 // (A JS `.` is [^\n\r\x{2028}\x{2029}].)
-var agentOnlyTitle = regexp.MustCompile(`(?i)^(claude( code)?|codex|pi|omp|agy|antigravity|opencode|amp|devin|grok|π( - [^\n\r\x{2028}\x{2029}]*)?|zsh|bash|fish|sh|pwsh|powershell|cmd|~[^\n\r\x{2028}\x{2029}]*|/[^\n\r\x{2028}\x{2029}]*|[a-z]:\\[^\n\r\x{2028}\x{2029}]*|[^\n\r\x{2028}\x{2029}]*\.exe( [^\n\r\x{2028}\x{2029}]*)?)$`)
+var agentOnlyTitle = lazyre.New(`(?i)^(claude( code)?|codex|pi|omp|agy|antigravity|opencode|amp|devin|hermes|grok|codebuddy( code)?|π( - [^\n\r\x{2028}\x{2029}]*)?|zsh|bash|fish|sh|pwsh|powershell|cmd|~[^\n\r\x{2028}\x{2029}]*|/[^\n\r\x{2028}\x{2029}]*|[a-z]:\\[^\n\r\x{2028}\x{2029}]*|[^\n\r\x{2028}\x{2029}]*\.exe( [^\n\r\x{2028}\x{2029}]*)?)$`)
 
 // jsFold keeps Go's (?i) to JS's /i (no u flag), which never folds a
 // non-ASCII letter to an ASCII one: ſ and the Kelvin sign match no letter.
@@ -122,6 +122,12 @@ type HerdrSleep struct {
 	woken     map[string]*sleepWoken
 	// wokeAt is when each chat last woke; Carry's woken may be gone sooner.
 	wokeAt map[string]float64
+	// far: this is the list of other computers' sleeping chats (FarSleep).
+	// taken is each one's entry as that computer has it, chosen the
+	// permission mode picked here for one.
+	far    bool
+	taken  map[string]*jsonx.Object
+	chosen map[string]farChosen
 	// Now is Date.now.
 	Now func() float64
 }
@@ -250,7 +256,9 @@ func (s *HerdrSleep) SetPermissionMode(paneID, mode string) (bool, error) {
 	next := ApplyPermissionMode(agent, strsOf(p.Val("args")), mode)
 	p.Set("args", strs(next))
 	p.Set("permission_mode", mode)
-	if agent == "pi" {
+	if s.far {
+		s.chosen[paneID] = farChosen{sleep: sleepKey(p), args: p.Val("args"), mode: mode}
+	} else if agent == "pi" {
 		WritePiPermissionMode("", paneID, mode)
 	}
 	s.save()
@@ -283,14 +291,20 @@ func (s *HerdrSleep) Wake(paneID string, now float64) {
 	}
 	s.refresh(false)
 	if p := s.panes.get(paneID); p != nil {
-		as, _ := p.Val("agent_session").(*jsonx.Object)
-		s.woken[paneID] = &sleepWoken{agent: p.Val("agent"), agentSession: cloneObj(as), terminalTitle: p.Val("terminal_title"), at: now}
+		s.noteWoken(paneID, p, now)
 	}
+	delete(s.taken, paneID)
 	if s.wokeAt == nil {
 		s.wokeAt = map[string]float64{}
 	}
 	s.wokeAt[paneID] = now
 	s.remove(paneID)
+}
+
+// noteWoken keeps what a chat showed asleep, for Carry (the lock is held).
+func (s *HerdrSleep) noteWoken(paneID string, p *jsonx.Object, now float64) {
+	as, _ := p.Val("agent_session").(*jsonx.Object)
+	s.woken[paneID] = &sleepWoken{agent: p.Val("agent"), agentSession: cloneObj(as), terminalTitle: p.Val("terminal_title"), at: now}
 }
 
 func cloneObj(o *jsonx.Object) *jsonx.Object {
@@ -530,29 +544,31 @@ func readSleeping(file string) []*jsonx.Object {
 	if err != nil {
 		return nil
 	}
+	list, _ := parseSleeping(raw)
+	return list
+}
+
+// parseSleeping is the chats a sleeping.json holds, ok false when it isn't
+// one.
+func parseSleeping(raw []byte) (out []*jsonx.Object, ok bool) {
 	v, err := jsonx.Parse([]byte(jsonx.DecodeUTF8(raw)))
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	o, _ := v.(*jsonx.Object)
 	if o == nil {
-		return nil
+		return nil, false
 	}
-	pv, ok := o.Get("panes")
-	if !ok || pv == nil {
-		return nil
-	}
-	arr, ok := pv.([]any)
+	arr, ok := o.Val("panes").([]any)
 	if !ok {
-		return nil // .map of a non-array throws
+		return nil, false // .map of a non-array throws
 	}
-	var out []*jsonx.Object
 	for _, x := range arr {
 		if p := cleanSleeping(x); p != nil {
 			out = append(out, p)
 		}
 	}
-	return out
+	return out, true
 }
 
 func jsStr(v any) string { s, _ := v.(string); return s }
@@ -657,6 +673,11 @@ type SleepPolicy struct {
 	PerSweep int
 	// LastActive: ok false when unknown.
 	LastActive func(p *jsonx.Object) (ms float64, ok bool)
+	// UsedWithin is whether what is cheap to look at already shows a pane
+	// in use less than idle ms ago, so LastActive (which reads the
+	// session's folder and every subagent's file in it) can't make it
+	// older than that. Nil: always LastActive.
+	UsedWithin func(p *jsonx.Object, idle float64) bool
 	// Keep: panes that stay awake (someone has them open, a task follows
 	// them, another computer's).
 	Keep func(p *jsonx.Object) bool
@@ -709,6 +730,9 @@ func PickSleepable(snapshot any, policy SleepPolicy) []Sleepable {
 				continue
 			}
 			idle = ms
+		}
+		if policy.UsedWithin != nil && policy.UsedWithin(p, idle) {
+			continue
 		}
 		last, ok := policy.LastActive(p)
 		if !ok || policy.Now-last < idle {
@@ -894,7 +918,7 @@ func ParseSleepPs(out string) []SleepProc {
 // computer-use node start when first needed and stay, idle, until it quits.
 // So does the git file watcher Claude Code runs under itself, one for each
 // repository: 13 of 20 idle Claude chats never slept for it alone.
-var helperProc = regexp.MustCompile(`(?i)\bmcp\b|mcp[-_]server|[-_]mcp\b|language[-_]server|\blsp\b|caffeinate|statusline|code-mode-host|cua_node|fsmonitor--daemon run`)
+var helperProc = lazyre.New(`(?i)\bmcp\b|mcp[-_]server|[-_]mcp\b|language[-_]server|\blsp\b|caffeinate|statusline|code-mode-host|cua_node|fsmonitor--daemon run`)
 
 // workerProc: workers an agent starts as it needs them and keeps (omp's
 // eval kernels, its shell, its daemon). /__omp_worker_(?!subagent)|ipykernel/

@@ -41,7 +41,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"regexp"
 	"sort"
 	"strings"
 	"unicode"
@@ -52,6 +51,7 @@ import (
 	"github.com/yetone/alma/server-go/internal/dbrow"
 	"github.com/yetone/alma/server-go/internal/httpx"
 	"github.com/yetone/alma/server-go/internal/jsonx"
+	"github.com/yetone/alma/server-go/internal/lazyre"
 	"github.com/yetone/alma/server-go/internal/providers"
 	"github.com/yetone/alma/server-go/internal/router"
 	"github.com/yetone/alma/server-go/internal/sidechat"
@@ -111,6 +111,9 @@ type Service struct {
 	// a thread that exists, with the body's model ("" none): the status and
 	// answer, or why it stays Node's. nil = Node's.
 	CompactManual func(ctx context.Context, threadID, model string) (status int, answer *jsonx.Object, why string)
+	// SnapshotWidget persists an HTML file + companion local assets into the
+	// local cards store for POST /api/threads/:threadId/send-widget.
+	SnapshotWidget func(ctx context.Context, threadID, existingID, filePath, title, desc string, assets []string) (cardID string, version int, finalTitle, finalDesc, rewrittenHTML string, err error)
 	// GoOwned (B26, ALMA_GO_TURNS=1): a Go turn owns the thread's running
 	// generation (Go writes its rows), so GET /api/threads/:id is served
 	// here while it generates. nil = such a read defers to Node.
@@ -185,6 +188,9 @@ type Service struct {
 	// IdleGauge (G23) is threads-rt context-gauge answered in Go while
 	// Node is idle; nil = Node's, with why as a fixed phrase (G358).
 	IdleGauge func(ctx context.Context, threadID, providerID, modelID string) (*jsonx.Object, string)
+	// ACPLiveContext returns a live Go-hosted ACP session's latest measured
+	// context usage for GET /api/threads/:threadId/context-usage.
+	ACPLiveContext func(threadID, providerID, modelID string) (used int, inflight bool, ok bool)
 	// MemoryEvent (G23, g23inject.go) broadcasts on Go's /ws/memory
 	// (broadcastToClients); nil = Go does not serve it.
 	MemoryEvent func(typ string, data any)
@@ -265,11 +271,11 @@ const listOrder = `WHERE "prompt_app_id" IS NULL ORDER BY "is_favorited" DESC, "
 // loneSurrogate matches a \uD800-\uDFFF escape: JSON.parse keeps a lone
 // surrogate that Go's decoder replaces, so a body (or a stored document
 // that would be written back) carrying one stays Node's.
-var loneSurrogate = regexp.MustCompile(`(?i)\\u[d][89a-f][0-9a-f]{2}`)
+var loneSurrogate = lazyre.New(`(?i)\\u[d][89a-f][0-9a-f]{2}`)
 
 // strictISO is new Date().toISOString() output, whose localeCompare order
 // is its byte order.
-var strictISO = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$`)
+var strictISO = lazyre.New(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$`)
 
 // Register adds the group's routes, in Express's order.
 func Register(r *router.Registry, s *Service) {
@@ -282,6 +288,7 @@ func Register(r *router.Registry, s *Service) {
 	r.Handle(http.MethodPost, "/api/messages/:messageId/switch-version", Group, true, s.switchVersion)
 	r.Handle(http.MethodDelete, "/api/messages/:messageId", Group, false, s.deleteMessage)
 	registerDedupe(r, s)
+	registerSideChats(r, s)
 	registerB8(r, s)
 	registerSearch(r, s)
 	registerMessageSearch(r, s)
@@ -339,10 +346,6 @@ func writeTx(ctx context.Context, db *sql.DB, fn func(tx *sql.Tx) error) error {
 		return errDefer
 	}
 	defer conn.Close()
-	if _, err := conn.ExecContext(ctx, `PRAGMA foreign_keys = ON`); err != nil {
-		return errDefer
-	}
-	defer conn.ExecContext(context.Background(), `PRAGMA foreign_keys = OFF`) //nolint:errcheck
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return errDefer
@@ -556,8 +559,9 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, _ []byte, _ bool)
 				return err
 			}
 			// includeCron=true (alma threads --cron): the cron-run threads
-			// too, so a plugin can find their ids (Discord: Lutra.x).
-			if !cron || q["includeCron"] == "true" {
+			// too, so a plugin can find their ids (Discord: Lutra.x). A run
+			// the person wrote in is a chat of theirs: always listed.
+			if !cron || q["includeCron"] == "true" || jsonx.Truthy(metaField(t, "cronFollowUp")) {
 				out = append(out, t)
 			}
 		}
@@ -894,6 +898,9 @@ func updateRowArt(tx dbtx, id string, updates *jsonx.Object, skipUpdatedAt bool,
 	existing, err := threadsTable.One(tx, `WHERE "id" = ?`, id)
 	if err != nil {
 		return nil, err
+	}
+	if existing != nil {
+		plainFast(existing, updates)
 	}
 	if m, has := updates.Get("metadata"); has && existing != nil {
 		ok, err := rawMetadataOK(tx, id)
@@ -1413,6 +1420,10 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, body []byte, ov
 			}
 			if sideChat != nil {
 				meta.Set(sidechat.Key, sideChat)
+				if parent := sidechat.AgentParent(sideChat); parent != "" {
+					run, _ := sidechat.Asked(in.Val(sidechat.RecordKey))
+					meta.Set(sidechat.RecordKey, sidechat.Record(parent, 0, run))
+				}
 			}
 			if fromLeadID != "" && fromLeadID != id {
 				meta.Set("leadParentId", fromLeadID)
@@ -1442,13 +1453,13 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, body []byte, ov
 
 // parseSideChat is chat_threads.metadata.sideChat: the coding agent's
 // session a side chat was opened beside, {host, pane, session, agent, cwd,
-// title} (package sidechat). nil without a pane.
+// title, away} (package sidechat). nil without a pane.
 func parseSideChat(v any) *jsonx.Object {
 	o, ok := v.(*jsonx.Object)
 	if !ok || o == nil {
 		return nil
 	}
-	out := jsonx.NewRecord(6)
+	out := jsonx.NewRecord(7)
 	for _, k := range []string{"host", "pane", "session", "agent", "cwd", "title"} {
 		s, _ := o.Val(k).(string)
 		s = strings.TrimSpace(strings.Map(func(r rune) rune {
@@ -1465,10 +1476,13 @@ func parseSideChat(v any) *jsonx.Object {
 		}
 		out.Set(k, s)
 	}
+	if o.Val("away") == true { // on another computer, whose files are not here
+		out.Set("away", true)
+	}
 	return out
 }
 
-var threadGroupIDRe = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
+var threadGroupIDRe = lazyre.New(`^[a-zA-Z0-9_-]{1,64}$`)
 
 // parseThreadGroup validates and normalizes {id, name} for chat_threads.metadata.threadGroup.
 func parseThreadGroup(v any) *jsonx.Object {

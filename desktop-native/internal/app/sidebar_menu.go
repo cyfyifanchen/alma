@@ -1,9 +1,12 @@
 package app
 
 import (
+	"iter"
 	"math"
 	"runtime"
+	"slices"
 	"strconv"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -41,7 +44,7 @@ func (a *App) sbOpenMenu(id string, x, y float32) {
 	a.sb.menu = &sbMenuState{threadID: id, x: x, y: y}
 	a.sb.subOpen = ""
 	a.armedDelete = ""
-	a.cgLoad(a.client) // one given on a phone or in another window
+	a.cgLoad(a.client, id) // one given on a phone or in another window
 }
 
 const (
@@ -175,7 +178,7 @@ func (a *App) sbThreadMenu(c *ui.Context, p *theme.Palette) bool {
 					// Coyote time: hold the open submenu while the pointer
 					// glides diagonally through the safe triangle toward it.
 					if a.sbSubCoyote.shouldHold(now, px, py, ptrOK) {
-						c.After(subCoyoteGrace)
+						a.sbSubCoyote.again(c)
 					} else {
 						s.subOpen = ""
 						a.sbSubCoyote.reset()
@@ -206,7 +209,7 @@ func (a *App) sbThreadMenu(c *ui.Context, p *theme.Palette) bool {
 						s.subOpen = key
 						a.sbSubCoyote.noteTrigger(key, px, py, ptrOK)
 					} else {
-						c.After(subCoyoteGrace)
+						a.sbSubCoyote.again(c)
 					}
 				}
 				a.ux20SubKeys(b, key, open)
@@ -226,7 +229,7 @@ func (a *App) sbThreadMenu(c *ui.Context, p *theme.Palette) bool {
 			a.persMenuItems(c, p, t, item, sub, close) // d6_persona.go
 			if gtd && !a.selectMode {
 				if item("sel", luSquareCheckBig, p.Foreground, i18n.T("sidebar.gtd.selectMode", "Select Mode"), p.Foreground) {
-					a.sbEnterSelect(t.ID)
+					a.sbEnterSelect(t.ID, m.inst)
 					close()
 				}
 				menuSeparator(c, p)
@@ -236,13 +239,15 @@ func (a *App) sbThreadMenu(c *ui.Context, p *theme.Palette) bool {
 				close()
 			}
 			// Alma's card shows Alma's name, not the chat's: nothing there to rename.
-			if !a.persThread(t.ID) && item("rename", luPencil, p.Foreground, i18n.T("sidebar.contextMenu.rename", "Rename"), p.Foreground) {
+			// A bot's own chat goes by the bot's (Edit Bot… changes it).
+			botNamed := a.botTitled(t.ID) != nil
+			if !a.persThread(t.ID) && !botNamed && item("rename", luPencil, p.Foreground, i18n.T("sidebar.contextMenu.rename", "Rename"), p.Foreground) {
 				a.renaming, a.renameText = t.ID, sbTitle(t)
 				close()
 			}
 			// Named by the model from what the chat says, beside Rename
 			// rather than under More (Discord: lxcontract).
-			if !sbIsCron(t) && item("regen-title", ux23ISparkles, p.Foreground, i18n.T("sidebar.contextMenu.regenerateTitle", "Regenerate title"), p.Foreground) {
+			if !sbIsCron(t) && !botNamed && item("regen-title", ux23ISparkles, p.Foreground, i18n.T("sidebar.contextMenu.regenerateTitle", "Regenerate title"), p.Foreground) {
 				a.ux23RegenTitle(t.ID) // ux23_title.go
 				close()
 			}
@@ -321,11 +326,7 @@ func (a *App) sbThreadMenu(c *ui.Context, p *theme.Palette) bool {
 				menuSeparator(c, p)
 				// The two-line label squeezes the unshrunk Compass to ~11.25.
 				summ := sbMenuItemSized(c, p, "summ", sbICompass, 11.25, p.Foreground, i18n.T("sidebar.gtd.summarize", "Have Alma read this conversation"), p.Foreground, nil)
-				a.ux20MenuItemFocus(summ, "summ", &first)
-				if summ.Hovered() && s.subOpen != "" {
-					s.subOpen = ""
-				}
-				if summ.Clicked() && open {
+				if itemEl(summ, "summ") {
 					a.sbSummarize([]string{t.ID})
 					close()
 				}
@@ -337,7 +338,7 @@ func (a *App) sbThreadMenu(c *ui.Context, p *theme.Palette) bool {
 			} else {
 				menuSeparator(c, p)
 				if item("sel", luSquareCheckBig, p.Foreground, i18n.T("sidebar.contextMenu.selectMode", "Select Mode"), p.Foreground) {
-					a.sbEnterSelect(t.ID)
+					a.sbEnterSelect(t.ID, t.ID)
 					close()
 				}
 			}
@@ -358,6 +359,9 @@ func (a *App) sbThreadMenu(c *ui.Context, p *theme.Palette) bool {
 			}
 			if !a.persThread(t.ID) && !sbIsCron(t) {
 				sub("group", luLayers, i18n.T("sidebar.groups.group", "Group")) // sb_groups.go
+				if a.sidebarMode == "smart" || len(a.sb.smart.state.Categories) > 0 {
+					sub("smartcat", ux23ISparkles, i18n.T("sidebar.smart.moveToCategory", "Smart category"))
+				}
 			}
 			if a.ux47Offer(t) {
 				if item("discard-draft", luX, p.Foreground, i18n.T("sidebar.contextMenu.discardDraft", "Discard draft"), p.Foreground) { // ux47_discard_draft.go
@@ -365,7 +369,7 @@ func (a *App) sbThreadMenu(c *ui.Context, p *theme.Palette) bool {
 					close()
 				}
 			}
-			if !gtd && !sbIsCron(t) && !a.generating[t.ID] {
+			if !gtd && a.ux38CanArchive(t) {
 				if item("archive", sbIArchive, p.Foreground, i18n.T("sidebar.contextMenu.archive", "Archive"), p.Foreground) { // ux38_archive.go
 					a.ux38Archive(t.ID)
 					close()
@@ -420,7 +424,7 @@ func (a *App) sbMenuDelete(id string) {
 func (a *App) sbSubMenu(c *ui.Context, p *theme.Palette, t *api.Thread, x, y float32) ui.Element {
 	s := &a.sb
 	w := float32(104)
-	fixed := s.subOpen == "pin" || s.subOpen == "move" || s.subOpen == "bmove" || s.subOpen == "group" || s.subOpen == "bgroup" || s.subOpen == "ppast"
+	fixed := s.subOpen == "pin" || s.subOpen == "move" || s.subOpen == "bmove" || s.subOpen == "group" || s.subOpen == "bgroup" || s.subOpen == "smartcat" || s.subOpen == "ppast"
 	if fixed {
 		w = 208
 	}
@@ -487,9 +491,15 @@ func (a *App) sbSubMenu(c *ui.Context, p *theme.Palette, t *api.Thread, x, y flo
 				ids = a.sbSelectedIDs()
 			}
 			a.sbGroupSubMenuItems(c, p, ids, fs, close)
+		case "smartcat": // sidebar_smart.go
+			a.sbSmartSubMenuItems(c, p, t.ID, fs, close)
 		case "status":
 			cur := sbThreadMeta(t).GtdStatus
 			for _, st := range sbGtdStatuses {
+				if st.id == "archived" && a.ux38AllWorking([]string{t.ID}) {
+					fs(sbMenuItem(c, p, st.id, st.icon, p.MutedForeground, i18n.T(st.key, st.en), p.MutedForeground, nil)).Opacity(.6).Cursor(ui.CursorNotAllowed)
+					continue
+				}
 				on := cur == st.id
 				fg := p.Foreground
 				var tr func()
@@ -503,6 +513,10 @@ func (a *App) sbSubMenu(c *ui.Context, p *theme.Palette, t *api.Thread, x, y flo
 			}
 		case "bstatus":
 			for _, st := range sbGtdStatuses {
+				if st.id == "archived" && a.ux38AllWorking(a.sbSelectedIDs()) {
+					fs(sbMenuItem(c, p, st.id, st.icon, p.MutedForeground, i18n.T(st.key, st.en), p.MutedForeground, nil)).Opacity(.6).Cursor(ui.CursorNotAllowed)
+					continue
+				}
 				if fs(sbMenuItem(c, p, st.id, st.icon, p.Foreground, i18n.T(st.key, st.en), p.Foreground, nil)).Clicked() {
 					a.sbSetStatus(a.sbSelectedIDs(), st.id)
 					close()
@@ -560,21 +574,80 @@ func (a *App) sbSubMenu(c *ui.Context, p *theme.Palette, t *api.Thread, x, y flo
 	return sp
 }
 
-// sbEnterSelect starts Select Mode with id picked.
-func (a *App) sbEnterSelect(id string) {
-	a.selectMode = true
-	a.selected = map[string]bool{id: true}
-	a.sb.lastSel = -1
-	for k, i := range a.sbVisible() {
-		if a.threads[i].ID == id {
-			a.sb.lastSel = k
-		}
+// sbEnterSelect starts Select Mode with id picked, anchored at key.
+func (a *App) sbEnterSelect(id string, key any) {
+	a.ux21OwnMove()
+	a.selectMode, a.selected = true, map[string]bool{id: true}
+	a.sb.selAnchor, a.sb.selFromAt = key, time.Time{}
+	// Select Mode hides the rows above the projects. One of those can be
+	// folded away in its project, where the tick would be out of sight.
+	if a.sidebarMode == "project" && !slices.ContainsFunc(a.sb.projItems, func(it sbProjItem) bool {
+		t := a.sbThread(it.ti)
+		return it.kind == sbPKRow && t != nil && t.ID == id
+	}) {
+		a.sb.revealID = id
+		a.sb.proj.rev++
 	}
 }
 
-func sbIsCron(t *api.Thread) bool {
-	return sbThreadMeta(t).IsCron
+func (a *App) sbLeaveSelect() {
+	a.ux21OwnMove()
+	a.selectMode, a.selected = false, map[string]bool{}
 }
+
+// sbClickSelects starts Select Mode on Cmd-click (Ctrl off macOS).
+func (a *App) sbClickSelects(c *ui.Context, row ui.Element, id string, key any) bool {
+	if row.ClickModifiers()&ui.Cmd == 0 {
+		return false
+	}
+	a.sbEnterSelect(id, key)
+	b := row.Bounds()
+	px, py, _ := row.PointerPosition()
+	a.sb.selFromX, a.sb.selFromY, a.sb.selFromAt = b.X+px, b.Y+py, c.Now()
+	return true
+}
+
+// sbPick toggles id in Select Mode, or selects the key span on Shift-click.
+func (a *App) sbPick(c *ui.Context, row ui.Element, id string, key any, rows iter.Seq2[any, string]) {
+	if c.Now().Sub(a.sb.selFromAt) < 500*time.Millisecond {
+		b := row.Bounds()
+		if px, py, _ := row.PointerPosition(); abs32f(b.X+px-a.sb.selFromX) <= 5 && abs32f(b.Y+py-a.sb.selFromY) <= 5 {
+			return
+		}
+	}
+	from := a.sb.selAnchor
+	a.sb.selAnchor = key
+	if c.Modifiers()&ui.Shift != 0 && from != nil {
+		var span []string
+		for k, tid := range rows {
+			if len(span) > 0 || k == from || k == key {
+				span = append(span, tid)
+			}
+			if (k == from && k == key) || (len(span) > 1 && (k == from || k == key)) {
+				for _, tid := range span {
+					a.selected[tid] = true
+				}
+				return
+			}
+		}
+	}
+	if a.selected[id] {
+		delete(a.selected, id)
+	} else {
+		a.selected[id] = true
+	}
+}
+
+// sbIsCron reports whether t is a routine's run the person never wrote in:
+// not a chat to archive, snooze or group.
+func sbIsCron(t *api.Thread) bool {
+	m := sbThreadMeta(t)
+	return m.IsCron && !m.CronFollowUp
+}
+
+// sbIsRun reports whether a routine started t, written in or not: never
+// settled by itself, a lead, shared with the team or the main chat.
+func sbIsRun(t *api.Thread) bool { return sbThreadMeta(t).IsCron }
 
 // sbShareWithTeam is ShareWithTeamMenuItem's toggle.
 func (a *App) sbShareWithTeam(id string, share bool) {
@@ -622,13 +695,14 @@ func (a *App) sbSummarize(ids []string) {
 			a.pushToast(toastPlain, i18n.T("sidebar.gtd.summarizeQueued", "Queued — Alma will read them in the background"), desc)
 		})
 	}()
-	a.selectMode, a.selected = false, map[string]bool{}
+	a.sbLeaveSelect()
 }
 
 // sbConfirms are the AlertDialogs: one thread, the selection, a project, and group menu/dialog.
 func (a *App) sbConfirms(c *ui.Context, p *theme.Palette) {
 	a.sbGroupMenuView(c, p)
 	a.sbGroupDialog(c, p)
+	a.sbSmartOverlays(c, p)
 	a.botsSidebarDeleteDialog(c, p)
 	s := &a.sb
 	if s.delID != "" {
@@ -670,7 +744,7 @@ func (a *App) sbConfirms(c *ui.Context, p *theme.Palette) {
 				a.sbmoBatchDelete() // staggered smoke, sidebar_sbmo.go
 				a.sbTouch()
 				s.batch = false
-				a.selectMode, a.selected = false, map[string]bool{}
+				a.sbLeaveSelect()
 			}
 		})
 	if s.wsDel != nil {
@@ -686,7 +760,7 @@ func (a *App) sbConfirms(c *ui.Context, p *theme.Palette) {
 			if g3AlertButton(c, p, false, i18n.T("common.cancel", "Cancel")).Clicked() {
 				s.wsDel = nil
 			}
-			if g3AlertButton(c, p, true, i18n.T("workspace.deleteKeepThreads.confirm", "Delete Project")).Clicked() && s.wsDel != nil {
+			if g3AlertButton(c, p, true, i18n.T("workspace.deleteKeepThreads.confirm", "Delete project")).Clicked() && s.wsDel != nil {
 				a.sbDeleteWorkspace(s.wsDel.ID)
 				s.wsDel = nil
 			}
@@ -830,7 +904,7 @@ func (a *App) sbWsMenu(c *ui.Context, p *theme.Palette) {
 				if on {
 					tr = func() { ui.Icon(c, luCheck).Size(13, 13).TextColor(p.Foreground).Shrink(0).MarginStart(6.5) }
 				}
-				if sbMenuItem(c, p, "trust", luShieldCheck, p.Foreground, i18n.T("workspace.trustProject", "Trust This Project"), p.Foreground, tr).Clicked() && open {
+				if sbMenuItem(c, p, "trust", luShieldCheck, p.Foreground, i18n.T("workspace.trustProject", "Trust this project"), p.Foreground, tr).Clicked() && open {
 					a.tpSet(ws.ID, !on)
 					s.wsMenu = nil
 				}
@@ -850,7 +924,7 @@ func (a *App) sbWsMenu(c *ui.Context, p *theme.Palette) {
 				if canOpen {
 					menuSeparator(c, p)
 				}
-				if sbMenuItem(c, p, "del", luTrash2, p.Destructive, i18n.T("workspace.deleteKeepThreads.menu", "Delete Project…"), p.Destructive, nil).Margin(0).Clicked() && open {
+				if sbMenuItem(c, p, "del", luTrash2, p.Destructive, i18n.T("workspace.deleteKeepThreads.menu", "Delete project…"), p.Destructive, nil).Margin(0).Clicked() && open {
 					w := *ws
 					s.wsDel = &w
 					s.wsDelCount = a.sbWsThreadCount(ws.ID)

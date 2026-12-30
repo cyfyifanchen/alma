@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/yetone/alma/desktop-native/internal/api"
 	"github.com/yetone/alma/desktop-native/internal/i18n"
 	"github.com/yetone/alma/desktop-native/internal/theme"
 )
@@ -227,6 +228,12 @@ func (a *App) artDock(c *ui.Context, p *theme.Palette) {
 		}
 	}
 	a.plpDockFrame(c, s) // plp_panel.go
+	snap := s.hdSnap // another chat's dock (hd_dock_keep.go)
+	if snap {
+		s.hdSnap = false
+		s.contentVisible, s.contentAt = s.open, time.Time{}
+		c.Invalidate() // the title strip was drawn beside the dock before
+	}
 	open := s.open && a.artOwner() != ""
 	winW, _ := c.Size()
 	effW := a.artEffectiveWidth(winW)
@@ -245,7 +252,7 @@ func (a *App) artDock(c *ui.Context, p *theme.Palette) {
 	switch {
 	case s.resizing && s.snapping:
 		w = box.AnimateWith(artWidthKey{}, target, 200*time.Millisecond, twEaseOut)
-	case s.resizing:
+	case s.resizing || snap:
 		w = box.Jump(artWidthKey{}, target)
 	default:
 		w = box.AnimateWith(artWidthKey{}, target, artAnimDuration, twEaseOut)
@@ -265,7 +272,11 @@ func (a *App) artDock(c *ui.Context, p *theme.Palette) {
 	if open {
 		op = 1
 	}
-	op = box.AnimateWith(artOpacityKey{}, op, artAnimDuration, twEaseOut)
+	if snap {
+		op = box.Jump(artOpacityKey{}, op)
+	} else {
+		op = box.AnimateWith(artOpacityKey{}, op, artAnimDuration, twEaseOut)
+	}
 	// The content is laid out at the width the dock settles at, not the
 	// animated one, and the box clips it (the TSX's overflow-hidden): a
 	// reflow of every tab's contents at each frame's width (the file tree,
@@ -315,6 +326,11 @@ func (a *App) artDock(c *ui.Context, p *theme.Palette) {
 						a.artContent(c, p, s)
 						return
 					}
+					if s.hd && s.hdErr != "" && s.hdMach == nil && s.threadID == a.artOwner() &&
+						s.tab == artTabFiles && (c1ArtIsAbs(s.files.pending) || c1ArtIsAbs(s.files.view.path)) {
+						a.artContent(c, p, s)
+						return
+					}
 					if a.artHdUnbound(c, p, s) { // hd_term.go
 						return
 					}
@@ -324,6 +340,10 @@ func (a *App) artDock(c *ui.Context, p *theme.Palette) {
 					}
 					if s.hd && s.hdErr != "" {
 						a.artHdUnavailable(c, p, s.hdErr) // hd_art.go
+						return
+					}
+					if a.artNoWorkspace(s) {
+						a.artNoWorkspaceView(c, p)
 						return
 					}
 					a.artPreparing(c, p)
@@ -353,6 +373,32 @@ func (a *App) artPreparing(c *ui.Context, p *theme.Palette) {
 		ic.TransformOrigin(0.5, 0.5).Spinning("spin", time.Second)
 		ui.Text(c, i18n.T("artifactsUi.preparingWorkspace", "Preparing workspace...")).
 			FontSize(textXs).LineHeight(lhXs).TextColor(p.MutedForeground)
+	})
+}
+
+// artNoWorkspace reports whether the dock's bind finished and the chat has
+// no workspace at all, as opposed to one still being fetched or prepared.
+func (a *App) artNoWorkspace(s *artState) bool {
+	return !s.hd && s.wsID == "" && s.threadID == a.artOwner()
+}
+
+// artNoWorkspaceView is the dock's empty state for a chat with no
+// workspace: it says so and offers the composer's Select Directory flow
+// (cmpWsPickDirectory) to bind one.
+func (a *App) artNoWorkspaceView(c *ui.Context, p *theme.Palette) {
+	w := a.cmpWs()
+	ui.Column(c.Key("art-no-workspace")).Grow(1).FillWidth().Shrink(1).MinHeight(0).MinWidth(0).
+		AlignItems(ui.Center).Justify(ui.Center).Padding(24).Gap(6).Children(func() {
+		ui.Icon(c, artIFolderTree).Size(24, 24).TextColor(p.MutedForeground.Alpha(0.8)).Margin(0, 0, 4, 0)
+		ui.Text(c, i18n.T("artifactsUi.noWorkspaceTitle", "No workspace yet")).
+			FontSize(14).LineHeight(1.35).FontWeight(600).TextColor(p.Foreground).TextAlign(ui.Center)
+		ui.Text(c, i18n.T("artifactsUi.noWorkspaceDetail", "This chat isn't connected to a folder. Choose one to browse files, see changes, and use the terminal.")).
+			FontSize(textSm).LineHeight(lhSm).TextColor(p.MutedForeground).TextAlign(ui.Center).MaxWidth(260)
+		if mgBtn(c.Key("art-no-workspace-pick"), p, btnOpt{V: btnOutlineSm, Icon: luFolder,
+			Label: i18n.T("artifactsUi.noWorkspaceAction", "Choose Folder…"), Disabled: w.picking}).
+			Margin(4, 0, 0, 0).Clicked() && !w.picking {
+			a.cmpWsPickDirectory(a.artOwner())
+		}
 	})
 }
 
@@ -509,6 +555,9 @@ func (a *App) artTabWidths(c *ui.Context, s *artState) (full float32, compact []
 // artTabCount is a tab's badge count: uncommitted files on Commit, AI file
 // writes on Changes.
 func artTabCount(s *artState, id string) int {
+	if s.hd && s.threadID != s.lastCurrent {
+		return 0 // the counts are the chat's the dock was last opened in
+	}
 	switch id {
 	case artTabCommit:
 		return s.uncommitted()
@@ -919,20 +968,43 @@ func (a *App) artOpenChatFile(path string) {
 // (apServer.absPageURL); false when that cannot be done, and the file
 // shows as source instead.
 func (a *App) artOpenAbsHTML(abs string) bool {
-	if a.client == nil || a.win == nil {
+	s := a.artS()
+	cl := s.client
+	if s.hd && cl == nil {
+		if sel := a.hdcSelection(); sel != nil && sel.Remote {
+			var err error
+			cl, err = a.artHdClient(s, sel)
+			if err != nil || cl == nil {
+				return false
+			}
+		}
+	}
+	return a.artOpenAbsHTMLOn(cl, abs)
+}
+
+func (a *App) artOpenAbsHTMLOn(cl *api.Client, abs string) bool {
+	if (a.client == nil && cl == nil) || a.win == nil {
 		return false
 	}
 	srv := a.apServe()
 	if srv == nil {
 		return false
 	}
-	a.brOpenInDock(srv.absPageURLOn(a.artS().client, abs)) // a remote herdr pane's file is on its computer
+	a.brOpenInDock(srv.absPageURLOn(cl, abs)) // a remote herdr pane's file is on its computer
 	return true
 }
 
 // artOpenFile opens the dock on Files with path selected (the palette's
-// and the chat's file links).
+// and the chat's file links). Set pending before artOpen so any workspace
+// bind triggered by opening the dock sees pending (keeping artTabFiles and
+// preserving it across files.bind).
 func (a *App) artOpenFile(path string) {
+	s := a.artS()
+	p := strings.TrimPrefix(path, "./")
+	if s.threadID == a.artOwner() {
+		p = a.c1ArtFilePath(p)
+	}
+	s.files.extClient = nil
+	s.files.pending = p
 	a.artOpen(artTabFiles)
-	a.artS().files.pending = a.c1ArtFilePath(strings.TrimPrefix(path, "./"))
 }

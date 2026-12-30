@@ -33,6 +33,8 @@ const (
 	sbEnterDur      = 220 * time.Millisecond
 	sbExitDur       = 160 * time.Millisecond
 	sbHighlightDur  = time.Second
+	// A project just added: long enough to be found after the folder dialog.
+	sbProjHighlightDur = 1800 * time.Millisecond
 	sbSimpleFadeH   = 32.5 // h-10
 	sbProjFadeH     = 26   // h-8
 	sbSimpleFadeDur = 200 * time.Millisecond
@@ -70,11 +72,15 @@ type sbMotion struct {
 	shown  []int // the rows the Simple list was built with
 	src    []int // the project build's threads: vis and the ghosts
 
-	simpleScroll, projScroll, gtdScroll ui.ScrollState
+	simpleScroll, projScroll, gtdScroll, smartScroll ui.ScrollState
 	mode                                string // the mode the lists were last built for
 
 	hl   string // the highlighted thread
 	hlAt time.Time
+	// hlProj is the project whose header is lit since hlProjAt, just added
+	// (sb_reveal.go).
+	hlProj   string
+	hlProjAt time.Time
 
 	openID  string // the project just expanded
 	openAt  time.Time
@@ -94,10 +100,11 @@ func (a *App) sbMotionTick(c *ui.Context) {
 		// Each mode is its own component in the renderer: switching
 		// mounts the new list at its top.
 		mo.mode = a.sidebarMode
-		mo.simpleScroll.Y, mo.projScroll.Y, mo.gtdScroll.Y = 0, 0, 0
+		mo.simpleScroll.Y, mo.projScroll.Y, mo.gtdScroll.Y, mo.smartScroll.Y = 0, 0, 0, 0
 		a.threadList.ScrollTo(0, ui.Start)
 		a.sb.projList.ScrollTo(0, ui.Start)
 		a.sb.gtdList.ScrollTo(0, ui.Start)
+		a.sb.smart.list.ScrollTo(0, ui.Start)
 	}
 	if len(mo.delQ) > 0 {
 		q := mo.delQ
@@ -106,6 +113,7 @@ func (a *App) sbMotionTick(c *ui.Context) {
 			a.sbDeleteRowNow(id)
 		}
 	}
+	a.sbFlushFreshGone(c)
 	var wake time.Duration
 	soon := func(d time.Duration) {
 		if d > 0 && (wake == 0 || d < wake) {
@@ -145,6 +153,16 @@ func (a *App) sbMotionTick(c *ui.Context) {
 			soon(left)
 		} else {
 			mo.hl = ""
+		}
+	}
+	if mo.hlProj != "" {
+		if mo.hlProjAt.IsZero() {
+			mo.hlProjAt = now
+		}
+		if left := sbProjHighlightDur - now.Sub(mo.hlProjAt); left > 0 {
+			soon(left)
+		} else {
+			mo.hlProj = ""
 		}
 	}
 	if mo.openID != "" {

@@ -1,13 +1,13 @@
 package app
 
 import (
-	"regexp"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/yetone/alma/desktop-native/internal/api"
 	"github.com/yetone/alma/desktop-native/internal/i18n"
+	"github.com/yetone/alma/desktop-native/internal/lazyre"
 	"github.com/yetone/alma/desktop-native/internal/theme"
 )
 
@@ -19,7 +19,7 @@ import (
 // 400 wide). The state is its own cmpRefState; the composer's rows,
 // headers and chips are reused.
 
-var szPjKindHead = regexp.MustCompile(`^@?[a-zA-Z_-]+:`)
+var szPjKindHead = lazyre.New(`^@?[a-zA-Z_-]+:`)
 
 // szPjResume is the picker's state.
 type szPjResume struct {
@@ -371,7 +371,7 @@ func (a *App) szPjResumeObjRow(c *ui.Context, p *theme.Palette, r *szPjResume, s
 			if k := s.info(cd.Kind); k != nil {
 				l = k.Label
 			}
-			ui.Text(c, strings.ToUpper(l)).FontSize(10).FixedLineHeight(14.286).LetterSpacing(0.25).TextColor(p.MutedForeground.Alpha(0.6)).Shrink(0)
+			ui.Text(c, l).FontSize(mgTextLabel).FixedLineHeight(14.286).TextColor(p.MutedForeground.Alpha(0.8)).Shrink(0)
 		}
 		if cd.Kind == "snippet" {
 			lbl := i18n.T("references.deleteSnippet.action", "Delete snippet")
