@@ -16,7 +16,7 @@ test('both players use the same local film assets and timeline', () => {
         const html = read(file);
         for (const [, asset] of html.matchAll(/(?:src|srcset|poster|href)="([^"]+)"/g)) {
             if (asset.startsWith('#') || asset.startsWith('https://')) continue;
-            assert.match(asset, /^[\w.-]+(?:\?summer-sky)?$/);
+            assert.match(asset, /^[\w.-]+(?:\?summer-light)?$/);
             assert.ok(bytes(asset.split('?')[0]).length > 0, asset);
         }
         assert.deepEqual(

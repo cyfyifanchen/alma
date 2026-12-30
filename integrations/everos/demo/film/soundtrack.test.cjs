@@ -73,6 +73,26 @@ function screening(t, page = 'index.html', query = '', preferences = {}) {
         paused = false;
         movie.dispatchEvent(new window.Event('playing'));
     };
+    // Simulate the official player becoming ready, without contacting it.
+    if (!preferences.offline && !preferences.slow) {
+        const record = get('record');
+        const insert = record.replaceChildren.bind(record);
+        record.replaceChildren = child => {
+            insert(child);
+            child.dispatchEvent(new window.Event('load'));
+        };
+    }
+    if (preferences.offline) Object.defineProperty(window.navigator, 'onLine', { value: false });
+    let scale;
+    window.ResizeObserver = class {
+        constructor(callback) {
+            scale = callback;
+        }
+        observe() {}
+    };
+    function resize(pixelRatio) {
+        scale([{ contentRect: { width: 390 }, devicePixelContentBoxSize: [{ inlineSize: 390 * pixelRatio }] }]);
+    }
     window.eval(read('film.js'));
     const loseFocus = () => window.dispatchEvent(new window.Event('blur'));
     // A single click on a frame can deliver two notifications. It must
@@ -82,7 +102,7 @@ function screening(t, page = 'index.html', query = '', preferences = {}) {
         loseFocus();
         tick(170);
     }
-    return { movie, get, tick, press, window, media, plays: () => plays, loseFocus, state: () => get('screen').dataset.state };
+    return { movie, get, tick, press, window, media, resize, plays: () => plays, loseFocus, state: () => get('screen').dataset.state };
 }
 
 for (const locale of ['index.html', 'en.html']) {
@@ -343,4 +363,106 @@ test('automatic framing follows a rotation while manual selection, playback and 
     assert.equal(movie.currentTime, 7.4);
     assert.equal(get('suno'), original);
     assert.equal(get('portrait').getAttribute('aria-pressed'), 'false');
+});
+
+test('a late frame cannot take over a film playing with local effects', t => {
+    const { movie, get, tick, plays, state, window } = screening(t, 'index.html', '', { slow: true });
+    const delayed = get('suno');
+    tick(6499);
+    assert.equal(get('connecting').hidden, false);
+    assert.equal(get('ambient').hidden, true);
+    tick(1);
+    assert.equal(plays(), 0);
+    assert.equal(state(), 'ready');
+    assert.equal(get('ambient').hidden, false);
+    assert.equal(delayed.isConnected, false);
+    assert.equal(get('connecting').hidden, true);
+    delayed.dispatchEvent(new window.Event('load'));
+    assert.equal(get('suno'), null);
+    get('ambient').click();
+    assert.equal(movie.muted, false);
+    assert.equal(movie.paused, false);
+    assert.equal(get('ambient').getAttribute('aria-label'), '暂停');
+    movie.currentTime = 7;
+    get('ambient').click();
+    tick(30000);
+    assert.equal(state(), 'paused');
+    assert.equal(movie.paused, true);
+    get('ambient').click();
+    assert.equal(movie.currentTime, 7);
+    movie.currentTime = 24;
+    movie.dispatchEvent(new window.Event('ended'));
+    assert.equal(state(), 'finished');
+    get('ambient').click();
+    assert.equal(movie.currentTime, 0);
+    get('rewind').click();
+    assert.equal(state(), 'ready');
+    assert.equal(movie.muted, true);
+    assert.ok(get('suno') && get('suno') !== delayed);
+    assert.equal(get('connecting').hidden, false);
+    get('suno').dispatchEvent(new window.Event('load'));
+    assert.equal(get('connecting').hidden, true);
+    assert.equal(get('retry').hidden, true);
+});
+test('choosing effects from the expanded credit switches off the external player before play', t => {
+    const { get, movie, state, plays, window, tick, press } = screening(t, 'en.html');
+    const original = get('suno');
+    get('song-panel').click();
+    assert.equal(get('song-panel').getAttribute('aria-expanded'), 'true');
+    get('effects').dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+    assert.equal(get('song-panel').getAttribute('aria-expanded'), 'true');
+    get('effects').click();
+    tick(200);
+    assert.equal(plays(), 1);
+    assert.equal(state(), 'playing');
+    assert.equal(get('suno'), null);
+    assert.equal(original.isConnected, false);
+    assert.equal(get('song-panel').getAttribute('aria-expanded'), 'false');
+    assert.equal(movie.muted, false);
+    get('rewind').click();
+    assert.equal(get('ambient').hidden, true);
+    assert.equal(movie.muted, true);
+    assert.ok(get('suno'));
+    press();
+    tick(155);
+    assert.equal(plays(), 2);
+    assert.equal(movie.muted, true);
+});
+test('an offline page or frame error keeps the compact control and a path to retry', t => {
+    const { get, plays, state, movie, window } = screening(t, 'en.html', '', { offline: true });
+    assert.equal(get('suno'), null);
+    assert.equal(get('ambient').hidden, false);
+    assert.equal(get('retry').hidden, false);
+    assert.equal(get('score-hint').textContent, 'Play with effects');
+    assert.equal(plays(), 0);
+    get('song-panel').click();
+    assert.equal(get('suno'), null);
+    assert.equal(plays(), 0);
+    assert.equal(state(), 'ready');
+    assert.equal(movie.paused, true);
+    assert.equal(window.document.querySelectorAll('iframe').length, 0);
+    const trial = screening(t, 'index.html', '', { slow: true });
+    trial.get('suno').dispatchEvent(new trial.window.Event('error'));
+    assert.equal(trial.get('ambient').hidden, false);
+    trial.get('song-panel').click();
+    assert.equal(trial.get('ambient').hidden, true);
+    trial.get('suno').dispatchEvent(new trial.window.Event('load'));
+    trial.tick(7500);
+    assert.equal(trial.get('retry').hidden, true);
+    assert.equal(trial.plays(), 0);
+});
+test('device preview with incompatible pixel scales cannot cover the play key or interrupt a running film', t => {
+    const { get, resize, press, tick, state, plays } = screening(t);
+    resize(2);
+    assert.equal(get('ambient').hidden, false);
+    assert.equal(get('suno'), null);
+    resize(1);
+    assert.equal(get('ambient').hidden, true);
+    assert.ok(get('suno'));
+    press();
+    tick(225);
+    resize(2);
+    assert.equal(plays(), 1);
+    assert.ok(get('suno'));
+    assert.equal(state(), 'playing');
 });

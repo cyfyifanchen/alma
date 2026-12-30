@@ -14,7 +14,9 @@
 
 播放时，片名和导航退场，画面随故事换景。夏日版为手机单独排了 9:16 的构图，横版在 16:9 画面上下多留了天空和海，适配常见电脑屏幕。分镜下方可以手动选择画幅，切换时保留进度。点「分镜预览」可停在一帧看细节，下一次播放会从片头开始。
 
-网页通过 Suno 播放器获得焦点来判断点击，读不到原曲的播放进度。网络缓冲，点歌曲卡片或拖动原曲进度条都可能让声画错位。点「重置」再播放即可从头对齐。为防止原曲循环，页面会在累计播放约 25 秒后重置配乐，暂停时间不计入。若无法访问 Suno，可以直接看下方的 MP4。
+网页通过 Suno 播放器获得焦点来判断点击，读不到原曲的播放进度。网络缓冲，点歌曲卡片或拖动原曲进度条都可能让声画错位。点「重置」再播放即可从头对齐。为防止原曲循环，页面会在累计播放约 25 秒后重置配乐，暂停时间不计入。
+
+如果配乐一直在加载，点左下角的曲名，选「用环境音播放」。连接超时后，白色圆键会直接显示「环境音播放」。点它就能听着海浪和列车声看片。点「重连」可再次连接 Suno。
 
 仓库和下载包里都没有这首歌的音频文件，代码许可不涵盖歌曲。个人非商业分享可参考 [Suno 的使用说明](https://help.suno.com/en/articles/9601601)。
 
@@ -73,6 +75,8 @@ node --test verify.test.cjs assets.test.cjs ../../film/film.test.cjs
 ## English
 
 Press the white button to play, pause or resume the film with [Sea Breeze at 10:05](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1). Use the bottom-right control for full screen. The song title opens the Suno player. MP4 downloads include the waves and train sounds only. Five scenes rotate before playback. Use the pin to hold a view, or either arrow to change it. The summer film uses a dedicated 9:16 portrait layout and an expanded landscape frame. The original 16:9 and 4:5 cuts are still available.
+
+If the music is slow to load, select the song title and choose **Play with sound effects**. If the connection times out, the main button offers the same option. Select **Retry** to reconnect to Suno.
 
 The page follows focus changes in the Suno player and cannot read its playback position. If buffering, clicking the song card or scrubbing the track puts them out of sync, press **Reset** and play again. The player resets after about 25 seconds of playback, excluding pauses. Selecting a chapter shows a still. The next play starts from the beginning.
 

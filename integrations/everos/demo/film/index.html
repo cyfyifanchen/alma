@@ -28,8 +28,8 @@
         <link rel="canonical" href="https://cyfyifanchen.github.io/alma/film/" />
         <link rel="alternate" hreflang="en" href="https://cyfyifanchen.github.io/alma/film/en.html" />
         <link rel="alternate" hreflang="zh-CN" href="https://cyfyifanchen.github.io/alma/film/" />
-        <link rel="stylesheet" href="film.css?summer-sky" />
-        <script src="film.js?summer-sky" defer></script>
+        <link rel="stylesheet" href="film.css?summer-light" />
+        <script src="film.js?summer-light" defer></script>
     </head>
     <body>
         <a class="skip" href="#soundtrack">跳到短片</a>
@@ -126,8 +126,8 @@
                 <div class="control-bed">
                     <section class="soundtrack" id="soundtrack" aria-label="播放或暂停影片和配乐">
                         <div class="pivot">
-                            <div class="record" id="record">
-                                <iframe
+                            <template id="player-template"
+                                ><iframe
                                     id="suno"
                                     title="Suno · 十点零五的海风 · A 版"
                                     src="https://suno.com/embed/1867da43-efb7-4d1a-a315-080f2efc70a1"
@@ -137,8 +137,18 @@
                                     allowfullscreen
                                     loading="lazy"
                                     referrerpolicy="strict-origin-when-cross-origin"
-                                ></iframe>
-                            </div>
+                                ></iframe
+                            ></template>
+                            <div id="record" class="record"></div>
+                            <span id="connecting" aria-hidden="true" hidden></span>
+                            <button type="button" id="ambient" hidden aria-label="环境音播放">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3Q5 1 7 2L22 11Q23 12 22 13L7 22Q5 23 5 21Z" /></svg>
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <rect x="4" y="2" width="6" height="20" rx="1.5" />
+                                    <rect x="14" y="2" width="6" height="20" rx="1.5" />
+                                </svg>
+                            </button>
+                            <button type="button" id="effects">用环境音播放</button>
                         </div>
                         <span class="watch"
                             ><span id="score-hint" role="status">播放短片</span
@@ -236,7 +246,7 @@
                                     <circle cx="8" cy="18" r="4" />
                                     <path d="M12 18V2l7 4" />
                                 </g></svg
-                            ><span>十点零五的海风</span><span class="byline" lang="en">Suno</span
+                            ><span class="song-title">十点零五的海风</span><span class="byline" lang="en">Suno</span><span id="retry" hidden>重连</span
                             ><svg
                                 class="icon"
                                 aria-hidden="true"
