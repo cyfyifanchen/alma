@@ -11,7 +11,7 @@
   <a href="https://cyfyifanchen.github.io/alma/film/en.html"><b>▶ Watch with music · 24s</b></a> · <a href="https://cyfyifanchen.github.io/alma/weekly/#try">Try the replay</a> · <a href="integrations/everos/demo/film/README.md#english">Follow along</a> · <a href="#try-it">Install</a> · <a href="https://cyfyifanchen.github.io/alma/">A day by the sea</a> · <a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07">MP4s and captions</a>
 </p>
 
-Press play on Suno to watch with [Sea Breeze at 10:05](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1), take A. The MP4 downloads contain ambient sound and effects only.
+Press the white play button below the film to watch with [Sea Breeze at 10:05](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1), take A. Use the same button to pause or resume. The MP4 downloads contain ambient sound and effects only.
 
 # I only want to say “from now on” once.
 

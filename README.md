@@ -11,7 +11,7 @@
   <a href="https://cyfyifanchen.github.io/alma/film/"><b>▶ 看《上周那句话》配乐版 · 24 秒</b></a>　·　<a href="https://cyfyifanchen.github.io/alma/weekly/#try">在线改一句记忆</a>　·　<a href="integrations/everos/demo/film/README.md">跟着做一遍</a>　·　<a href="#本地运行">本地运行</a>　·　<a href="https://cyfyifanchen.github.io/alma/zh/">海边的一天</a>　·　<a href="https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep07">MP4 与字幕</a>
 </p>
 
-在放映页点 Suno 的白色播放键，和短片一起听[《十点零五的海风》](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1) A 版。下载的 MP4 保留海浪和列车声。
+点画面下方的白色播放键，短片和 Suno 配乐[《十点零五的海风》](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1) A 版一起开始。再点同一个键就能暂停或继续。下载的 MP4 保留海浪和列车声。
 
 # 跟 AI 说「以后」，我只想说一次。
 

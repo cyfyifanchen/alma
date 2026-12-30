@@ -16,7 +16,7 @@ test('both players use the same local film assets and timeline', () => {
         const html = read(file);
         for (const [, asset] of html.matchAll(/(?:src|poster|href)="([^"]+)"/g)) {
             if (asset.startsWith('#') || asset.startsWith('https://')) continue;
-            assert.match(asset, /^[\w.-]+(?:\?suno-a)?$/);
+            assert.match(asset, /^[\w.-]+(?:\?one-a)?$/);
             assert.ok(bytes(asset.split('?')[0]).length > 0, asset);
         }
         assert.deepEqual(
@@ -41,6 +41,8 @@ test('the sole external player and the credit refer to the selected Suno take', 
         const html = read(file);
         const frames = html.match(/<iframe\b[^>]*>/g);
         assert.equal(frames.length, 1);
+        assert.doesNotMatch(html, /<video[^>]*\bcontrols\b|id="start"|单独看画面|Film only|分别暂停|pause them separately/i);
+        assert.match(html, /<video[^>]*\bmuted\b/);
         assert.ok(frames[0].includes('src="https://suno.com/embed/' + take + '"'));
         assert.match(frames[0], /title="Suno [^"]+"/);
         assert.match(frames[0], /loading="lazy"/);
@@ -50,7 +52,7 @@ test('the sole external player and the credit refer to the selected Suno take', 
             ['https://suno.com/embed/' + take]
         );
         assert.ok(html.includes('href="https://suno.com/song/' + take + '"'));
-        for (const id of ['rewind', 'start', 'score-hint', 'suno']) assert.equal(html.split('id="' + id + '"').length, 2);
+        for (const id of ['rewind', 'clock', 'score-hint', 'suno']) assert.equal(html.split('id="' + id + '"').length, 2);
     }
     assert.doesNotMatch(read('film.js'), /https?:|postMessage|contentWindow|contentDocument|new Audio\(|fetch\(/);
 });

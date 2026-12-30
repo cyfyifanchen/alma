@@ -8,9 +8,11 @@
 
 ## 听配乐看短片
 
-在[放映页](https://cyfyifanchen.github.io/alma/film/)点 Suno 播放器里的白色播放键。[《十点零五的海风》](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1) 是用 Suno v6.1 Preview 生成的 A 版，由 Suno 在线播放。画面长 24 秒，音乐约 25 秒，最后一秒留给海边的夜景。
+在[放映页](https://cyfyifanchen.github.io/alma/film/)点画面下方的白色播放键，短片和音乐一起开始。再点一次暂停，再点一次继续。[《十点零五的海风》](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1) 是用 Suno v6.1 Preview 生成的 A 版，由 Suno 在线播放。画面长 24 秒，音乐约 25 秒，最后一秒留给海边的夜景。
 
-浏览器首次把焦点交给 Suno 播放器时，页面从头播放静音画面。两个播放器独立运行，网络缓冲可能让起点有偏差。暂停需要分别操作。点「重置」可以重新开始。为避免原曲循环，配乐开始约 25 秒后，页面会重新载入播放器。网络受限时可以点「单独看画面」播放带环境音的影片。
+点「分镜预览」里的章节可以停在那一帧看细节，下一次播放会从片头开始。切换横竖画幅会保留当前位置。
+
+网页通过 Suno 播放器获得焦点来判断点击，读不到原曲的播放进度。网络缓冲，点歌曲卡片或拖动原曲进度条都可能让声画错位。点「重置」再播放即可从头对齐。为防止原曲循环，页面会在累计播放约 25 秒后重置配乐，暂停时间不计入。若无法访问 Suno，可以直接看下方的 MP4。
 
 仓库和下载包里都没有这首歌的音频文件，代码许可不涵盖歌曲。个人非商业分享可参考 [Suno 的使用说明](https://help.suno.com/en/articles/9601601)。
 
@@ -49,7 +51,7 @@ node weekly-review/check.cjs previews/closed.json orders.csv 2026-12-24
 node --test verify.test.cjs assets.test.cjs ../../film/film.test.cjs
 ```
 
-安装仓库开发依赖后，还可以在当前目录运行 `node --test ../../film/soundtrack.test.cjs`，离线检查联播，重置和重播。
+安装仓库开发依赖后，还可以在当前目录运行 `node --test ../../film/soundtrack.test.cjs`，离线检查播放，长时间暂停，继续，分镜预览，重置，重播和加载失败时的处理。
 
 第一条复算已结算订单，结果是 −12%。第二条使用包含待付款的新规则，结果是 +20%。第三条删除选择后返回 `confirm`，第四条在周报已交时返回 `skip`。这些检查由示例程序执行，没有接管默认问候。影片使用模拟数据和离线回放，没有向任何人发送消息。不同模型和配置可能得出不同结论，完整配置在另一次回放里也曾算错百分比。
 
@@ -66,7 +68,9 @@ node --test verify.test.cjs assets.test.cjs ../../film/film.test.cjs
 
 ## English
 
-Press play on Suno to watch with [Sea Breeze at 10:05](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1), take A. The MP4 downloads contain ambient sound and effects only. The two players start together on first focus. Pause them separately. Reset starts a fresh session. The embedded player reloads after about 25 seconds to avoid looping. The music stays on Suno and is outside the code license.
+Press the white play button below the film to watch with [Sea Breeze at 10:05](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1), take A. Use the same button to pause or resume. The MP4 downloads contain ambient sound and effects only. The music streams from Suno and is outside the code license.
+
+The page follows focus changes in the Suno player and cannot read its playback position. If buffering, clicking the song card or scrubbing the track puts them out of sync, press **Reset** and play again. The player resets after about 25 seconds of playback, excluding pauses. Selecting a chapter shows a still. The next play starts from the beginning.
 
 [Watch with English subtitles](https://cyfyifanchen.github.io/alma/film/en.html) or [follow the setup guide](../../README.md#run-the-fork). Run `export ALMA_EVEROS_INDEX=0` before the final launcher command to use the Markdown-only configuration. Enable memory, automatic retrieval, summaries and personal check-ins. Save your rule, then open **Settings → Check-ins → My chat → Preview now** before switching chats.
 

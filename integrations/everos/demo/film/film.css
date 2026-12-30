@@ -211,11 +211,7 @@ footer a:hover {
     margin: auto;
     overflow: hidden;
     aspect-ratio: 16/9;
-    border-radius: 10px;
     background: #061b31;
-    box-shadow:
-        0 32px 80px -22px #010b1fbd,
-        0 0 0 1px #f4f6ff63;
 }
 .frame:focus:not(:focus-visible) {
     outline: 0;
@@ -233,98 +229,93 @@ video::cue {
     background: #061b31eb;
     color: white;
 }
-.frame[data-idle] video {
+.projection {
+    overflow: hidden;
+    background: #0a1931;
+    border-radius: 14px;
+    box-shadow:
+        0 24px 75px -25px #010b1fbf,
+        0 0 0 1px #f4f6ff65;
+}
+.frame video {
     pointer-events: none;
 }
-.runtime {
-    display: none;
-    position: absolute;
-    right: 15px;
-    bottom: 14px;
-    padding: 5px 9px;
-    font: 680 12px/1.2 var(--sans);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.06em;
-    color: white;
-    border-radius: 5px;
-    background: #041832bf;
-}
-.frame[data-idle] .runtime {
-    display: block;
-}
 .soundtrack {
-    min-width: 0;
-    margin-top: clamp(14px, 1.4vw, 28px);
     scroll-margin-top: 28px;
-    font-size: clamp(13px, 1vw, 16px);
-}
-.score-heading,
-.score-bar,
-.score-bar button {
-    display: flex;
-    gap: 0.4em;
-    align-items: center;
-}
-.score-heading,
-.score-bar {
-    justify-content: space-between;
-    line-height: 1.5;
-    font-weight: 540;
-    color: var(--faded);
-    gap: 12px;
-}
-.score-heading {
-    padding-bottom: 6px;
-}
-.score-heading strong {
-    font-weight: 680;
-    color: var(--sun);
-}
-.score-heading a,
-.score-bar button {
-    white-space: nowrap;
-    min-height: 34px;
-    font-weight: 650;
-}
-.score-heading a:hover,
-.score-bar button:hover {
-    color: var(--sun);
-}
-.score-bar {
-    gap: 18px;
-    min-height: 42px;
-}
-.score-bar span {
-    flex: 1;
-    color: var(--paper);
-    font-weight: 610;
-}
-.score-bar small {
-    font: inherit;
-    color: var(--sun);
-}
-.score-bar button {
-    min-height: 42px;
 }
 .record {
-    height: clamp(150px, 17vh, 181px);
-    border-radius: 12px;
     width: 100%;
-    overflow: hidden;
-    background: #132e45;
-    box-shadow:
-        0 0 0 1px #ffde923d,
-        0 10px 28px #06182e47;
+    height: clamp(125px, 14.4vh, 162px);
+    border-top: 1px solid #f1d59650;
+    background: #141f36;
+}
+.record iframe {
+    width: 100%;
+    height: 100%;
+    display: block;
+    border: 0;
 }
 .record:focus-within {
     outline: 2px solid var(--sun);
-    outline-offset: 2px;
+    outline-offset: -2px;
 }
-.record iframe {
-    display: block;
-    border: 0;
-    width: 100%;
-    height: 100%;
+.score-bar,
+.score-bar button,
+.chapter-cap {
+    display: flex;
+    align-items: center;
+}
+.score-bar {
+    min-height: 48px;
+    gap: 20px;
+    font-size: clamp(13px, 1.02vw, 16px);
+    line-height: 1.45;
+    font-weight: 600;
+    color: var(--faded);
+}
+.score-bar #score-hint {
+    flex: 1;
+    color: var(--sun);
+    text-wrap: balance;
+}
+.score-bar a,
+.score-bar button {
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-weight: 620;
+    padding-block: 11px;
+}
+.score-bar button {
+    gap: 5px;
+}
+.score-bar button:hover,
+.score-bar a:hover {
+    color: var(--sun);
+}
+.chapters {
+    margin: clamp(24px, 2.5vw, 44px) 0;
+    max-width: 100%;
+}
+.chapter-cap {
+    justify-content: space-between;
+    font-size: clamp(13px, 1vw, 16px);
+    letter-spacing: 0.02em;
+    font-weight: 650;
+    color: var(--faded);
+}
+.counter {
+    font-variant-numeric: tabular-nums;
+}
+#clock {
+    color: var(--sun);
+}
+:lang(en) .player {
+    padding-bottom: 3.8em;
+}
+#translation {
+    position: absolute;
+    left: 0;
+    right: 0;
 }
 
 #feedback {
@@ -335,7 +326,7 @@ video::cue {
 .lineup {
     --progress: 0%;
     position: relative;
-    margin-top: 35px;
+    margin-top: 14px;
     justify-content: space-between;
 }
 .lineup:before {
@@ -356,7 +347,7 @@ video::cue {
     isolation: isolate;
     background: transparent;
     font-weight: 580;
-    font-size: clamp(13px, 1vw, 17px);
+    font-size: clamp(12px, 0.96vw, 16px);
     color: #e7effa;
 }
 .lineup button:before {
@@ -537,10 +528,9 @@ h1 {
 }
 [data-view='tall'] .frame {
     aspect-ratio: 4/5;
-    max-width: min(100%, max(348px, 54svh));
 }
-[data-view='tall'] .lineup {
-    max-width: min(100%, max(400px, 54svh));
+[data-view='tall'] .player {
+    width: min(100%, max(342px, (100svh - 340px) * 0.8));
     margin-inline: auto;
 }
 [data-view='tall'] .stage {
@@ -587,7 +577,7 @@ li {
     padding-left: 53px;
 }
 li + li {
-    margin-top: 35px;
+    margin-top: 14px;
 }
 li:before {
     content: '0' counter(steps);
@@ -737,9 +727,7 @@ footer a:first-child {
     .try {
         padding: 0.82em 1em;
     }
-    .lineup {
-        margin-top: 28px;
-    }
+
     .steps {
         gap: 36px;
         grid-template-columns: 1.15fr 1fr;
@@ -755,27 +743,22 @@ footer a:first-child {
     .stage {
         padding-block: 28px;
     }
-    .lineup {
-        margin-top: 27px;
-    }
+
     header {
         min-height: 67px;
     }
     .tools {
         min-height: 66px;
     }
-    .soundtrack {
-        margin-top: 11px;
-    }
+
     .actions {
         margin-block: 8px 11px;
     }
     h1 {
         font-size: clamp(48px, 4.7vw, 75px);
     }
-    .frame,
-    .lineup {
-        max-width: min(100%, max(530px, (100svh - 280px) * 1.77777));
+    .player {
+        width: min(100%, max(530px, (100svh - 300px) * 1.77777));
         margin-inline: auto;
     }
 }
@@ -820,40 +803,14 @@ footer a:first-child {
         display: none;
     }
     .player {
-        display: contents;
-    }
-    .frame {
         grid-row: 3;
     }
-    .hook {
-        grid-row: 8;
-    }
-    .actions {
-        grid-row: 9;
-    }
-    .credit {
-        grid-row: 10;
-    }
-    #feedback {
+    .chapters {
         grid-row: 4;
-    }
-    #translation {
-        grid-row: 5;
-    }
-    .soundtrack {
-        grid-row: 6;
-        margin: 16px auto 0;
-        width: 100%;
-    }
-    .lineup {
-        grid-row: 7;
-        width: 100%;
+        margin: 14px 0 0;
     }
     .record {
-        height: 158px;
-    }
-    .lineup {
-        margin-top: 27px;
+        height: 129px;
     }
     .lineup button {
         font-size: 14px;
@@ -933,27 +890,19 @@ footer a:first-child {
         padding-top: 20px;
         padding-bottom: 20px;
     }
-    .soundtrack {
-        margin-top: 9px;
-    }
-    .score-heading,
-    .score-bar {
-        font-size: 13px;
-    }
     .record {
-        height: 146px;
+        height: 126px;
     }
     .score-bar {
         gap: 14px;
-    }
-    .score-heading strong {
         font-size: 13px;
     }
-    .score-heading {
-        gap: 6px;
+    .player {
+        grid-row: 2;
     }
-    :lang(en) .score-heading strong {
-        font-size: 12.5px;
+    .chapters {
+        grid-row: 3;
+        margin-top: 12px;
     }
     .series {
         grid-row: 1;
@@ -979,9 +928,7 @@ footer a:first-child {
     :lang(en) .series {
         display: none;
     }
-    .lineup {
-        margin-top: 23px;
-    }
+
     .lineup button {
         font-size: 13px;
         min-width: 34px;
@@ -992,14 +939,11 @@ footer a:first-child {
     .lineup button:before {
         margin-bottom: 6px;
     }
-    .frame {
-        border-radius: 7px;
+    .projection {
+        border-radius: 10px;
     }
-    [data-view='tall'] .frame {
-        max-width: min(100%, max(272px, calc((100svh - 345px) * 0.8)));
-    }
-    [data-view='tall'] .lineup {
-        max-width: 100%;
+    [data-view='tall'] .player {
+        width: min(100%, max(260px, calc((100svh - 312px) * 0.8)));
     }
     .hook,
     :lang(en) .hook {
@@ -1111,15 +1055,9 @@ footer a:first-child {
     }
 }
 @media (max-width: 370px) {
-    .score-heading,
     .score-bar {
         font-size: 12px;
-    }
-    .score-bar {
         gap: 9px;
-    }
-    .score-bar small {
-        display: none;
     }
     .shell {
         width: calc(100% - 28px);
@@ -1173,9 +1111,7 @@ footer a:first-child {
     padding-top: 8px;
     text-shadow: 0 1px 8px #081a3d;
 }
-#translation:not([hidden]) + .lineup {
-    margin-top: 15px;
-}
+
 @media (max-width: 620px) {
     #translation {
         font-size: 14px;

@@ -4,7 +4,7 @@
 
 基于 [@yetone 的 Alma](https://github.com/yetone/alma)，接入 [EverOS](https://github.com/EverMind-AI/EverOS)。这一组模拟回放展示上周定下的规则如何影响今天的主动问候。原版也会提醒核对，接入后的 Markdown 配置指出了已结算的 88 笔订单。完整配置在另一轮出现过计算错误。[本地核对示例](study/weekly-review/SKILL.md)按模拟订单逐笔计算，只识别示例中的两类明确偏好，未接入默认问候。
 
-新版短片[《上周那句话》](https://cyfyifanchen.github.io/alma/film/)配的是 Suno [《十点零五的海风》](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1) A 版。点放映页上的白色播放键，短片随音乐开始。
+新版短片[《上周那句话》](https://cyfyifanchen.github.io/alma/film/)配的是 Suno [《十点零五的海风》](https://suno.com/song/1867da43-efb7-4d1a-a315-080f2efc70a1) A 版。点画面下方的白色键，短片和音乐一起开始。再点同一个键就能暂停或继续。
 
 ### 早期周报篇存档
 
