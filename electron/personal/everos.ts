@@ -43,7 +43,8 @@ function exchange(python: string, script: string, input: object): Promise<Respon
             python,
             ['-I', script],
             {
-                timeout: process.env.ALMA_EVEROS_INDEX === '1' ? 20000 : 6500,
+                // Both modes import EverOS and can wait for the same profile's 8s writer lock.
+                timeout: 20_000,
                 maxBuffer: 1024 * 1024,
                 windowsHide: true,
                 env: { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, HOME: process.env.HOME, APP_ROOT: '', VITE_PUBLIC: '' },
