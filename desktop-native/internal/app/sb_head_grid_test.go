@@ -28,7 +28,8 @@ import (
 // shgApp is one sidebar with every kind of group in it, in the given mode.
 func shgApp(t *testing.T, mode string) *App {
 	t.Helper()
-	t.Setenv("ALMA_NATIVE_PREFS", t.TempDir()+"/ui-prefs.json")
+	// A saved project filter must not hide rows in the layout fixtures.
+	lsDelayed(t, 0)
 	smart := api.SmartCategoriesState{Version: 1,
 		Categories: []api.SmartCategory{{ID: "c1", Name: "Web work", Icon: "code", Order: 0}, {ID: "c2", Name: "Misc tasks", Icon: "sparkles", Order: 1}},
 		Assignments: map[string]api.SmartAssignment{

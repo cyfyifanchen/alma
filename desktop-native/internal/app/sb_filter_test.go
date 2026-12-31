@@ -2,7 +2,6 @@ package app
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -15,7 +14,8 @@ import (
 // ticked together they narrow, and Show all chats brings every one back
 // (Discord: Been).
 func TestSbProjectFilter(t *testing.T) {
-	t.Setenv("ALMA_NATIVE_PREFS", filepath.Join(t.TempDir(), "ui-prefs.json"))
+	// Project filters live in cvLocal, separate from the UI preferences.
+	lsDelayed(t, 0)
 	defer func(w func(*App, string) (int, int)) { sbWaitingCounts = w }(sbWaitingCounts)
 	s := func(v string) *string { return &v }
 	a, _ := liveApp()
