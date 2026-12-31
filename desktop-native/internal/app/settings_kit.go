@@ -83,6 +83,7 @@ type btnOpt struct {
 	Icon     *ui.SVG
 	Spin     bool
 	Label    string
+	Keys     string // the shortcut that does the same, in a keycap after the label
 	Disabled bool
 	IconOnly bool // a square button with just the icon; Label is its tooltip
 }
@@ -176,6 +177,9 @@ func mgBtn(c *ui.Context, p *theme.Palette, o btnOpt) ui.Element {
 		if !o.IconOnly {
 			lbl := ui.Text(c.Key("btn-lbl"), o.Label).FontSize(textSm).FontWeight(500).LineHeight(lhSm).TextColor(fg).MaxLines(1)
 			mcBlurSettle(c, lbl, o.Label, true)
+			if o.Keys != "" {
+				keycap(c.Key("btn-key"), o.Keys, fg.Alpha(.75), fg.Alpha(.1))
+			}
 		}
 	})
 }
