@@ -83,6 +83,11 @@ func TestEverOSCheckInControls(t *testing.T) {
 		t.Fatal("cancelled sample leaked a source")
 	}
 	checkInTitleVisible(t, sh, "sampleCancel", 1)
+	sh.click(t, "Sample day")
+	sh.frames(5)
+	if !sh.tt.HasText("The review was cancelled.") || calls.Load() != 0 || sh.putCount() != 0 {
+		t.Fatal("selecting the active sample mode reset the moment or touched the live profile")
+	}
 	sh.click(t, "17:30")
 	sh.frames(5)
 	if !sh.tt.HasText("Still quiet in a new chat.") || calls.Load() != 0 || sh.putCount() != 0 {

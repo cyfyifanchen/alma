@@ -183,9 +183,8 @@ const (
 	sgStepTitleY   = 1                                   // a numbered step's title dropped to centre on its 20pt number
 	sgDialogTextY  = 6                                   // a dialog's title → its description
 
-	// The check-in preview and the mode buttons above it.
+	// The check-in preview and the mode selector above it.
 	sgCheckInGap = 14
-	sgModePadY   = 7
 
 	// Lists and tables.
 	sgCardListGap = 10  // one item of a list inside a card → the next

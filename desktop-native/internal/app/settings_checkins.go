@@ -64,24 +64,18 @@ func (a *App) settingsCheckIns(c *ui.Context, p *theme.Palette) {
 	page.Children(func() {
 		hasExample := checkins.HasExample()
 		if hasExample {
-			ui.Row(c.Key("mode")).AlignItems(ui.Center).Gap(sgChipGap).Children(func() {
-				for i, key := range []string{"live", "example"} {
-					chosen := st.sample == (i == 1)
-					b := ui.ButtonBase(c.Key(key)).Label(checkins.Text(key)).Selected(chosen).Radius(8).Padding(sgModePadY, sgButtonX)
-					fg := p.MutedForeground
-					if chosen || b.Hovered() {
-						b.Background(p.Muted)
-						fg = p.Foreground
-					}
-					if b.FocusVisible() {
-						b.Border(1, p.Primary)
-					}
-					b.Children(func() { ui.Text(c, checkins.Text(key)).FontSize(13).FontWeight(550).TextColor(fg) })
-					if b.Clicked() && !chosen {
-						st.clear()
-						st.sample = i == 1
-						st.moment = 0
-					}
+			mode := "live"
+			if st.sample {
+				mode = "example"
+			}
+			ui.Row(c.Key("mode")).AlignItems(ui.Center).Children(func() {
+				if next, ok := sSegmented(c, p, "checkins-mode", mode, []selOpt{
+					{"live", checkins.Text("live")},
+					{"example", checkins.Text("example")},
+				}); ok && next != mode {
+					st.clear()
+					st.sample = next == "example"
+					st.moment = 0
 				}
 			})
 		}
