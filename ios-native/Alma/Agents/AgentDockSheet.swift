@@ -69,23 +69,13 @@ struct AgentDockSheet: View {
                 case .outputs: AgentDockOutputs(model: model)
                 }
             }
-            .sectionBar($tab, tabs: tabs, label: \.label)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Menu {
-                        if tab == .files {
-                            Toggle("Show Hidden Files", isOn: Bindable(model.files).showHidden)
-                        }
-                        Button {
-                            Task { await refresh() }
-                        } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                    } label: { Label("Options", systemImage: "ellipsis.circle") }
+            .sectionBar($tab, tabs: tabs, label: \.label, title: title, done: { dismiss() }) {
+                if tab == .files {
+                    Toggle("Show Hidden Files", isOn: Bindable(model.files).showHidden)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }.fontWeight(.semibold)
-                }
+                Button {
+                    Task { await refresh() }
+                } label: { Label("Refresh", systemImage: "arrow.clockwise") }
             }
             .navigationDestination(for: AgentDockPath.self) { dest in
                 switch dest {
