@@ -10,12 +10,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/egoist/mygo/ui/markdown/parser"
@@ -726,115 +724,4 @@ func msgLocation(path string) string {
 		return "global"
 	}
 	return ""
-}
-
-// msgResourceCard is EndResourceCard's FileResourceCard.
-func (a *App) msgResourceCard(c *ui.Context, p *theme.Palette, r msgResource) {
-	kind := msgFileKind(r.path)
-	title := r.title
-	if title == "" {
-		title = msgBasename(r.path)
-	}
-	sub := r.desc
-	ext := strings.ToUpper(msgExt(r.path))
-	if sub == "" && ext != "" {
-		switch kind {
-		case "artifactDocument", "document", "pdf":
-			sub = i18n.T("chat.endResource.documentFileType", "Document · {{extension}}", "extension", ext)
-		case "spreadsheet":
-			sub = i18n.T("chat.endResource.spreadsheetFileType", "Spreadsheet · {{extension}}", "extension", ext)
-		case "presentation":
-			sub = i18n.T("chat.endResource.presentationFileType", "Slides · {{extension}}", "extension", ext)
-		case "image":
-			sub = i18n.T("chat.endResource.imageFileType", "Image · {{extension}}", "extension", ext)
-		case "folder":
-			sub = i18n.T("chat.endResource.archiveFileType", "Archive · {{extension}}", "extension", ext)
-		}
-	}
-	if sub == "" {
-		if i := strings.LastIndexAny(r.path, "/\\"); i > 0 {
-			sub = r.path[:i]
-		}
-	}
-	open := func() {
-		if webFileUI {
-			a.webDownloadPath(a.rcSide(), r.path)
-			return
-		}
-		if mygo.App.IsReady() {
-			_ = a.rcOpenPath(r.path) // rc_files.go
-		}
-	}
-	b := ui.ButtonBase(c).Padding(6.5, 8.125).Gap(8.125).AlignItems(ui.Center).Radius(8.125).
-		Border(1, p.Border).Shadow(0, 1, 2, 0, ui.Hex("#000000").Alpha(.05)).
-		Label(i18n.T("chat.endResource.openResource", "Open {{filename}}", "filename", title)).Tooltip(r.path)
-	hov := b.Hovered()
-	bg := p.Card.Alpha(.5)
-	if hov {
-		bg = p.Muted.Alpha(.5)
-	}
-	b.Background(bg).Transition(colorFade(hoverDuration))
-	if b.Clicked() {
-		open()
-	}
-	b.ContextMenu(func(mn *ui.Menu) {
-		if webFileUI {
-			if mn.Item(webDownloadLabel()).Chosen() {
-				open()
-			}
-		} else {
-			if mn.Item(i18n.T("chat.endResource.openInApp", "Open in default app")).Chosen() {
-				open()
-			}
-			reveal := i18n.T("chat.endResource.revealInFolder", "Show in Finder")
-			if runtime.GOOS != "darwin" {
-				reveal = i18n.T("chat.endResource.revealInExplorer", "Show in File Explorer")
-			}
-			if mn.Item(reveal).Chosen() && mygo.App.IsReady() {
-				a.rcReveal(r.path)
-			}
-		}
-		mn.Separator()
-		if mn.Item(i18n.T("chat.endResource.copyPath", "Copy path")).Chosen() {
-			c.WriteClipboard(r.path)
-		}
-	})
-	b.Children(func() {
-		ui.Row(c).Size(26, 26).Shrink(0).Radius(radiusMd).Background(p.Muted).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-			ui.Image(c, msgFileIcon(kind)).Size(18, 18)
-		})
-		ui.Column(c).Grow(1).Shrink(1).Children(func() {
-			ui.Row(c).Gap(4.875).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, title).FontSize(13).LineHeight(1.25).FontWeight(500).TextColor(p.Foreground).MaxLines(1).Ellipsis("…").Shrink(1)
-				if loc := msgLocation(r.path); loc != "" {
-					a.msgLocationBadge(c, p, loc)
-				}
-			})
-			if sub != "" {
-				ui.Text(c, sub).FontSize(11).LineHeight(1.25).TextColor(p.MutedForeground).MaxLines(1).Ellipsis("…").Margin(1.625, 0, 0, 0)
-			}
-		})
-		fg := p.MutedForeground.Alpha(.4)
-		if hov {
-			fg = p.MutedForeground
-		}
-		ui.Icon(c, msgIcArrowUpRight).Size(13, 13).Shrink(0).TextColor(fadeColor(b, "arrow", fg, hoverDuration))
-	})
-}
-
-func (a *App) msgLocationBadge(c *ui.Context, p *theme.Palette, loc string) {
-	dot, key, fb := ui.Hex("#cba887"), "chat.endResource.locationTemp", "Temp"
-	switch loc {
-	case "project":
-		dot, key, fb = ui.Hex("#7089b0"), "chat.endResource.locationProject", "Project"
-	case "global":
-		dot, key, fb = ui.Hex("#857ba9"), "chat.endResource.locationGlobal", "Global"
-	}
-	// A quiet tag beside the name: no outline, one size up from a
-	// footnote so it reads at a glance, the dot carrying the colour.
-	ui.Row(c).Shrink(0).Gap(4.0625).AlignItems(ui.Center).Radius(999).
-		Background(p.Foreground.Alpha(.055)).Padding(2.4375, 6.5, 2.4375, 5.6875).Children(func() {
-		ui.Column(c).Size(5.6875, 5.6875).Shrink(0).Radius(999).Background(dot)
-		ui.Text(c, i18n.T(key, fb)).FontSize(10).LineHeight(1.2).FontWeight(500).TextColor(p.MutedForeground)
-	})
 }

@@ -896,9 +896,6 @@
       "setToolModel": "Araç modeli ayarla"
     },
     "herdrChat": {
-      "started": "Yeni herdr sohbeti",
-      "continued": "herdr sohbeti, devam ediyor",
-      "shown": "herdr sohbeti",
       "closed": "herdr sohbeti, kapandı",
       "onIt": "{{agent}} çalışıyor",
       "open": "{{title}} dosyasını herdr'te aç",
@@ -906,7 +903,8 @@
         "working": "Çalışıyor",
         "blocked": "Girdi bekleniyor",
         "done": "Tamamlandı",
-        "idle": "Boşta"
+        "idle": "Boşta",
+        "closed": "Kapandı"
       }
     },
     "endResource": {
@@ -7078,12 +7076,12 @@
         "agent": "Ajan",
         "monitor": "Monitör",
         "task": "Görev",
-        "completed": "tamamlandı",
-        "finished": "bitti",
+        "completed": "Tamamlandı",
+        "finished": "Bitti",
         "exit": "{{code}} koduyla çıkıldı",
-        "failed": "başarısız",
-        "waiting": "arka plan işlemi bekleniyor",
-        "stopped": "durduruldu"
+        "failed": "Başarısız",
+        "waiting": "Arka plan işlemi bekleniyor",
+        "stopped": "Durduruldu"
       },
       "fileGone": "Bu dosya artık yok",
       "changedFiles": "Değişen dosyalar",

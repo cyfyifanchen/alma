@@ -874,7 +874,6 @@ func (a *App) sbGtdRow(c *ui.Context, p *theme.Palette, it *sbGtdItem, t *api.Th
 			if !it.nest.isLgLeaf && it.nest.depth > 0 {
 				leadNestConnector(c, p, denH)
 			}
-			fold = a.sbNestChevron(c, p, id, it.nest.kids, tfg) // fork_nest.go: a source folds its forks
 			m := sbThreadMeta(t)
 			auto := !sel && m.AutoTodo != nil && m.GtdStatus == "todo"
 			var marks []sbInk // the torch lights the row's icons with its title
@@ -909,15 +908,29 @@ func (a *App) sbGtdRow(c *ui.Context, p *theme.Palette, it *sbGtdItem, t *api.Th
 			if auto {
 				autoMark()
 			}
+			var arrow func()
+			if it.nest.kids > 0 { // fork_nest.go: a source folds its forks
+				arrow = func() {
+					var over bool
+					fold, over = a.sbNestFold(c, id, tfg)
+					canArchive = a.sbFoldStill(it.key, over, canArchive)
+				}
+			}
 			if renaming {
 				a.sbRenameInput(c, p, id, title, p.Foreground)
+				if arrow != nil {
+					arrow()
+				}
 			} else {
-				wt, tfg := a.sbTitleFace(p, id, active || sideActive, unread, tfg)
-				tt := ui.Text(c, title).Grow(1).MinWidth(0).TextAlign(ui.Start).MaxLines(1).Ellipsis("…").
-					FontSize(mgText).LineHeight(lhSm).FontWeight(wt).TextColor(tfg)
-				lit := a.sbLamp(c, p, row, tt, id, tfg, active || sideActive || on || menuOpen) // sidebar_lamp.go
-				lit.lightAll(marks...)
-				a.gwcRedact(tt, tfg, gwcBar)
+				var lit *sbLit
+				sbFoldAfter(c, func() ui.Element {
+					wt, tfg := a.sbTitleFace(p, id, active || sideActive, unread, tfg)
+					tt := ui.Text(c, title).TextAlign(ui.Start).MaxLines(1).Ellipsis("…").
+						FontSize(mgText).LineHeight(lhSm).FontWeight(wt).TextColor(tfg)
+					lit = a.sbLamp(c, p, row, tt, id, tfg, active || sideActive || on || menuOpen) // sidebar_lamp.go
+					lit.lightAll(marks...)
+					return a.gwcRedact(tt, tfg, gwcBar)
+				}, arrow)
 				if tag, ok := a.sbProjectTag(c, p, t); ok && (a.sbBusy(id) || unread && !canArchive) {
 					tag.MarginEnd(9.75) // clear of the spinner/dot at the row's end
 				}

@@ -46,7 +46,7 @@ func TestE2EHdcFileCards(t *testing.T) {
 	e.cur = "p2"
 	tt.Frame()
 	e.until(t, "the reply", func() bool { return tt.HasText("以后发给赞助方就用这一份。") })
-	e.until(t, "the file card", func() bool { return tt.HasText("Document · PDF") })
+	e.until(t, "the file card", func() bool { return tt.HasText("Document") })
 	shot(t, tt, "hdc-filecard")
 }
 
@@ -76,9 +76,9 @@ func TestE2EHdcSentFile(t *testing.T) {
 	e.cur = "p2"
 	tt.Frame()
 	e.until(t, "the reply", func() bool { return tt.HasText("发过去了：") })
-	// What the agent said the file is, in place of its kind.
+	// What the agent said the file is, under its name.
 	e.until(t, "the file card", func() bool { return tt.HasText("更新后的版本") })
-	if n := len(tt.FindAll("更新后的版本")); n != 1 || tt.HasText("Document · PDF") {
+	if n := len(tt.FindAll("更新后的版本")); n != 1 || !tt.HasText("Document") {
 		t.Fatalf("%d cards, want 1: %q", n, tt.Texts())
 	}
 	shot(t, tt, "hdc-sentfile")
@@ -172,7 +172,7 @@ func TestE2EHdcSentCaptions(t *testing.T) {
 				e.until(t, s.caption, func() bool { return tt.HasText(s.caption) })
 			}
 		}
-		e.until(t, "the uncaptioned file's kind", func() bool { return tt.HasText("Document · PDF") })
+		e.until(t, "the uncaptioned file's kind", func() bool { return tt.HasText("Document") })
 		e.until(t, "both pictures", func() bool {
 			n := 0
 			for _, th := range e.a.gw().thumbs {
@@ -502,7 +502,7 @@ func TestE2EHdcSentVideoAndFileRemote(t *testing.T) {
 	e.cur = "p2"
 	tt.Frame()
 	e.until(t, "the reply", func() bool { return tt.HasText("已发送两个宣传片视频和文档。") })
-	e.until(t, "the remote pdf card", func() bool { return tt.HasText("brief.pdf") && tt.HasText("Document · PDF") })
+	e.until(t, "the remote pdf card", func() bool { return tt.HasText("brief.pdf") && tt.HasText("Document") })
 	e.until(t, "both remote inline videos", func() bool {
 		var sawA, sawB bool
 		for k, v := range e.a.apS().vids {

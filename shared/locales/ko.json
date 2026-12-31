@@ -898,9 +898,6 @@
             "setToolModel": "툴 모델 설정"
         },
         "herdrChat": {
-            "started": "새 herdr 채팅",
-            "continued": "herdr 채팅, 이어서 진행",
-            "shown": "herdr 채팅",
             "closed": "herdr 채팅, 닫힘",
             "onIt": "{{agent}}에서 처리 중",
             "open": "herdr에서 {{title}} 열기",
@@ -908,7 +905,8 @@
                 "working": "작업 중",
                 "blocked": "입력 필요",
                 "done": "완료",
-                "idle": "유휴"
+                "idle": "유휴",
+                "closed": "닫힘"
             }
         },
         "endResource": {

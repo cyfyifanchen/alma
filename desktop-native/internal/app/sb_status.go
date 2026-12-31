@@ -426,7 +426,6 @@ func (a *App) sbStatusRow(c *ui.Context, p *theme.Palette, r sbStatusRow) {
 	fg = fadeColor(row, fgKey{}, fg, hoverDuration)
 	foldClicked := false
 	row.Children(func() {
-		foldClicked = a.sbNestChevron(c, p, id, r.kids, fg)
 		ui.Box(c).Size(16, 16).Shrink(0).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
 			switch r.kind {
 			case sbStNeeds:
@@ -441,9 +440,20 @@ func (a *App) sbStatusRow(c *ui.Context, p *theme.Palette, r sbStatusRow) {
 				ui.Box(c).Size(6, 6).Radius(3).Background(a.ux26DotColor(p, id)).Tooltip(a.ux26DotTip(id))
 			}
 		})
-		a.gwcRedact(ui.Text(c, a.threadName(t)).Grow(1).Shrink(1).MinWidth(0).TextAlign(ui.Start).MaxLines(1).Ellipsis("…").FontSize(sbProjTitleFs).LineHeight(1.3).
-			TextColor(fg), fg, gwcBar)
-		if hovered && a.ux38CanArchive(t) { // in the project's place, as an unread chat has one
+		var fold func()
+		acts := hovered && a.ux38CanArchive(t)
+		if r.kids > 0 { // lead_nest.go: its rows fold under it
+			fold = func() {
+				var over bool
+				foldClicked, over = a.sbNestFold(c, id, fg)
+				acts = a.sbFoldStill("st"+id, over, acts)
+			}
+		}
+		sbFoldAfter(c, func() ui.Element {
+			return a.gwcRedact(ui.Text(c, a.threadName(t)).TextAlign(ui.Start).MaxLines(1).Ellipsis("…").FontSize(sbProjTitleFs).LineHeight(1.3).
+				TextColor(fg), fg, gwcBar)
+		}, fold)
+		if acts { // in the project's place, as an unread chat has one
 			a.sbArchiveButton(c, p, t) // ux38_archive.go
 			return
 		}

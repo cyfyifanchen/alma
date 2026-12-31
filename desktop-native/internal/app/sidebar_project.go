@@ -2073,30 +2073,22 @@ func (a *App) sbProjRow(c *ui.Context, p *theme.Palette, it *sbProjItem, t *api.
 	x := a.sbExtraOf(id)
 	show := hovered || menuOpen || a.armedDelete == id
 	split := !a.sbBusy(id) && a.sbInSplit(id)
-	// What stands at the line's end over the time: it gives way to them.
-	over := renaming || show || split || a.sbBusy(id) || a.threadUnread(id)
-	// The hover × and the armed Delete stand in the row's flow, at its end:
-	// laid over it they covered the title's end (the armed Delete half of
-	// it), and the title, no shorter for them, ran on under them.
-	inflow := show && !renaming && !split && !a.sbBusy(id)
-	if inflow {
-		row.PaddingEnd(4.875)
-	}
 	row.Children(func() {
 		if !it.nest.isLgLeaf && it.nest.depth > 0 {
 			leadNestConnector(c, p, w3Num(mgNavSubH, 43.9))
 		}
 		col := ui.Column(c).Grow(1).MinWidth(0)
-		switch {
-		case inflow:
-		case w3On():
-			col.PaddingEnd(9.75)
-		case over:
-			col.PaddingEnd(16)
-		}
+		over := false
 		col.Children(func() {
 			ui.Row(c).Gap(rowGap).AlignItems(ui.Center).Children(func() {
-				foldClicked = a.sbNestChevron(c, p, id, it.nest.kids, fg) // fork_nest.go: a source folds its forks
+				var arrow func()
+				if it.nest.kids > 0 { // fork_nest.go: a source folds its forks
+					arrow = func() {
+						var on bool
+						foldClicked, on = a.sbNestFold(c, id, fg)
+						show = a.sbFoldStill(it.key, on, show)
+					}
+				}
 				var star sbInk
 				if t.IsFavorited { // in the icon column, the title under the project's name
 					sbHeadMark(c, rowGap, func() { star, starClicked = a.sbStarMark(c, id, 13) }) // sb_marks.go: a click unfavourites
@@ -2104,15 +2096,22 @@ func (a *App) sbProjRow(c *ui.Context, p *theme.Palette, it *sbProjItem, t *api.
 				var lit *sbLit // the torch lights the row's icons with its title
 				if renaming {
 					a.sbRenameInput(c, p, id, title, fg)
+					if arrow != nil {
+						arrow()
+					}
 				} else {
-					wt, fg := a.sbTitleFace(p, id, active || sideActive, a.threadUnread(id), fg)
-					tt := ui.Text(c, title).Grow(1).MinWidth(0).TextAlign(ui.Start).MaxLines(1).Ellipsis("…").FontSize(sbProjTitleFs).LineHeight(16.25 / sbProjTitleFs).
-						FontWeight(wt).TextColor(fg)
-					lit = a.sbLamp(c, p, row, tt, id, fg, active || sideActive || menuOpen) // sidebar_lamp.go
-					lit.lightAll(star)
-					a.gwcRedact(tt, fg, gwcBar)
+					sbFoldAfter(c, func() ui.Element {
+						wt, fg := a.sbTitleFace(p, id, active || sideActive, a.threadUnread(id), fg)
+						tt := ui.Text(c, title).TextAlign(ui.Start).MaxLines(1).Ellipsis("…").FontSize(sbProjTitleFs).LineHeight(16.25 / sbProjTitleFs).
+							FontWeight(wt).TextColor(fg)
+						lit = a.sbLamp(c, p, row, tt, id, fg, active || sideActive || menuOpen) // sidebar_lamp.go
+						lit.lightAll(star)
+						return a.gwcRedact(tt, fg, gwcBar)
+					}, arrow)
 					lit.lightAll(a.sbDraftPen(c, p, id, 12))
 				}
+				// What stands at the line's end over the time: it gives way to them.
+				over = renaming || show || split || a.sbBusy(id) || a.threadUnread(id)
 				if it.merged {
 					col := sbVioletLight.Alpha(0.6)
 					if p.Dark {
@@ -2141,6 +2140,17 @@ func (a *App) sbProjRow(c *ui.Context, p *theme.Palette, it *sbProjItem, t *api.
 			a.sbPartnerLine(c, p, id, x, 13)
 			sbWaitingLines(c, p, x, 1, 0.1)
 		})
+		// The hover × and the armed Delete stand in the row's flow, at its
+		// end: laid over it they covered the title's end (the armed Delete
+		// half of it), and the title, no shorter for them, ran on under them.
+		switch {
+		case show && !renaming && !split && !a.sbBusy(id):
+			row.PaddingEnd(4.875)
+		case w3On():
+			col.PaddingEnd(9.75)
+		case over:
+			col.PaddingEnd(16)
+		}
 		switch {
 		case renaming:
 		case split:

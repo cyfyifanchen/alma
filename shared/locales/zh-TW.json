@@ -894,9 +894,6 @@
             "setToolModel": "設定工具模型"
         },
         "herdrChat": {
-            "started": "新的 herdr 對話",
-            "continued": "接著原來的 herdr 對話",
-            "shown": "herdr 對話",
             "closed": "herdr 對話已關閉",
             "onIt": "{{agent}} 正在處理",
             "open": "在 herdr 中開啟 {{title}}",
@@ -904,7 +901,8 @@
                 "working": "進行中",
                 "blocked": "等你回覆",
                 "done": "已完成",
-                "idle": "空閒"
+                "idle": "空閒",
+                "closed": "已關閉"
             }
         },
         "endResource": {

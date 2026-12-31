@@ -72,12 +72,12 @@ func TestLeadNestSidebar(t *testing.T) {
 	}
 	lx, ox := rs["The lead"].X, rs["Other chat"].X
 	for _, k := range []string{"Kid two", "Kid one"} {
-		if d := rs[k].X - lx; d < -1 || d > 1 {
-			t.Errorf("%s's title at x %.1f, the lead's at %.1f: not lined up", k, rs[k].X, lx)
+		if d := rs[k].X - lx; d < 12 || d > 20 {
+			t.Errorf("%s's title at x %.1f, the lead's at %.1f: want one step in", k, rs[k].X, lx)
 		}
 	}
-	if lx-ox < 10 {
-		t.Errorf("the lead's title (x %.1f) not past its chevron (others at %.1f)", lx, ox)
+	if d := lx - ox; d < -1 || d > 1 {
+		t.Errorf("the lead's title starts at x %.1f, other chats' at %.1f", lx, ox)
 	}
 	if d := rs["Last chat"].X - ox; d < -1 || d > 1 {
 		t.Errorf("a chat outside the lead moved: x %.1f vs %.1f", rs["Last chat"].X, ox)

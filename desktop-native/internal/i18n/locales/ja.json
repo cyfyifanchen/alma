@@ -853,9 +853,6 @@
             "setToolModel": "ツールモデルを設定"
         },
         "herdrChat": {
-            "started": "新しい herdr チャット",
-            "continued": "herdr チャットの続き",
-            "shown": "herdr チャット",
             "closed": "herdr チャットは閉じられました",
             "onIt": "{{agent}} が作業中",
             "open": "herdr で {{title}} を開く",
@@ -863,7 +860,8 @@
                 "working": "作業中",
                 "blocked": "入力待ち",
                 "done": "完了",
-                "idle": "待機中"
+                "idle": "待機中",
+                "closed": "終了"
             }
         },
         "endResource": {

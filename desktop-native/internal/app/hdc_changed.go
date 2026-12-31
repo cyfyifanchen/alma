@@ -299,7 +299,7 @@ func (a *App) hdcChangedCard(c *ui.Context, p *theme.Palette, ps *hdcPaneSt, id 
 	if !all && len(files) > hdcChangedFold+1 {
 		shown = files[:hdcChangedFold]
 	}
-	ui.Column(c.Key("hdc-changed")).FillWidth().MaxWidth(760).Margin(chatTight-chatBlock, 0, 0, 0).Radius(10).Border(1, p.Border.Alpha(.7)).Clip().Children(func() {
+	replySurface(c.Key("hdc-changed"), p).MaxWidth(760).Margin(chatTight-chatBlock, 0, 0, 0).Children(func() {
 		for i, f := range shown {
 			fkey := key + "|" + f.path
 			open := a.hdcChangedFlip[fkey] // folded until clicked

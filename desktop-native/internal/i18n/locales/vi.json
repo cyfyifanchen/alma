@@ -895,9 +895,6 @@
             "setToolModel": "Đặt mô hình công cụ"
         },
         "herdrChat": {
-            "started": "Cuộc trò chuyện herdr mới",
-            "continued": "cuộc trò chuyện herdr, tiếp tục",
-            "shown": "cuộc trò chuyện herdr",
             "closed": "cuộc trò chuyện herdr, đã đóng",
             "onIt": "{{agent}} đang xử lý",
             "open": "Mở {{title}} trong herdr",
@@ -905,7 +902,8 @@
                 "working": "Đang làm việc",
                 "blocked": "Cần đầu vào",
                 "done": "Xong",
-                "idle": "Rảnh"
+                "idle": "Rảnh",
+                "closed": "Đã đóng"
             }
         },
         "endResource": {
@@ -7047,12 +7045,12 @@
                 "agent": "Tác nhân",
                 "monitor": "Trình theo dõi",
                 "task": "Tác vụ",
-                "completed": "đã hoàn tất",
-                "finished": "đã kết thúc",
-                "exit": "thoát với mã {{code}}",
-                "failed": "thất bại",
-                "waiting": "đang chờ công việc chạy nền",
-                "stopped": "đã dừng"
+                "completed": "Đã hoàn tất",
+                "finished": "Đã kết thúc",
+                "exit": "Thoát với mã {{code}}",
+                "failed": "Thất bại",
+                "waiting": "Đang chờ công việc chạy nền",
+                "stopped": "Đã dừng"
             },
             "fileGone": "Tệp đó không còn ở đó nữa",
             "changedFiles": "Tệp đã thay đổi",

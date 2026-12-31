@@ -898,9 +898,6 @@
             "setToolModel": "Set tool model"
         },
         "herdrChat": {
-            "started": "New herdr chat",
-            "continued": "herdr chat, continued",
-            "shown": "herdr chat",
             "closed": "herdr chat, closed",
             "onIt": "{{agent}} is on it",
             "open": "Open {{title}} in herdr",
@@ -908,7 +905,8 @@
                 "working": "Working",
                 "blocked": "Needs input",
                 "done": "Done",
-                "idle": "Idle"
+                "idle": "Idle",
+                "closed": "Closed"
             }
         },
         "endResource": {
@@ -7183,12 +7181,12 @@
                 "agent": "Agent",
                 "monitor": "Monitor",
                 "task": "Task",
-                "completed": "completed",
-                "finished": "finished",
-                "exit": "exited with code {{code}}",
-                "failed": "failed",
-                "waiting": "waiting on its background work",
-                "stopped": "stopped"
+                "completed": "Completed",
+                "finished": "Finished",
+                "exit": "Exited with code {{code}}",
+                "failed": "Failed",
+                "waiting": "Waiting on its background work",
+                "stopped": "Stopped"
             },
             "fileGone": "That file isn't there anymore",
             "changedFiles": "Changed files",
