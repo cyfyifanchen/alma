@@ -1790,6 +1790,10 @@ final class FakeHerdrBackend: Backend, @unchecked Sendable {
             if q.contains(where: { $0.name == "since" }) {
                 json = ["page": ["start": .number(Double(n)), "end": 1_000_000, "items": []], "session_id": "s-p4"]
             } else {
+                // ALMA_DEV_HERDR_OLDER_MS: how long an earlier page takes.
+                if q.contains(where: { $0.name == "before" }), let ms = Int(ProcessInfo.processInfo.environment["ALMA_DEV_HERDR_OLDER_MS"] ?? "") {
+                    try await Task.sleep(for: .milliseconds(ms))
+                }
                 json = ["page": DevHerdrFixture.richPage(
                     n,
                     before: q.first { $0.name == "before" }?.value.flatMap(Int.init),
