@@ -163,6 +163,10 @@ Replace each ID with one from a previous result. `list` includes the relative Ma
 
 ## Local data boundary
 
+Alma keeps its Markdown chat archive in the workspace’s `threads/` folder. EverOS stores personal episodes under `everos-personal/` in the app data directory. Deleting a chat or making it incognito removes it from the archive and blocks its automatic episodes from future check-ins. It does not immediately erase an existing EverOS copy. Use the [memory CLI](#edit-memory-and-documents) to remove a specific record.
+
+The default personal check-in skips incognito chats and [hidden bot room threads](../../electron/bot-lane.ts) with Plans only on or off. This applies to preview, writes to the memory store, recall of earlier episodes and preparation of the message. Custom routines keep their existing behavior.
+
 The default check-in uses [Alma’s message attribution](../../electron/personal/othersWords.ts) before copying chat text into EverOS. Forwarded notifications and webhooks can appear as user messages. They cannot open or cancel a personal plan when Alma identifies them as someone else’s words. Retrieval checks the source again, including for older mirrors. This check leaves pre-existing Markdown files in place. Custom schedules keep their existing behavior.
 
 `ALMA_DATA_DIR/everos-personal/<partition>/` is a private plaintext directory per owner/workspace. Partitioning prevents accidental mixing and is not access control against another local user with filesystem access. Old conversation snapshots follow Alma’s independent seven-day sweep. Deletion here does not erase prior snapshots, chat source material, backups or historical database versions. Stopping the wrapper does not remove files. Confirm the profile path before removing a test profile.

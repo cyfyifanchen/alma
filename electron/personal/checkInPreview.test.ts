@@ -4,10 +4,15 @@ import { checkInPlan, previewCheckIn } from './checkInPreview';
 import type { Recall } from './everos';
 import type { ConversationEntry } from '../conversationFile';
 
-const db = vi.hoisted(() => ({ hidden: false, disabled: false, rows: vi.fn(() => []), recall: vi.fn() }));
+const db = vi.hoisted(() => ({ hidden: false, lane: false, disabled: false, rows: vi.fn(() => []), recall: vi.fn() }));
 vi.mock('../database-sqlite', () => ({
     databaseService: {
-        getThreadById: (id: string) => ({ id, isIncognito: db.hidden, workspaceId: 'studio' }),
+        getThreadById: (id: string) => ({
+            id,
+            isIncognito: db.hidden,
+            workspaceId: 'studio',
+            metadata: db.lane ? { botLane: { botId: 'bot', roomThreadId: 'room' } } : undefined,
+        }),
         getSettings: () => ({ settingsData: JSON.stringify({ memory: { enabled: !db.disabled } }) }),
         getActivePathMessages: db.rows,
     },
@@ -27,6 +32,7 @@ afterEach(() => {
     vi.unstubAllEnvs();
     vi.clearAllMocks();
     db.hidden = false;
+    db.lane = false;
     db.disabled = false;
 });
 
@@ -72,6 +78,20 @@ it('ignores hidden, absent and memory-disabled profiles before reading messages'
     db.disabled = true;
     expect((await previewCheckIn(() => 'main', '/unused')).reason).toBe('disabled');
     expect(db.recall).not.toHaveBeenCalled();
+    expect(db.rows).not.toHaveBeenCalled();
+});
+it('rejects a hidden room lane both before and after memory retrieval', async () => {
+    vi.stubEnv('ALMA_EVEROS_OWNER', 'example');
+    db.lane = true;
+    expect(await previewCheckIn(() => 'main', '/unused')).toMatchObject({ reason: 'disabled', sources: [] });
+    expect(db.recall).not.toHaveBeenCalled();
+    db.lane = false;
+    db.recall.mockImplementationOnce(async () => {
+        db.lane = true;
+        return recall;
+    });
+    expect(await previewCheckIn(() => 'main', '/unused')).toMatchObject({ reason: 'disabled', sources: [] });
+    expect(db.recall).toHaveBeenCalledTimes(1);
     expect(db.rows).not.toHaveBeenCalled();
 });
 it('drops the preview when the main conversation changes during retrieval', async () => {

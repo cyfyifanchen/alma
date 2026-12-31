@@ -16,6 +16,7 @@ const state = await vi.hoisted(async () => {
         metadata: [] as Record<string, unknown>[],
         enabled: true,
         hidden: false,
+        lane: false,
         main: 'main',
         rows: [] as string[],
         create: vi.fn(() => ({ id: 'side' })),
@@ -24,7 +25,13 @@ const state = await vi.hoisted(async () => {
 vi.mock('../headless/electron-shim', () => ({ app: { isPackaged: false, getPath: () => state.root } }));
 vi.mock('../database-sqlite', () => ({
     databaseService: {
-        getThreadById: (id: string) => ({ id, model: 'test:qwen', workspaceId: 'studio', isIncognito: state.hidden }),
+        getThreadById: (id: string) => ({
+            id,
+            model: 'test:qwen',
+            workspaceId: 'studio',
+            isIncognito: state.hidden,
+            metadata: state.lane ? { botLane: { botId: 'bot', roomThreadId: 'room' } } : undefined,
+        }),
         getSettings: () => ({ settingsData: JSON.stringify({ memory: { checkInPlansOnly: state.enabled } }) }),
         getActivePathMessages: () =>
             state.rows.map((text, i) => ({
@@ -46,6 +53,7 @@ const end = vi.fn();
 beforeEach(() => {
     state.enabled = true;
     state.hidden = false;
+    state.lane = false;
     state.main = 'main';
     state.rows = [plan];
     state.metadata = [];
@@ -139,8 +147,17 @@ it('does not dispatch from a former main thread', async () => {
     await run();
     expect(send).not.toHaveBeenCalled();
 });
-it('does not dispatch in private mode', async () => {
-    state.hidden = true;
-    await run();
+it.each([
+    { hidden: true, lane: false, plansOnly: true },
+    { hidden: true, lane: false, plansOnly: false },
+    { hidden: false, lane: true, plansOnly: true },
+    { hidden: false, lane: true, plansOnly: false },
+])('skips personal check-ins with incognito=$hidden, botLane=$lane and plansOnly=$plansOnly', async ({ hidden, lane, plansOnly }) => {
+    state.enabled = plansOnly;
+    state.hidden = hidden;
+    state.lane = lane;
+    expect((await run()).error).toBe('[Skipped] No open check-in plan');
+    expect(state.create).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
+    expect(fs.existsSync(path.join(state.root, 'conversation-snapshots'))).toBe(false);
 });

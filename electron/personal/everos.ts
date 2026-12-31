@@ -5,7 +5,7 @@ import { redactSecrets } from '../tools/secretRedaction';
 import { databaseService } from '../database-sqlite';
 import { conversationEntries, type ConversationEntry } from '../conversationFile';
 import { isOthersWords } from './othersWords';
-import { assessCheckIn, isFollowUpEntry, type CheckInReason } from './checkInMemory';
+import { allowsPersonalCheckIn, assessCheckIn, isFollowUpEntry, type CheckInReason } from './checkInMemory';
 
 type Episode = { id: string; thread: string; timestamp: number; text: string; original?: string; edited?: boolean };
 type Citation = { doc: string; title: string; topic: string; ref: string; text: string };
@@ -71,7 +71,7 @@ export async function recallEverOS(threadId: string, dataDir: string): Promise<R
     }
     if (!memoryAllowed()) return empty;
     const main = databaseService.getThreadById(threadId);
-    if (!main?.workspaceId || main.isIncognito || main.metadata?.botId) return empty;
+    if (!main?.workspaceId || !allowsPersonalCheckIn(main)) return empty;
     const partition = createHash('sha256')
         .update(JSON.stringify([owner, main.workspaceId]))
         .digest('hex');
@@ -98,7 +98,7 @@ export async function recallEverOS(threadId: string, dataDir: string): Promise<R
     });
     const excluded = new Set(result.excluded.filter(id => safeId.test(id)));
     const live = databaseService.getThreadById(threadId);
-    if (!memoryAllowed() || !live || live.isIncognito || live.workspaceId !== main.workspaceId || live.metadata?.botId) return empty;
+    if (!memoryAllowed() || !live || !allowsPersonalCheckIn(live) || live.workspaceId !== main.workspaceId) return empty;
     const current = databaseService.getActivePathMessages(threadId).filter(m => !excluded.has(m.id) && !isOthersWords(m));
     const recent = new Set(current.slice(-400).map(m => m.id));
     const branches = new Map<string, Set<string>>();
@@ -116,7 +116,7 @@ export async function recallEverOS(threadId: string, dataDir: string): Promise<R
         if (!branches.has(row.thread)) {
             const source = databaseService.getThreadById(row.thread);
             const active = source?.metadata?.activePath;
-            const allowed = source && !source.isIncognito && !source.metadata?.botId && source.workspaceId === live.workspaceId;
+            const allowed = source && allowsPersonalCheckIn(source) && source.workspaceId === live.workspaceId;
             branches.set(row.thread, new Set(allowed && Array.isArray(active) ? active : []));
         }
         if (!branches.get(row.thread)?.has(row.id)) continue;

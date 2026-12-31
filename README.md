@@ -136,4 +136,6 @@ integrations/everos/run.sh pnpm dev
 
 **隐私和限制**　跨对话记忆按用户标识和工作区隔离，只同步符合条件的消息，不会批量导入全部历史。本地记忆文件为明文。真正执行问候时，选中的内容可能发给你配置的模型。中英文规则仍可能漏掉某些表达或混淆相似计划，重要日程请保留日历提醒。
 
+**聊天归档和个人记忆分开存放。** 默认问候会跳过无痕对话和机器人房间的内部会话，即使关闭「只跟进待办」也一样。删除聊天或切到无痕后，问候会排除来自该聊天的自动记忆。旧的 EverOS 副本可能还在本机，想立即移除某条记录，可以按[记忆管理指南](integrations/everos/README.md#edit-memory-and-documents)单独删除。
+
 [上一版周报短片](https://cyfyifanchen.github.io/alma/weekly/#film) · [EP06 素材](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep06) · [完整设置和记忆管理](integrations/everos/README.md) · [如何复现](integrations/everos/demo/check-ins/) · [EP01 初版记录](https://github.com/cyfyifanchen/alma/releases/tag/alma-everos-ep01) · [原项目说明](https://github.com/cyfyifanchen/alma/blob/395ab873e0a037cddbe57c071395e7cd45655111/README.md) · [MIT 许可](LICENSE)

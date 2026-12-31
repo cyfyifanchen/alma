@@ -11,6 +11,7 @@ const db = vi.hoisted(() => ({
     main: 'a',
     workspace: 'studio',
     hidden: false,
+    lane: '',
     memory: true,
     deleted: false,
     fromWebhook: false,
@@ -35,7 +36,10 @@ vi.mock('../database-sqlite', () => ({
             workspaceId: id === 'a' ? 'studio' : db.workspace,
             isIncognito: db.hidden,
             model: 'test:model',
-            metadata: { activePath: db.deleted && id === 'a' ? [] : ['msg-' + id] },
+            metadata: {
+                activePath: db.deleted && id === 'a' ? [] : ['msg-' + id],
+                botLane: db.lane === id ? { botId: 'bot', roomThreadId: 'room' } : undefined,
+            },
         }),
         getSettings: () => ({ settingsData: JSON.stringify({ memory: { enabled: db.memory } }) }),
         getMessageById: (id: string) => db.row(id.slice(4)),
@@ -52,6 +56,7 @@ async function run(custom = false) {
 afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
+    db.lane = '';
     if (db.root) fs.rmSync(db.root, { recursive: true, force: true });
 });
 
@@ -68,6 +73,11 @@ it.skipIf(!process.env.TEST_EVEROS_PYTHON)(
             vi.stubEnv('ALMA_EVEROS_BRIDGE', path.resolve('integrations/everos/bridge.py'));
             db.time -= 86400000;
             vi.setSystemTime(db.time);
+            // A room lane has metadata.botLane but no top-level botId.
+            db.lane = 'a';
+            expect((await run()).snapshot).toBe('');
+            expect(fs.existsSync(path.join(db.root, 'everos-personal'))).toBe(false);
+            db.lane = '';
             // A routed user row must not be mirrored to Markdown, even with plans-only turned off.
             db.fromWebhook = true;
             expect((await run()).snapshot).not.toContain('面试');
@@ -103,6 +113,10 @@ it.skipIf(!process.env.TEST_EVEROS_PYTHON)(
             db.workspace = 'other';
             expect((await run()).snapshot).not.toContain('面试');
             db.workspace = 'studio';
+            // An existing local episode is unusable if its source is now hidden.
+            db.lane = 'a';
+            expect((await run()).snapshot).not.toContain('面试');
+            db.lane = '';
             // Notes from an earlier build are checked against the live author's metadata.
             db.fromWebhook = true;
             expect((await run()).snapshot).not.toContain('面试');

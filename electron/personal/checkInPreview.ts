@@ -1,7 +1,7 @@
 import { conversationBlocks, type ConversationEntry } from '../conversationFile';
 import { databaseService } from '../database-sqlite';
 import { redactSecrets } from '../tools/secretRedaction';
-import { assessCheckIn, type CheckInReason } from './checkInMemory';
+import { allowsPersonalCheckIn, assessCheckIn, type CheckInReason } from './checkInMemory';
 import { recallEverOS, type Recall } from './everos';
 import { isOthersWords } from './othersWords';
 
@@ -92,10 +92,10 @@ export async function previewCheckIn(main: Main, dataDir: string): Promise<Check
     const id = main();
     if (!id) return noPlan('no-main');
     const thread = databaseService.getThreadById(id);
-    if (!thread || thread.isIncognito || thread.metadata?.botId || !checkInSettings().enabled) return noPlan('disabled');
+    if (!thread || !allowsPersonalCheckIn(thread) || !checkInSettings().enabled) return noPlan('disabled');
     const recalled = await syncCheckInMemory(id, dataDir);
     const live = databaseService.getThreadById(id);
-    if (main() !== id || !live || live.isIncognito || live.metadata?.botId || live.workspaceId !== thread.workspaceId || !checkInSettings().enabled) {
+    if (main() !== id || !live || !allowsPersonalCheckIn(live) || live.workspaceId !== thread.workspaceId || !checkInSettings().enabled) {
         return noPlan('disabled');
     }
     const messages = databaseService.getActivePathMessages(id).filter(m => !recalled?.excluded.has(m.id));

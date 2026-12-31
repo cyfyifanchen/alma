@@ -20,7 +20,7 @@ import { conversationFileNote, writeConversationSnapshot } from '../conversation
 import { CHECK_IN_PROMPT } from '../personal/checkInPrompt';
 import type { Recall } from '../personal/everos';
 import { checkInPlan, checkInSettings, syncCheckInMemory } from '../personal/checkInPreview';
-import { checkInMemory } from '../personal/checkInMemory';
+import { allowsPersonalCheckIn, checkInMemory } from '../personal/checkInMemory';
 import { isOthersWords } from '../personal/othersWords';
 import { forgetIntervalPhase, observeIntervalPhase, validateNativeInterval } from './liveIntervalPhases';
 import { routineReplyTo } from '../personal/replyTarget';
@@ -457,16 +457,17 @@ export function prepareMainSession(
     if (!thread) return null;
 
     const skipped = { thread, skip: true as const, messageText: '', model: undefined, reasoningEffort: undefined };
+    const review = defaultCheckIn(job.payload, threadId);
+    if (review && !allowsPersonalCheckIn(thread)) return skipped;
     const rawMessage = job.payload.systemEvent || job.payload.agentTurn || `[CronJob: ${job.name}]`;
     let context = '';
     let contextFile: string | null = null;
     let memory = '';
     try {
-        const review = !thread.isIncognito && defaultCheckIn(job.payload, threadId);
         const messages = databaseService.getActivePathMessages(threadId).filter(m => !review || (!isOthersWords(m) && !recalled?.excluded.has(m.id)));
         // A user-selected plan filter is a dispatch decision, not a prompt.
         // A quiet run should not even leave a conversation file behind.
-        if (gate && (!gate.enabled || !review || thread.metadata?.botId || checkInPlan(messages, recalled).reason !== 'ready')) return skipped;
+        if (gate && (!gate.enabled || !review || checkInPlan(messages, recalled).reason !== 'ready')) return skipped;
         const snapshot = writeConversationSnapshot(
             conversationSnapshotDir(),
             threadId,

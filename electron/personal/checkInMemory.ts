@@ -1,4 +1,11 @@
+import { isBotLaneThread } from '../bot-lane';
 import type { ConversationEntry } from '../conversationFile';
+import type { ChatThread } from '../database-sqlite';
+
+/** Apply the same privacy boundary at preview, recall and dispatch, even with Plans only off. */
+export function allowsPersonalCheckIn(thread: ChatThread): boolean {
+    return !thread.isIncognito && !thread.metadata?.botId && !isBotLaneThread(thread);
+}
 
 const DAY = 86_400_000;
 const PLAN =
