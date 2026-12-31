@@ -710,6 +710,7 @@ func (a *App) applyMarkdownTheme(p *theme.Palette) {
 		return
 	}
 	a.mdDark = p.Dark
+	a.md.CodeClick = a.codeClicks // copy_on_select.go
 	th := p.UI()
 	ct := editor.DefaultTheme(th)
 	tok := func(k editor.TokenKind, hex string, italic bool) {

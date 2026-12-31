@@ -28,6 +28,7 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 
 	"github.com/yetone/alma/desktop-native/internal/api"
+	"github.com/yetone/alma/desktop-native/internal/i18n"
 	"github.com/yetone/alma/desktop-native/internal/ledger"
 	"github.com/yetone/alma/desktop-native/internal/theme"
 )
@@ -555,7 +556,7 @@ func (a *App) fetchThreads() {
 				return
 			}
 			if err != nil {
-				a.showError("Couldn't load chats: " + err.Error())
+				a.showError(i18n.T("errors.loadChats", "Couldn't load chats: {{error}}", "error", err.Error()))
 				return
 			}
 			live := ts[:0:0]

@@ -467,6 +467,9 @@ func (a *App) threadRow(c *ui.Context, p *theme.Palette, t *api.Thread, collapse
 	case menuOpen || hovered:
 		row.Background(sbHoverFill(p))
 	}
+	if !renaming && !collapsed {
+		a.sbPairDropTarget(p, row, t) // sb_groups.go
+	}
 	fg := p.SidebarForeground
 	if active || sideActive {
 		fg = p.SidebarAccFg

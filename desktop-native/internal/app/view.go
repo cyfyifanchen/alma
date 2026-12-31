@@ -108,6 +108,7 @@ func (a *App) palette(c *ui.Context) *theme.Palette {
 // View builds the main window.
 func (a *App) View(c *ui.Context) {
 	a.looksBuilt(c) // idle_looks.go
+	c.CopyOnSelect(a.copiesOnSelect())
 	// The portrait theme.AlmaIcon draws follows Settings → App Icon however
 	// the setting arrived: this window, another, or another device.
 	if k, _ := a.settingAt("general.appIcon").(string); k != "" && k != theme.AppIconKey() {

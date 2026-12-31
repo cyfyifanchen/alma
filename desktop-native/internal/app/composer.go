@@ -381,10 +381,11 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
 				attDisabled := noModel || busy
 				tools := (m != nil || cur != "") && a.cmpSupportsTools(m) // m2: no model, no tools (ChatComposer supportsTools)
 				// The row reads left to right: + with all that can be added
-				// or set (composer_more.go: files, the project, goal, Tools &
-				// Skills, …), what is picked or on, then the model, how hard
+				// or set (composer_more.go: files, goal, Tools & Skills, …),
+				// the project and whether tools ask, then the model, how hard
 				// it thinks and how full the context is. (X: @LockUrLep: the
-				// paperclip, the project's folder and … were three buttons.)
+				// paperclip and … were two buttons, and the project and the
+				// permission mode were rows of the menu.)
 				var more ui.Element
 				if qc {
 					clip := ghostIcon{w: 29.3, radius: radiusMd, icon: iconSize, fg: p.MutedForeground, disabled: attDisabled}.build(c, p, luPaperclip, i18n.T("chat.attachFiles", "Attach files"))
@@ -392,13 +393,13 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
 						a.cmpPickFiles(key)
 					}
 				} else {
-					more = a.cmpMore(c, p, key, cmpMoreFor{home: home, tools: tools, project: tools && !sideDock, noFiles: attDisabled, disabled: busy})
+					more = a.cmpMore(c, p, key, cmpMoreFor{home: home, tools: tools, noFiles: attDisabled, disabled: busy})
 					if tools && !sideDock {
-						a.cmpWorkspace(c, p, key, busy, more)
+						a.cmpWorkspace(c, p, key, busy)
 					}
 					a.cmpGoalAction(c, p, key, cur, false, more) // held by the server until the turn ends
 					if tools {
-						a.cmpPermAction(c, p, key, showLabel, more) // composer_perm.go
+						a.cmpPermAction(c, p, key) // composer_perm.go
 					}
 				}
 				if tools && qc {

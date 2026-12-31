@@ -1326,7 +1326,7 @@ func (a *App) cmpCreateAndSend(text string, atts []*cmpAtt) {
 		a.update(func() {
 			a.cmp.submitting = false
 			if err != nil {
-				a.showError("Couldn't start the chat: " + err.Error()) // n1: cb04d19b
+				a.showError(i18n.T("errors.startChat", "Couldn't start the chat: {{error}}", "error", err.Error())) // n1: cb04d19b
 				a.draft[""] = text
 				a.cmp.atts[""] = append(atts, a.cmp.atts[""]...)
 				a.cmp.permPending = pm

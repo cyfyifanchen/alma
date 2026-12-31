@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"math"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -355,6 +356,17 @@ func sbProjChats(ws *api.Workspace) bool {
 	return ws != nil && ws.IsDefault && ws.RemoteHostID == nil && (ws.Name == "" || ws.Name == "Default")
 }
 
+// sbChatsGroup is the listed group the chats of no project are in: the
+// built-in Default project's, or their own without one.
+func (a *App) sbChatsGroup() string {
+	for i := range a.sb.proj.groups {
+		if g := &a.sb.proj.groups[i]; g.chats {
+			return g.id
+		}
+	}
+	return sbUncat
+}
+
 func sbWsName(ws *api.Workspace) string {
 	if ws.Name != "" {
 		return ws.Name
@@ -671,10 +683,8 @@ func (a *App) sbProjBuild() {
 			g.remote = ws.RemoteHostID != nil
 			g.proposal = sbHasProposal(ws)
 			if sbProjChats(ws) {
-				g.name, g.chats = i18n.T("sidebar.project.chats", "Chats"), true
+				g.name, g.chats = mvUncatLabel(), true
 			}
-		} else {
-			g.name = i18n.T("sidebar.project.uncategorized", "Uncategorized")
 		}
 		g.glyph, g.emoji = sbGlyph(ws, g.name)
 		idx[id] = len(groups)
@@ -766,17 +776,25 @@ func (a *App) sbProjBuild() {
 		}
 		group(ws.ID, ws)
 	}
+	// A chat in no project reads the same as one in the built-in Default
+	// project: they are the plain chats, under one Chats heading. The former
+	// had a heading of their own, Uncategorized, drawn as one more project
+	// (X: @LockUrLep).
+	if len(uncat) > 0 {
+		gi := slices.IndexFunc(groups, func(g sbProjGroup) bool { return g.chats })
+		if gi < 0 {
+			g := sbProjGroup{id: sbUncat, name: mvUncatLabel(), chats: true}
+			g.glyph, g.emoji = sbGlyph(nil, g.name)
+			gi, groups = len(groups), append(groups, g)
+		}
+		groups[gi].threads = append(groups[gi].threads, uncat...)
+	}
 	sort.SliceStable(groups, func(i, j int) bool {
 		if groups[i].chats != groups[j].chats {
 			return groups[j].chats // the plain chats after the projects
 		}
 		return strings.Compare(strings.ToLower(groups[i].name), strings.ToLower(groups[j].name)) < 0
 	})
-	if len(uncat) > 0 {
-		g := sbProjGroup{id: sbUncat, name: i18n.T("sidebar.project.uncategorized", "Uncategorized"), threads: uncat}
-		g.glyph = "U" // getWorkspaceGlyph(null), in every language
-		groups = append(groups, g)
-	}
 	for gi := range groups {
 		th := groups[gi].threads
 		if groups[gi].ws != nil { // n1: starred threads lead their project
@@ -790,6 +808,15 @@ func (a *App) sbProjBuild() {
 		rank := make(map[string]int, len(order))
 		for i, id := range order {
 			rank[id] = i
+		}
+		if i, ok := rank[sbUncat]; ok { // placed when the chats of no project were a group apart
+			for gi := range groups {
+				if id := groups[gi].id; groups[gi].chats && id != sbUncat {
+					if at, has := rank[id]; !has || i < at {
+						rank[id] = i
+					}
+				}
+			}
 		}
 		sort.SliceStable(groups, func(i, j int) bool {
 			ri, oki := rank[groups[i].id]
@@ -1026,7 +1053,7 @@ func (a *App) sbNewThreadIn(wsID string) {
 	s := &a.sb
 	gid := wsID
 	if gid == "" {
-		gid = sbUncat
+		gid = a.sbChatsGroup()
 	}
 	if s.projCollapsed[gid] {
 		a.sbProjToggle(gid)
@@ -1043,7 +1070,7 @@ func (a *App) sbNewThreadIn(wsID string) {
 		t, err := c.CreateThread(a.ctx, body)
 		a.update(func() {
 			if err != nil {
-				a.showError("Couldn't create chat: " + err.Error())
+				a.showError(i18n.T("errors.createChat", "Couldn't create chat: {{error}}", "error", err.Error()))
 				return
 			}
 			a.mergeThreadMeta(*t)
@@ -1281,7 +1308,7 @@ func (a *App) sbWsDisplayName(id *string) string {
 			return sbWsName(ws)
 		}
 	}
-	return i18n.T("sidebar.project.uncategorized", "Uncategorized")
+	return mvUncatLabel()
 }
 
 // sbPinnedRow is a pinned thread: the title over its project's name.

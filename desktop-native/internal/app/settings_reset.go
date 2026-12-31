@@ -35,6 +35,8 @@ func init() {
 		"tts.autoReadReplies":                  false,
 		"tts.readNotifications":                false,
 		"chat.openLinksInApp":                  false, // off unless true: a click opens the system browser
+		"chat.copyOnSelect":                    false, // copy_on_select.go
+		"chat.clickCodeToCopy":                 false,
 		"chat.browserAutoPip":                  true,  // on unless false
 		"chat.browserPipAboveApps":             false, // bp_pip_level.go: off unless true
 		"chat.autoSettleDays":                  0.0,
@@ -73,7 +75,7 @@ var settingsResetPaths = map[string][]string{
 	},
 	"chat": {
 		"chat.streamResponse", "chat.enableMarkdown", "chat.showTokenUsage", "ui.toolCardDefaultExpand", "chat.autoCollapseReasoning",
-		"chat.autoSuggestions.enabled", "chat.showNewChatSuggestions", "chat.incognitoByDefault", "chat.openLinksInApp", "chat.defaultToolSelection", "chat.defaultSkillSelection",
+		"chat.autoSuggestions.enabled", "chat.showNewChatSuggestions", "chat.incognitoByDefault", "chat.openLinksInApp", "chat.copyOnSelect", "chat.clickCodeToCopy", "chat.defaultToolSelection", "chat.defaultSkillSelection",
 		"chat.soundEffects.enabled", "chat.soundEffects.synthPreset", "chat.soundEffects.volume",
 		"chat.autoCompact.enabled", "chat.autoCompact.threshold", "chat.autoCompact.keepRecentMessages",
 		"chat.autoCompact.summaryModel", "chat.autoSettleDays", "chat.autoArchiveInactiveDays",

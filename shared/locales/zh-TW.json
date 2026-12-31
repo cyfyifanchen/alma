@@ -1,5 +1,7 @@
 {
     "tray": {
+        "digestTitle": "活動摘要",
+        "digestMessage": "最近活動",
         "showApp": "顯示 Alma",
         "quickChat": "快速對話",
         "activityRecorder": "活動記錄器",
@@ -200,6 +202,10 @@
         "noModelsEnabled": "請先啟用至少一個模型再測試連線"
     },
     "chat": {
+        "outputLarge": "⚠ 輸出較大：{{size}}",
+        "outputShowAll": "顯示完整輸出（可能較慢）",
+        "diffPreviewOff": "行，已在設定中關閉差異預覽",
+        "quickEmpty": "開始對話…",
         "goalStrip": {
             "goalActive": "進行中的目標",
             "goalPaused": "已暫停的目標",
@@ -1845,6 +1851,8 @@
             },
             "incognitoByDefault": "新對話預設無痕",
             "openLinksInApp": "在內建瀏覽器開啟連結",
+            "copyOnSelect": "選取即複製",
+            "clickCodeToCopy": "按一下行內程式碼即複製",
             "browserAutoPip": "AI 操作瀏覽器時彈出懸浮小窗",
             "browserAutoPipDesc": "僅在瀏覽器面板不在眼前時",
             "browserPipAboveApps": "畫中畫浮在其他應用程式之上",
@@ -3440,6 +3448,7 @@
             "runCommandCodeLoginHint": "填 Command Code 的 API Key；或留空，在終端執行一次 `cmd login` 登入（npm install -g command-code）。Alma 啟動 `commandcode acp` 時會把 Key 作為 COMMAND_CODE_API_KEY 傳入，沒填就複用該登入。",
             "runDshLoginHint": "填 DeepSeek 的 API Key；或留空，用 `dsh web` 開啟它的 設定 → Models 登入一次（npm install -g @deepseek-ai/dsh，需要 Node 24.9+）。Alma 啟動 `dsh --profile acp` 時會把 Key 作為 DEEPSEEK_API_KEY 傳入，沒填就複用該登入。DeepSeek Harness 目前是開發者預覽版。",
             "runCursorLoginHint": "在上面填 Cursor API Key；或者安裝 Cursor CLI（curl https://cursor.com/install -fsS | bash），在終端執行一次 `cursor-agent login`。Alma 啟動的 `cursor-agent acp` 會用這個 Key 或登入，以及你的 Cursor 方案。",
+            "runCodeBuddyLoginHint": "在上面填 CodeBuddy API Key；或者安裝 CodeBuddy（npm install -g @tencent-ai/codebuddy-code），在終端執行一次 `codebuddy` 並登入。Alma 啟動的 `codebuddy --acp` 會用這個 Key 或登入。中國版的 Key 還要在環境變數裡加上 CODEBUDDY_INTERNET_ENVIRONMENT=internal。",
             "agyTermsCaveat": "Google FAQ 宣告透過第三方工具使用 Antigravity 可能違反其服務條款，請自行承擔風險。",
             "noCompatibleProvidersAnthropic": "未設定相容的供應商。請先新增任一供應商（Anthropic、OpenAI、DeepSeek、OpenRouter 等）。",
             "modelMapping": "模型對應",
@@ -3590,6 +3599,7 @@
                 "commandCodeAcp": "在這台電腦上執行 Command Code",
                 "deepseekHarnessAcp": "在這台電腦上執行 DeepSeek Harness",
                 "cursorAcp": "在這台電腦上執行 Cursor CLI",
+                "codebuddyAcp": "在這台電腦上執行 CodeBuddy",
                 "codexAcp": "在這台電腦上執行 Codex CLI",
                 "piAcp": "透過 pi-acp 在這台電腦上執行 pi（`npm i -g pi-acp`）",
                 "ollama": "在這台電腦上執行開源模型",
@@ -3658,6 +3668,8 @@
         },
         "chatShort": {
             "openLinks": "Cmd/Ctrl+點選仍用系統瀏覽器開啟",
+            "copyOnSelect": "在對話與終端機中選取文字，放開滑鼠就會複製",
+            "clickCodeToCopy": "Cmd/Ctrl+點選則開啟對應的檔案或連結",
             "singleDollar": "像 $x = y$ 這樣的行內公式",
             "infographic": "鼓勵 AI 生成視覺化圖表",
             "companion": "對話裡的情緒、疲勞、自拍和性格成長",
@@ -3908,6 +3920,7 @@
         }
     },
     "common": {
+        "open": "開啟",
         "showSecret": "顯示",
         "hideSecret": "隱藏",
         "ok": "確定",
@@ -4292,6 +4305,11 @@
         "exitFullscreen": "退出全螢幕"
     },
     "errors": {
+        "loadChats": "無法載入對話：{{error}}",
+        "createChat": "無法建立對話：{{error}}",
+        "startChat": "無法開始對話：{{error}}",
+        "imageFailed": "圖片載入失敗",
+        "mediaFailed": "載入失敗：{{url}}",
         "failedToCreateThread": "建立對話失敗",
         "failedToLoadModels": "載入模型失敗",
         "failedToOpenSettings": "開啟設定失敗",
@@ -4570,6 +4588,7 @@
         }
     },
     "fileExplorer": {
+        "loadFailed": "無法載入專案檔案。",
         "dropTooMany": "一次上傳的檔案太多（最多 {{count}} 個）",
         "dropTooBig": "{{name}} 超過 100 MB",
         "contextMenu": {
@@ -5255,6 +5274,7 @@
         "followingThread": "正在跟隨對話"
     },
     "infographic": {
+        "hint": "捲動縮放 • 拖曳平移 • 按 Esc 關閉",
         "zoomIn": "放大",
         "zoomOut": "縮小",
         "resetZoom": "重設縮放",
@@ -5299,6 +5319,11 @@
         "title": "工具執行"
     },
     "goalLoop": {
+        "conditionPlaceholder": "npm test 全部通過，且 lint 沒有錯誤",
+        "conditionHint": "每輪結束後由另一個模型檢查。請寫明在對話中能看到的依據。",
+        "schedulePlaceholder": "5m 檢查部署是否完成",
+        "scheduleHint": "開頭寫間隔：5m、2h、1d（分鐘、小時、天）。7 天後自動停止。",
+        "start": "開始",
         "repeatSchedule": "按計畫重複",
         "untilCondition": "持續工作直到滿足條件",
         "keepWorking": "讓此工作階段持續工作",
@@ -5338,6 +5363,13 @@
         "noProject": "請先開啟一個專案裡的對話"
     },
     "artifactsUi": {
+        "slides": "投影片",
+        "failedLoadPresentation": "無法載入簡報：{{error}}",
+        "preparingPresentation": "正在準備簡報…",
+        "pageOf": "第 {{page}} / {{total}} 頁",
+        "freeformSelect": "自由框選",
+        "slideEditHint": "點選畫布選取元素，或拖選任意區域，讓 Alma 精確修改。",
+        "rebuildView": "重建瀏覽器檢視",
         "outline": "目錄",
         "dockFill": "鋪滿視窗",
         "dockRestore": "還原",
@@ -6046,6 +6078,8 @@
         "failed": "{{label}}語音下載失敗"
     },
     "team": {
+        "channelArchivedNote": "這個頻道已封存，無法再傳送訊息。",
+        "channelReopen": "重新開啟",
         "common": {
             "join": "加入",
             "startHosting": "開始託管",
@@ -7259,6 +7293,7 @@
         "noWorkspace": "這個對話沒有可搜尋的工作區"
     },
     "browser": {
+        "forgetPage": "從歷史記錄中移除",
         "inspect": "檢查",
         "loadFailed": "無法開啟此頁面",
         "loadFailedUnknown": "頁面沒有載入出來。",

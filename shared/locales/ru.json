@@ -1,5 +1,7 @@
 {
     "tray": {
+        "digestTitle": "Сводка активности",
+        "digestMessage": "Недавняя активность",
         "showApp": "Показать Alma",
         "quickChat": "Быстрый чат",
         "activityRecorder": "Запись активности",
@@ -200,6 +202,10 @@
         "noModelsEnabled": "Включите хотя бы одну модель, прежде чем проверять подключение"
     },
     "chat": {
+        "outputLarge": "⚠ Большой вывод: {{size}}",
+        "outputShowAll": "Показать весь вывод (может быть медленно)",
+        "diffPreviewOff": "строк — просмотр изменений выключен в настройках",
+        "quickEmpty": "Начните беседу…",
         "noModel": "Нет доступной модели",
         "openSettings": "Открыть настройки",
         "goalStrip": {
@@ -1909,6 +1915,8 @@
             },
             "incognitoByDefault": "Начинать новые чаты в инкогнито",
             "openLinksInApp": "Открывать ссылки во встроенном браузере",
+            "copyOnSelect": "Копировать текст при выделении",
+            "clickCodeToCopy": "Копировать код в строке по клику",
             "browserAutoPip": "Плавающее окно браузера, пока им управляет ИИ",
             "browserAutoPipDesc": "Только когда панель браузера не видна",
             "browserPipAboveApps": "Держать картинку в картинке поверх других приложений",
@@ -3500,6 +3508,7 @@
             "runCommandCodeLoginHint": "Вставьте API-ключ Command Code или оставьте поле пустым и один раз выполните `cmd login` в терминале (npm install -g command-code). Alma запускает `commandcode acp` с ключом в COMMAND_CODE_API_KEY, а без ключа — с этим входом.",
             "runDshLoginHint": "Вставьте API-ключ DeepSeek или оставьте поле пустым и один раз войдите через `dsh web` → Настройки → Модели (npm install -g @deepseek-ai/dsh; Node 24.9+). Alma запускает `dsh --profile acp` с ключом в DEEPSEEK_API_KEY, а без ключа — с этим входом. DeepSeek Harness — предварительная версия для разработчиков.",
             "runCursorLoginHint": "Вставьте API-ключ Cursor выше или установите Cursor CLI (curl https://cursor.com/install -fsS | bash) и один раз выполните `cursor-agent login` в терминале. Alma запускает `cursor-agent acp` с этим ключом или входом и вашим тарифом Cursor.",
+            "runCodeBuddyLoginHint": "Вставьте API-ключ CodeBuddy выше или установите CodeBuddy (npm install -g @tencent-ai/codebuddy-code), один раз запустите `codebuddy` в терминале и войдите. Alma запускает `codebuddy --acp` с этим ключом или входом. Для ключа китайской версии добавьте в переменные окружения CODEBUDDY_INTERNET_ENVIRONMENT=internal.",
             "agyTermsCaveat": "В FAQ Google указано, что использование Antigravity через сторонние инструменты может нарушать её Условия обслуживания. Пользуйтесь на свой риск.",
             "noCompatibleProvidersAnthropic": "Совместимых провайдеров не настроено. Сначала добавьте любого провайдера (Anthropic, OpenAI, DeepSeek, OpenRouter и т. д.).",
             "modelMapping": "Сопоставление моделей",
@@ -3650,6 +3659,7 @@
                 "commandCodeAcp": "Запускает Command Code на этом компьютере",
                 "deepseekHarnessAcp": "Запускает DeepSeek Harness на этом компьютере",
                 "cursorAcp": "Запускает Cursor CLI на этом компьютере",
+                "codebuddyAcp": "Запускает CodeBuddy на этом компьютере",
                 "codexAcp": "Запускает Codex CLI на этом компьютере",
                 "piAcp": "Запускает pi на этом компьютере через pi-acp (`npm i -g pi-acp`)",
                 "ollama": "Открытые модели, работающие на этом компьютере",
@@ -3718,6 +3728,8 @@
         },
         "chatShort": {
             "openLinks": "Cmd/Ctrl+клик по-прежнему открывает системный браузер",
+            "copyOnSelect": "В чатах и терминалах выделенное копируется, когда вы отпускаете кнопку мыши",
+            "clickCodeToCopy": "Cmd/Ctrl+клик открывает файл или ссылку",
             "singleDollar": "Встроенная математика вроде $x = y$",
             "infographic": "Побуждать ИИ рисовать схемы и графику",
             "companion": "Эмоции, усталость, селфи и рост личности в чатах",
@@ -3982,6 +3994,7 @@
         }
     },
     "common": {
+        "open": "Открыть",
         "showSecret": "Показать",
         "hideSecret": "Скрыть",
         "ok": "ОК",
@@ -4354,6 +4367,11 @@
         "exitFullscreen": "Выйти из полноэкранного режима"
     },
     "errors": {
+        "loadChats": "Не удалось загрузить беседы: {{error}}",
+        "createChat": "Не удалось создать беседу: {{error}}",
+        "startChat": "Не удалось начать беседу: {{error}}",
+        "imageFailed": "Не удалось загрузить изображение",
+        "mediaFailed": "Не удалось загрузить: {{url}}",
         "failedToCreateThread": "Не удалось создать беседу",
         "failedToLoadModels": "Не удалось загрузить модели",
         "failedToOpenSettings": "Не удалось открыть настройки",
@@ -4632,6 +4650,7 @@
         }
     },
     "fileExplorer": {
+        "loadFailed": "Не удалось загрузить файлы проекта.",
         "dropTooMany": "Слишком много файлов за раз (не больше {{count}})",
         "dropTooBig": "{{name}} больше 100 МБ",
         "contextMenu": {
@@ -5334,6 +5353,7 @@
         "toolsUsed_many": "использовано {{count}} инструментов"
     },
     "infographic": {
+        "hint": "Прокрутка — масштаб • Перетаскивание — сдвиг • Esc — закрыть",
         "zoomIn": "Приблизить",
         "zoomOut": "Отдалить",
         "resetZoom": "Сбросить масштаб",
@@ -5378,6 +5398,11 @@
         "title": "Запуски инструментов"
     },
     "goalLoop": {
+        "conditionPlaceholder": "npm test проходит, и lint не находит ошибок",
+        "conditionHint": "После каждого хода проверяет отдельная модель. Укажите признаки, которые видны в беседе.",
+        "schedulePlaceholder": "5m проверить, завершилось ли развёртывание",
+        "scheduleHint": "Начните с интервала: 5m, 2h, 1d (минуты, часы, дни). Остановится через 7 дней.",
+        "start": "Начать",
         "repeatSchedule": "Повторять по расписанию",
         "untilCondition": "Работать, пока не выполнится условие",
         "keepWorking": "Продолжать работу в этой беседе",
@@ -5417,6 +5442,13 @@
         "noProject": "Сначала откройте чат в проекте"
     },
     "artifactsUi": {
+        "slides": "Слайды",
+        "failedLoadPresentation": "Не удалось загрузить презентацию: {{error}}",
+        "preparingPresentation": "Подготовка презентации…",
+        "pageOf": "Стр. {{page}} / {{total}}",
+        "freeformSelect": "Свободное выделение",
+        "slideEditHint": "Нажмите на холст, чтобы выбрать элемент, или выделите область, чтобы попросить Alma о точной правке.",
+        "rebuildView": "Пересоздать окно браузера",
         "outline": "Оглавление",
         "dockFill": "Заполнить окно",
         "dockRestore": "Восстановить",
@@ -6135,6 +6167,8 @@
         "failed": "Не удалось скачать голос {{label}}"
     },
     "team": {
+        "channelArchivedNote": "Канал в архиве — писать в него нельзя.",
+        "channelReopen": "Открыть снова",
         "common": {
             "join": "Присоединиться",
             "startHosting": "Запустить хостинг",
@@ -7455,6 +7489,7 @@
         "noWorkspace": "У этого чата нет рабочей области для поиска"
     },
     "browser": {
+        "forgetPage": "Удалить из истории",
         "inspect": "Инспектировать",
         "loadFailed": "Не удаётся открыть эту страницу",
         "loadFailedUnknown": "Страница не загрузилась.",

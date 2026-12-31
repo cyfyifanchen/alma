@@ -5316,6 +5316,12 @@ export class APIServer {
                     this.deniedAcpToolCallIds.set(threadId, new Set());
                 }
                 this.deniedAcpToolCallIds.get(threadId)!.add(toolCallId);
+                // The running stream saves its own copy of the step, which would end as
+                // "no result was recorded" when the agent says nothing more of it.
+                recordSideChannelToolResult(toolCallId, {
+                    output: `Permission denied (${typeof output === 'string' ? output : 'Permission denied'})`,
+                    isError: true,
+                });
             }
 
             // The running stream rewrites the stored row from its own copy of the
@@ -13553,7 +13559,12 @@ Write it in the same language as the user's message (or the agent's reply if the
                                   ? `Command "${provider.acpCommand}" not found. Please install it first.`
                                   : `Failed to discover ACP models: ${errorMessage}`,
                             details:
-                                isCommandNotFound || isTimeout ? `Run: ${installCmd}` : 'Make sure the ACP command is installed and accessible in your PATH',
+                                isCommandNotFound || isTimeout
+                                    ? `Run: ${installCmd}`
+                                    : // The agent started and said so: it is installed, only not signed in.
+                                      errorMessage.includes('Authentication required')
+                                      ? `Sign in to "${command}" in a terminal, or enter its API key here`
+                                      : 'Make sure the ACP command is installed and accessible in your PATH',
                         });
                     }
                     break;

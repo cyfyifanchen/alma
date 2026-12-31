@@ -500,7 +500,7 @@ func shgRowText(t *testing.T, tt *ui.Tester, head, title string, want float32) {
 
 var shgModes = map[string][]shgWant{
 	"smart":   {{name: "Bots", end: "Manage"}, {name: "Rooms"}, {name: "Pinned"}, {name: "Web work", end: "2"}, {name: "Misc tasks", end: "1"}, {name: "Uncategorized", end: "2"}},
-	"project": {{name: "Bots", end: "Manage"}, {name: "Rooms"}, {name: "Pinned"}, {name: "Harbor"}, {name: "Lantern"}, {name: "Uncategorized"}},
+	"project": {{name: "Bots", end: "Manage"}, {name: "Rooms"}, {name: "Pinned"}, {name: "Harbor"}, {name: "Lantern"}, {name: "Chats"}},
 	"gtd":     {{name: "Bots", end: "Manage"}, {name: "Rooms"}, {name: "Favorites", end: "1"}, {name: "Inbox", end: "4"}, {name: "In Progress", end: "1"}, {name: "Weekend", end: "1"}},
 	"simple":  {{name: "Bots", end: "Manage"}, {name: "Rooms"}, {name: "Working", end: "1"}, {name: "Web shop", end: "2", bare: true}},
 }

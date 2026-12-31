@@ -1,5 +1,7 @@
 {
     "tray": {
+        "digestTitle": "Activity Digest",
+        "digestMessage": "Recent activity",
         "showApp": "Show Alma",
         "quickChat": "Quick Chat",
         "activityRecorder": "Activity Recorder",
@@ -200,6 +202,10 @@
         "noModelsEnabled": "Please enable at least one model before testing the connection"
     },
     "chat": {
+        "outputLarge": "⚠ Large output: {{size}}",
+        "outputShowAll": "Show full output (may be slow)",
+        "diffPreviewOff": "lines — diff preview disabled in Settings",
+        "quickEmpty": "Start a conversation...",
         "noModel": "No model is available",
         "openSettings": "Open Settings",
         "goalStrip": {
@@ -1911,6 +1917,8 @@
             },
             "incognitoByDefault": "Start new chats in incognito",
             "openLinksInApp": "Open links in the built-in browser",
+            "copyOnSelect": "Copy text as you select it",
+            "clickCodeToCopy": "Click inline code to copy it",
             "browserAutoPip": "Show a floating browser while the AI uses it",
             "browserAutoPipDesc": "Only while the browser panel is out of view",
             "browserPipAboveApps": "Keep picture-in-picture above other apps",
@@ -3506,6 +3514,7 @@
             "runCommandCodeLoginHint": "Paste a Command Code API key, or leave it empty and run `cmd login` once in a terminal (npm install -g command-code). Alma runs `commandcode acp` with the key as COMMAND_CODE_API_KEY, else with that login.",
             "runDshLoginHint": "Paste a DeepSeek API key, or leave it empty and sign in once with `dsh web` → Settings → Models (npm install -g @deepseek-ai/dsh; Node 24.9+). Alma runs `dsh --profile acp` with the key as DEEPSEEK_API_KEY, else with that sign-in. DeepSeek Harness is a developer preview.",
             "runCursorLoginHint": "Paste a Cursor API key above, or install the Cursor CLI (curl https://cursor.com/install -fsS | bash) and run `cursor-agent login` once in a terminal. Alma runs `cursor-agent acp` with that key or login and your Cursor plan.",
+            "runCodeBuddyLoginHint": "Paste a CodeBuddy API key above, or install CodeBuddy (npm install -g @tencent-ai/codebuddy-code), run `codebuddy` once in a terminal and sign in. Alma runs `codebuddy --acp` with that key or login. A key from the China edition also needs CODEBUDDY_INTERNET_ENVIRONMENT=internal under environment variables.",
             "agyTermsCaveat": "Google's FAQ states that driving Antigravity through third-party tools may violate its Terms of Service. Use at your own risk.",
             "noCompatibleProvidersAnthropic": "No compatible providers configured. Add any provider (Anthropic, OpenAI, DeepSeek, OpenRouter, etc.) first.",
             "modelMapping": "Model mapping",
@@ -3656,6 +3665,7 @@
                 "commandCodeAcp": "Runs Command Code on this computer",
                 "deepseekHarnessAcp": "Runs DeepSeek Harness on this computer",
                 "cursorAcp": "Runs Cursor CLI on this computer",
+                "codebuddyAcp": "Runs CodeBuddy on this computer",
                 "codexAcp": "Runs Codex CLI on this computer",
                 "piAcp": "Runs pi on this computer, through pi-acp (`npm i -g pi-acp`)",
                 "ollama": "Open models that run on this computer",
@@ -3724,6 +3734,8 @@
         },
         "chatShort": {
             "openLinks": "Cmd/Ctrl+click still opens the system browser",
+            "copyOnSelect": "In chats and terminals, letting go of the mouse copies the selection",
+            "clickCodeToCopy": "Cmd/Ctrl+click opens the file or link instead",
             "singleDollar": "Inline math like $x = y$",
             "infographic": "Encourage the AI to draw visualizations",
             "companion": "Emotions, fatigue, selfies and personality growth in chats",
@@ -3977,6 +3989,7 @@
         }
     },
     "common": {
+        "open": "Open",
         "showSecret": "Show",
         "hideSecret": "Hide",
         "ok": "OK",
@@ -4364,6 +4377,11 @@
         "exitFullscreen": "Exit Full Screen"
     },
     "errors": {
+        "loadChats": "Couldn't load chats: {{error}}",
+        "createChat": "Couldn't create chat: {{error}}",
+        "startChat": "Couldn't start the chat: {{error}}",
+        "imageFailed": "Failed to load image",
+        "mediaFailed": "Failed to load: {{url}}",
         "failedToCreateThread": "Failed to create thread",
         "failedToLoadModels": "Failed to load models",
         "failedToOpenSettings": "Failed to open settings",
@@ -4642,6 +4660,7 @@
         }
     },
     "fileExplorer": {
+        "loadFailed": "Couldn't load workspace files.",
         "dropTooMany": "Too many files to upload at once (at most {{count}})",
         "dropTooBig": "{{name}} is over 100 MB",
         "contextMenu": {
@@ -5328,6 +5347,7 @@
         "followingThread": "Following the thread"
     },
     "infographic": {
+        "hint": "Scroll to zoom • Drag to pan • Press Esc to close",
         "zoomIn": "Zoom in",
         "zoomOut": "Zoom out",
         "resetZoom": "Reset zoom",
@@ -5372,6 +5392,11 @@
         "title": "Tool Runs"
     },
     "goalLoop": {
+        "conditionPlaceholder": "npm test exits 0 and lint is clean",
+        "conditionHint": "Checked after every turn by a separate model. Name evidence it can see in the conversation.",
+        "schedulePlaceholder": "5m check whether the deploy finished",
+        "scheduleHint": "Lead with an interval — 5m, 2h, 1d. Stops after 7 days.",
+        "start": "Start",
         "repeatSchedule": "Repeat on a schedule",
         "untilCondition": "Work until a condition holds",
         "keepWorking": "Keep this thread working",
@@ -5411,6 +5436,13 @@
         "noProject": "Open a chat in a project first"
     },
     "artifactsUi": {
+        "slides": "Slides",
+        "failedLoadPresentation": "Failed to load presentation: {{error}}",
+        "preparingPresentation": "Preparing presentation…",
+        "pageOf": "Page {{page}} / {{total}}",
+        "freeformSelect": "Freeform select",
+        "slideEditHint": "Click the canvas to select an element, or drag any area to ask Alma for a precise change.",
+        "rebuildView": "Rebuild browser view",
         "outline": "Outline",
         "dockFill": "Fill the window",
         "dockRestore": "Restore",
@@ -6127,6 +6159,8 @@
         "failed": "{{label}} voice download failed"
     },
     "team": {
+        "channelArchivedNote": "This channel is archived — nobody can post here.",
+        "channelReopen": "Reopen",
         "common": {
             "join": "Join",
             "startHosting": "Start hosting",
@@ -7403,6 +7437,7 @@
         "noWorkspace": "This chat has no workspace to search"
     },
     "browser": {
+        "forgetPage": "Remove from history",
         "inspect": "Inspect",
         "loadFailed": "Can't open this page",
         "loadFailedUnknown": "The page didn't load.",

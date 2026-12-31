@@ -6,6 +6,7 @@ package app
 // hairlines (├ / └), context menu, and drag-and-drop drop targets.
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -186,13 +187,54 @@ func (a *App) sbDissolveThreadGroup(groupID string) {
 	if groupID == "" {
 		return
 	}
+	a.sbSetThreadGroup(a.sbGroupIDs(groupID), nil)
+}
+
+// sbGroupIDs is every chat of a group, the ones its header doesn't list
+// (archived, filtered out) too.
+func (a *App) sbGroupIDs(groupID string) []string {
 	var ids []string
 	for i := range a.threads {
 		if g := sbGroupOf(&a.threads[i]); g != nil && g.ID == groupID {
 			ids = append(ids, a.threads[i].ID)
 		}
 	}
-	a.sbSetThreadGroup(ids, nil)
+	return ids
+}
+
+// sbGroupBusy reports whether a chat of the group is mid-turn, when its
+// folder can't change (mvBusy).
+func (a *App) sbGroupBusy(groupID string) bool {
+	return slices.ContainsFunc(a.sbGroupIDs(groupID), func(id string) bool { return a.generating[id] })
+}
+
+// sbGroupToProject asks for a folder, makes it a project with the group's
+// name and moves the group's chats there. The project holds them together
+// from then on, so the group goes; a chat that couldn't move stays in it.
+func (a *App) sbGroupToProject(g sbThreadGroup) {
+	if a.client == nil || a.sbGroupBusy(g.ID) {
+		return
+	}
+	ux41Pick(a, "", func(path string) {
+		go a.sbGroupToProjectAt(g, path)
+	}, nil)
+}
+
+// sbGroupToProjectAt is sbGroupToProject with the folder picked, off the UI
+// thread.
+func (a *App) sbGroupToProjectAt(g sbThreadGroup, path string) {
+	a.update(func() {
+		ids := a.sbGroupIDs(g.ID)
+		if len(ids) == 0 {
+			return
+		}
+		go a.mvCreateAndMove(ids, path, g.Name, func(wsID string) {
+			a.sbSetThreadGroup(slices.DeleteFunc(ids, func(id string) bool {
+				t := a.threadByID(id)
+				return t == nil || a.mvCurrent(t) != wsID
+			}), nil)
+		})
+	})
 }
 
 // sbNewThreadInGroup creates a new Alma thread already belonging to g.
@@ -215,7 +257,7 @@ func (a *App) sbNewThreadInGroup(g sbThreadGroup, wsID string) {
 		t, err := c.CreateThread(a.ctx, body)
 		a.update(func() {
 			if err != nil {
-				a.showError("Couldn't create chat: " + err.Error())
+				a.showError(i18n.T("errors.createChat", "Couldn't create chat: {{error}}", "error", err.Error()))
 				return
 			}
 			a.mergeThreadMeta(*t)
@@ -527,6 +569,48 @@ func (a *App) sbGroupDropTarget(p *theme.Palette, el ui.Element, g sbThreadGroup
 	}
 }
 
+// sbPairDropTarget makes an ungrouped row of the Simple list take another
+// chat dropped on it: the two start a group, named after the one that was
+// already there until a better name is typed (X: @LockUrLep).
+func (a *App) sbPairDropTarget(p *theme.Palette, row ui.Element, t *api.Thread) {
+	if !a.sbPairs(t) {
+		return
+	}
+	id := t.ID
+	pairs := func(d cvSplitDrag) bool {
+		return !d.NewThread && d.ThreadID != id && a.sbCanGroup(a.threadByID(d.ThreadID))
+	}
+	if d, ok := ui.Drop[cvSplitDrag](row); ok && pairs(d) {
+		a.sbOpenGroupDialog("new", []string{id, d.ThreadID}, sbThreadGroup{})
+		a.sb.groupDlg.text = herdr.CleanThreadGroupName(sbTitle(t))
+		return
+	}
+	if d, over := ui.DragOver[cvSplitDrag](row); over && pairs(d) {
+		row.Background(p.Primary.Alpha(0.12)).Border(1, p.Primary.Alpha(0.5))
+	}
+}
+
+// sbCanGroup is whether t's menu offers Group: the personal chat and the
+// scheduled ones stay out.
+func (a *App) sbCanGroup(t *api.Thread) bool {
+	return t != nil && !a.persThread(t.ID) && !sbIsCron(t)
+}
+
+// sbPairs is whether a chat dropped on t's row starts a group with it. A
+// row in a group takes it into that group (sbGroupDropTarget), and one
+// nested under a Lead or a Legion has its place from there.
+func (a *App) sbPairs(t *api.Thread) bool {
+	switch a.sidebarMode {
+	case "project", "gtd", "smart":
+		return false
+	}
+	if a.selectMode || !a.sbCanGroup(t) || sbGroupOf(t) != nil || a.leadNestDepth(t.ID) > 0 {
+		return false
+	}
+	_, leaf := a.lgLeafOf(t.ID)
+	return !leaf
+}
+
 // sbThreadGroupHeader renders the collapsible heading row for an Alma Thread Group.
 func (a *App) sbThreadGroupHeader(c *ui.Context, p *theme.Palette, key string, g sbThreadGroup, memberIdxs []int, wsID string) {
 	s := &a.sb
@@ -680,6 +764,16 @@ func (a *App) sbGroupMenuView(c *ui.Context, p *theme.Palette) {
 				closeMenu()
 			}
 			if len(m.members) > 0 {
+				toProj := i18n.T("sidebar.contextMenu.turnIntoProject", "Turn into project")
+				if a.sbGroupBusy(m.group.ID) { // dimmed, as a chat's Move to project; a click says why
+					if sbMenuItem(c, p, "g-toproj", luFolderInput, p.MutedForeground, toProj, p.MutedForeground, nil).Opacity(.6).Cursor(ui.CursorNotAllowed).Clicked() && open {
+						a.showToast(mvBusyLabel())
+						closeMenu()
+					}
+				} else if sbMenuItem(c, p, "g-toproj", luFolderInput, p.Foreground, toProj, p.Foreground, nil).Clicked() && open {
+					a.sbGroupToProject(m.group)
+					closeMenu()
+				}
 				if sbMenuItem(c, p, "g-archive", sbIArchive, p.Foreground, i18n.T("sidebar.groups.archiveGroup", "Archive group"), p.Foreground, nil).Clicked() && open {
 					a.ux38ArchiveMany(m.members)
 					closeMenu()

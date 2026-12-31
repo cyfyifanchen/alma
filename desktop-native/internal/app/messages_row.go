@@ -150,7 +150,7 @@ func (a *App) msgMarkdown(p *theme.Palette) *msgUIState {
 // cache its own (Options holds a sync.Map, which must not be copied).
 func msgCopyOptions(dst, src *markdown.Options) {
 	dst.Theme, dst.Extensions, dst.OnLink = src.Theme, src.Extensions, src.OnLink
-	dst.OnLinkClick = src.OnLinkClick
+	dst.OnLinkClick, dst.CodeClick = src.OnLinkClick, src.CodeClick
 	dst.LoadImage, dst.CodeBlock, dst.Code, dst.WrapCode = src.LoadImage, src.CodeBlock, src.Code, src.WrapCode
 	dst.Math, dst.InlineMath, dst.HTML, dst.Block, dst.Overlay = src.Math, src.InlineMath, src.HTML, src.Block, src.Overlay
 	dst.Reveal, dst.ShareSelection = src.Reveal, src.ShareSelection

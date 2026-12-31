@@ -73,7 +73,7 @@ func (a *App) ux38Groups(list []*api.Thread) []ux38Group {
 	var uncat []*api.Thread
 	for _, t := range list {
 		ws := a.threadProjectWS(t.ID)
-		if ws == nil {
+		if ws == nil || sbProjChats(ws) { // the plain chats, under one heading as in the sidebar
 			uncat = append(uncat, t)
 			continue
 		}
@@ -86,7 +86,7 @@ func (a *App) ux38Groups(list []*api.Thread) []ux38Group {
 		out[i].threads = append(out[i].threads, t)
 	}
 	if len(uncat) > 0 {
-		out = append(out, ux38Group{id: sbUncat, name: i18n.T("sidebar.project.uncategorized", "Uncategorized"), threads: uncat})
+		out = append(out, ux38Group{id: sbUncat, name: mvUncatLabel(), threads: uncat})
 	}
 	return out
 }
@@ -257,9 +257,14 @@ func (a *App) ux38ArchiveSelected(ids []string) {
 func (a *App) ux38ProjectThreads(wsID string) []string {
 	var out []string
 	held := a.ux38Held()
+	// The built-in Default project's heading, Chats, holds the chats of no
+	// project too.
+	loose, scope := sbProjChats(a.sbWorkspace(wsID)), a.ux39ScopeKey()
 	for i := range a.threads {
 		t := &a.threads[i]
-		if t.WorkspaceID == nil || *t.WorkspaceID != wsID || hiddenFromThreadList(*t) ||
+		in := t.WorkspaceID != nil && *t.WorkspaceID == wsID ||
+			loose && a.threadProjectWS(t.ID) == nil && !a.ux39Out(t, scope)
+		if !in || hiddenFromThreadList(*t) ||
 			bgRunTucked(t) || !a.ux38CanArchiveBut(t, held) {
 			continue
 		}
