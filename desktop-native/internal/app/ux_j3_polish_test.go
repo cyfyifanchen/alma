@@ -14,12 +14,21 @@ import (
 func TestVbLaunchGlassPreference(t *testing.T) {
 	prev := vbGlassOn
 	prevMac := vbMac
-	t.Cleanup(func() { vbGlassOn = prev; vbMac = prevMac })
+	prevMica := vbMica
+	t.Cleanup(func() { vbGlassOn = prev; vbMac = prevMac; vbMica = prevMica })
 
 	vbMac = true
 	VbLaunchGlass("")
+	if vbGlassOn {
+		t.Fatal("expected translucent glass default off")
+	}
+	if VbMainVibrancy() != mygo.VibrancyNone {
+		t.Fatalf("VbMainVibrancy() = %q, want none by default", VbMainVibrancy())
+	}
+
+	VbLaunchGlass(`{"ui":{"translucentGlass":true}}`)
 	if !vbGlassOn {
-		t.Fatal("expected translucent glass default on")
+		t.Fatal("expected translucent glass on when explicitly true")
 	}
 	if VbMainVibrancy() != mygo.VibrancyUnderWindow {
 		t.Fatalf("VbMainVibrancy() = %q, want %q", VbMainVibrancy(), mygo.VibrancyUnderWindow)
@@ -33,9 +42,13 @@ func TestVbLaunchGlassPreference(t *testing.T) {
 		t.Fatalf("VbMainVibrancy() = %q, want none when disabled", VbMainVibrancy())
 	}
 
-	VbLaunchGlass(`{"ui":{"translucentGlass":true}}`)
-	if !vbGlassOn {
-		t.Fatal("expected translucent glass on when explicitly true")
+	// Main conversation canvas and right workspace dock stay 100% opaque even when sidebar vibrancy is on.
+	vbMica = true
+	if mf := vbMainFill(paletteDark); mf.A != 255 {
+		t.Fatalf("vbMainFill dark alpha = %d, want 255 (opaque)", mf.A)
+	}
+	if df := vbDockFill(paletteDark); df.A != 255 {
+		t.Fatalf("vbDockFill dark alpha = %d, want 255 (opaque)", df.A)
 	}
 }
 

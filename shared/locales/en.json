@@ -2048,7 +2048,7 @@
             "sidebarSmart": "Smart",
             "sidebarSmartDesc": "AI-grouped by topic",
             "translucentGlass": "Translucent glass",
-            "translucentGlassDesc": "Let the desktop show softly behind the sidebar and dark panels"
+            "translucentGlassDesc": "Softly frost the sidebar behind the window while keeping the chat canvas solid"
         },
         "network": {
             "title": "Network",

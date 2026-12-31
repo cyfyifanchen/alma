@@ -44,7 +44,7 @@ func init() {
 		"chat.autoCompact.summaryModel":        "",
 		"ui.chatWidth":                         ccwDefault,           // ccw_chatwidth.go: a reading column
 		"ui.replyStyle":                        msgReplyStyleDefault, // msg_classic_prose.go
-		vbGlassPath:                            true,                 // vb_window.go: macOS translucent glass
+		vbGlassPath:                            false,                // vb_window.go: macOS translucent sidebar (opt-in)
 		msgStrongPath:                          "",                   // msg_strong_color.go: the theme's ink
 	} {
 		if _, ok := settingsDefaults[k]; !ok {

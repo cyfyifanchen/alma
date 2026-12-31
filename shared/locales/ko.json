@@ -1990,7 +1990,7 @@
             "sidebarSmart": "스마트",
             "sidebarSmartDesc": "툴 모델로 작업 주제별 자동 분류",
             "translucentGlass": "반투명 유리",
-            "translucentGlassDesc": "사이드바와 다크 패널 뒤로 데스크톱이 은은하게 비쳐요"
+            "translucentGlassDesc": "사이드바 뒤로만 데스크톱이 은은하게 비치고, 채팅 영역은 단색을 유지해요"
         },
         "network": {
             "title": "네트워크",

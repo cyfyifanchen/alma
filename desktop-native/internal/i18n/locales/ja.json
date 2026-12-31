@@ -2026,7 +2026,7 @@
             "sidebarSmart": "スマート",
             "sidebarSmartDesc": "ツールモデルでトピック別に自動分類",
             "translucentGlass": "半透明ガラス",
-            "translucentGlassDesc": "サイドバーやダークパネルの背後にデスクトップを柔らかく透かします"
+            "translucentGlassDesc": "サイドバーのみ背後にデスクトップを柔らかく透かし、チャット画面は単色を維持します"
         },
         "network": {
             "title": "ネットワーク",

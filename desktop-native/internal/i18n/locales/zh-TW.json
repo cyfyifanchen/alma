@@ -1982,7 +1982,7 @@
             "sidebarSmart": "智慧分類",
             "sidebarSmartDesc": "使用工具模型依任務主題智慧分組",
             "translucentGlass": "毛玻璃質感",
-            "translucentGlassDesc": "讓桌面背景柔和地透出側邊欄與深色面板"
+            "translucentGlassDesc": "僅讓側邊欄輕微透出桌面毛玻璃質感，聊天畫布保持純色"
         },
         "network": {
             "title": "網路",

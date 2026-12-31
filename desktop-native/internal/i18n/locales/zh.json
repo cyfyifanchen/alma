@@ -2046,7 +2046,7 @@
             "sidebarSmart": "智能分类",
             "sidebarSmartDesc": "使用工具模型按任务主题智能分组",
             "translucentGlass": "毛玻璃质感",
-            "translucentGlassDesc": "让桌面背景柔和地透出侧边栏与深色面板"
+            "translucentGlassDesc": "仅让侧边栏轻微透出桌面毛玻璃质感，聊天画布保持纯色"
         },
         "network": {
             "title": "网络",
