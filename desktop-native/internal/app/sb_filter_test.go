@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 // ticked together they narrow, and Show all chats brings every one back
 // (Discord: Been).
 func TestSbProjectFilter(t *testing.T) {
+	t.Setenv("ALMA_NATIVE_PREFS", filepath.Join(t.TempDir(), "ui-prefs.json"))
 	defer func(w func(*App, string) (int, int)) { sbWaitingCounts = w }(sbWaitingCounts)
 	s := func(v string) *string { return &v }
 	a, _ := liveApp()
@@ -49,15 +51,33 @@ func TestSbProjectFilter(t *testing.T) {
 	}
 	frames()
 	all := []string{"Renamed chat", "Asking chat", "Unread chat", "Renamed unread", "Plain chat"}
+	// The status group above the project repeats both the workspace name
+	// and the unread chats. Its rows stay visible when the project is filtered.
+	header := func() ui.Rect {
+		t.Helper()
+		r, ok := shgRow(tt, "Website")
+		if !ok {
+			t.Fatal("missing Website project header")
+		}
+		return r
+	}
 	want := func(step string, shown ...string) {
 		t.Helper()
+		h := header()
 		in := map[string]bool{}
 		for _, x := range shown {
 			in[x] = true
 		}
 		for _, x := range all {
-			if tt.HasText(x) != in[x] {
-				t.Fatalf("%s: %q shown=%v, want %v", step, x, tt.HasText(x), in[x])
+			visible := false
+			for _, r := range tt.FindAll(x) {
+				if r.Y >= h.Y+h.H {
+					visible = true
+					break
+				}
+			}
+			if visible != in[x] {
+				t.Fatalf("%s: %q shown=%v, want %v", step, x, visible, in[x])
 			}
 		}
 	}
@@ -65,9 +85,8 @@ func TestSbProjectFilter(t *testing.T) {
 
 	menu := func() {
 		t.Helper()
-		if err := tt.RightClick("Website"); err != nil {
-			t.Fatal(err)
-		}
+		h := header()
+		tt.RightClickAt(h.X+h.W/2, h.Y+h.H/2)
 		frames()
 		if !tt.HasText("Filter chats") {
 			t.Fatal("the project menu has no filters")
@@ -79,12 +98,23 @@ func TestSbProjectFilter(t *testing.T) {
 	}
 	frames()
 	want("not renamed", "Asking chat", "Unread chat", "Plain chat")
-	if !tt.HasText("Unread replies") {
+	top, hasFilters := tt.Find("Filter chats")
+	bottom, hasClear := tt.Find("Show all chats")
+	if !hasFilters || !hasClear {
 		t.Fatal("ticking a filter closed the menu")
 	}
-	if err := tt.Click("Unread replies"); err != nil {
-		t.Fatal(err)
+	// The heading of the status group is also called "Unread replies".
+	var unread ui.Rect
+	for _, r := range tt.FindAll("Unread replies") {
+		if r.Y > top.Y && r.Y < bottom.Y {
+			unread = r
+			break
+		}
 	}
+	if unread.W == 0 {
+		t.Fatal("missing Unread replies in the project filters")
+	}
+	tt.ClickAt(unread.X+unread.W/2, unread.Y+unread.H/2)
 	frames()
 	want("not renamed + unread", "Unread chat")
 	revealShot(tt, "filter-menu")
