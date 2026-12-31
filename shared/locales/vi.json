@@ -1271,7 +1271,10 @@
             "joinDiscord": "Tham gia Discord",
             "help": "Trợ giúp",
             "checkNow": "Kiểm tra ngay",
-            "feedbackTitle": "Phản hồi"
+            "feedbackTitle": "Phản hồi",
+            "mobileApp": "Ứng dụng di động",
+            "openTestFlight": "Mở TestFlight",
+            "downloadAPK": "Tải APK"
         },
         "memory": {
             "title": "Bộ nhớ",
@@ -4062,6 +4065,7 @@
         },
         "background": {
             "shelf": "Nền",
+            "running": "{{count}} đang chạy",
             "title": "Phiên chạy nền",
             "hint": "Đánh dấu yêu thích để giữ trên danh sách chính",
             "banner": "Phiên chạy nền",
@@ -6513,6 +6517,11 @@
             "groupByWorkspace": "Nhóm theo không gian làm việc",
             "groupByStatus": "Nhóm theo trạng thái",
             "wsStyle": "Kiểu không gian làm việc",
+            "filter": "Lọc",
+            "unreadOnly": "Chỉ chưa đọc",
+            "groupAndSort": "Nhóm và sắp xếp",
+            "manageWorkspace": "Quản lý {{name}}",
+            "wsStyleFilter": "Biểu tượng lọc",
             "wsStyleChips": "Chip",
             "wsStyleCards": "Thẻ",
             "wsStyleDeck": "Bộ bài",
@@ -6554,6 +6563,8 @@
             "hintWorkspace": "không gian làm việc",
             "moreAgents": "Cài thêm tác nhân…",
             "defaultTip": "Cuộc trò chuyện {{agent}} mới (bấm chuột phải để mở menu)",
+            "defaultTipIn": "Cuộc trò chuyện {{agent}} mới trong {{name}} (bấm chuột phải để mở menu)",
+            "in": "Tạo mới trong {{name}}",
             "defaultBadge": "Mặc định"
         },
         "sort": {
@@ -7314,7 +7325,10 @@
         "paneLeft": "Trái",
         "paneRight": "Phải",
         "paneTop": "Trên",
-        "paneBottom": "Dưới"
+        "paneBottom": "Dưới",
+        "goneNote": "Tệp này không còn nữa. Dưới đây là nội dung cuộc trò chuyện này đã viết.",
+        "unreachNote": "Hiện không đọc được tệp này. Dưới đây là nội dung cuộc trò chuyện này đã viết.",
+        "allChanges": "Hiện tất cả {{count}} thay đổi"
     },
     "board": {
         "title": "Bảng",
@@ -7443,7 +7457,14 @@
             "metricShort": "Chỉ số mục tiêu",
             "metricDesc": "Chỉ số đo lường và đích tùy chọn",
             "frozenShort": "Đường dẫn cố định",
-            "frozenDesc": "Tệp tác nhân không được sửa"
+            "frozenDesc": "Tệp tác nhân không được sửa",
+            "mode": "Verification",
+            "modeAuto": "AI Auto",
+            "modeCustom": "Custom",
+            "autoDesc": "AI automatically chooses and dry-runs the right check for each task",
+            "probeBtn": "Preview & test",
+            "autoBadge": "AI Auto",
+            "goalPh": "Optional: describe in plain language what counts as passing"
         },
         "autopilot": {
             "enable": "Tự lái (lặp tới khi đạt kiểm chứng)",
@@ -7798,7 +7819,7 @@
         },
         "obj": {
             "remove": "Xoá",
-            "add": "Thêm lệnh, ví dụ: go test ./..."
+            "add": "Describe what counts as done, e.g. all unit tests pass and build succeeds"
         },
         "signoff": "Người đánh giá ký duyệt",
         "filter": {

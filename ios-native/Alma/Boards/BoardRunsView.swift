@@ -51,7 +51,7 @@ struct BoardRunsView: View {
                 ContentUnavailableView {
                     Label("No Autopilot runs yet", systemImage: "waveform.path.ecg")
                 } description: {
-                    Text("Attach a verification command to the board or a card to run unattended keep-or-revert iterations.")
+                    Text("Enable Autopilot on the board or start it on any card — AI automatically chooses and tests the right check.")
                 } actions: {
                     Button("Board Settings", action: openSettings).buttonStyle(.bordered)
                 }

@@ -673,13 +673,13 @@ func lgTemplates() []selOpt {
 
 // ---- the sidebar entry ----
 
-// lgEntry is Legion's row in the herdr sidebar, under Boards. With
+// lgEntry is Legion in the herdr sidebar's foot, after Boards. With
 // another computer's agents on show it is that computer's Legion
 // (Discord: jym: the entry was gone there, then it opened this
-// computer's, empty).
-func (a *App) lgEntry(c *ui.Context, p *theme.Palette, sel hdsSel) {
+// computer's, empty). It says whether it is there.
+func (a *App) lgEntry(c *ui.Context, p *theme.Palette, sel hdsSel) bool {
 	if !a.featOn(featLegion) { // features_shown.go
-		return
+		return false
 	}
 	if sel.Host != nil {
 		a.lgUseHost(sel.Host.ID)
@@ -688,50 +688,15 @@ func (a *App) lgEntry(c *ui.Context, p *theme.Palette, sel hdsSel) {
 	}
 	st := a.lg()
 	if st.unsupported || a.lgClient() == nil {
-		return
+		return false
 	}
 	if !st.fetched {
 		a.lgFetch()
 	}
-	active := a.cvRoute() == lgRoute
-	label := i18n.T("legion.title", "Legion")
-	b := ui.ButtonBase(c.Key("lg-entry")).FillWidth().Shrink(0).Height(32).Gap(8).Radius(7).Padding(0, 8).
-		AlignItems(ui.Center).Label(label).Margin(0, 0, 4, 0)
-	fg := p.Foreground.Alpha(0.78)
-	if active {
-		fg = p.Foreground
-	} else if b.Hovered() {
-		b.Background(rowHover(p))
-	}
-	b.Transition(colorFade(150 * time.Millisecond))
-	fg = fadeColor(b, fgKey{}, fg, 150*time.Millisecond)
-	sc := float32(1)
-	if b.Pressed() {
-		sc = .985
-	}
-	if sc = b.AnimateWith(bdPressKey{}, sc, bdPressDur, bdEaseOut); sc != 1 {
-		b.TransformOrigin(.5, .5).Scale(sc, sc)
-	}
-	inOp := 0
-	for _, s := range st.squads {
-		if s.ActiveOp != nil {
-			inOp++
-		}
-	}
-	b.Children(func() {
-		if active && !w3On() {
-			ui.Box(c.Key("hl")).Absolute().Left(0).Top(0).Right(0).Bottom(0).Radius(7).Background(p.Foreground.Alpha(0.07)).PassThrough().
-				Transition(ui.ElementTransition{Animation: &hdsSpring, Match: hdsRowMatch{}})
-		}
-		ui.Icon(c, lgIFlag).Size(14, 14).Shrink(0).TextColor(fg)
-		ui.Text(c, label).Grow(1).MinWidth(0).TextAlign(ui.Start).FontSize(textSm).LineHeight(lhSm).TextColor(fg).MaxLines(1)
-		if inOp > 0 {
-			ui.Text(c, strconv.Itoa(inOp)).FontSize(textXs).LineHeight(lhXs).TextColor(p.MutedForeground).Shrink(0)
-		}
-	})
-	if b.Clicked() {
+	if footIcon(c, p, "lg-entry", lgIFlag, i18n.T("legion.title", "Legion"), a.cvRoute() == lgRoute, nil).Clicked() {
 		a.lgOpen()
 	}
+	return true
 }
 
 // ---- the page ----
@@ -1145,7 +1110,11 @@ func (a *App) lgOpBanner(c *ui.Context, p *theme.Palette, s *api.LegionSquad, op
 					if !r.OK {
 						mark, fg = "✗", p.Destructive
 					}
-					ui.Text(c.Key("run-"+strconv.Itoa(i)), mark+" "+r.Cmd).Font(theme.FontMono).FontSize(11.5).LineHeight(1.5).TextColor(fg).SingleLine().Ellipsis("…")
+					if r.Goal != "" {
+						ui.Text(c.Key("run-"+strconv.Itoa(i)), mark+" "+r.Goal).FontSize(12).LineHeight(1.5).TextColor(fg).SingleLine().Ellipsis("…")
+					} else {
+						ui.Text(c.Key("run-"+strconv.Itoa(i)), mark+" "+r.Cmd).Font(theme.FontMono).FontSize(11.5).LineHeight(1.5).TextColor(fg).SingleLine().Ellipsis("…")
+					}
 				}
 			})
 		}

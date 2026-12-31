@@ -1323,15 +1323,14 @@ func (s *Service) runStart(c *Card, pane string, from From, h Host) (msg string)
 			return s.fail(c, err.Error())
 		}
 	}
-	// If Autopilot + Verify is configured on the card or board, run via Autopilot engine.
+	// If Autopilot is enabled on the card or board, run via Autopilot engine
+	// (verification command is resolved automatically by the LLM if not set manually).
 	if pane == "" && !autopilot.Disabled() {
 		if pol := effectiveAutopilot(c, b); pol != nil && pol.Enabled {
-			if v := effectiveVerify(c, b); v != nil && strings.TrimSpace(v.Command) != "" {
-				if _, err := s.startAutopilotCardLocked(c, b, to, nil, nil); err != nil {
-					return s.fail(c, err.Error())
-				}
-				return ""
+			if _, err := s.startAutopilotCardLocked(c, b, to, nil, nil); err != nil {
+				return s.fail(c, err.Error())
 			}
+			return ""
 		}
 	}
 	agent := c.Agent

@@ -141,7 +141,7 @@ internal fun BoardRunsContent(
             ContentUnavailable(
                 "No Autopilot runs yet",
                 "waveform.path.ecg",
-                "Attach a verification command to the board or a card to run unattended keep-or-revert iterations.",
+                "Enable Autopilot on the board or start it on any card — AI automatically chooses and tests the right check.",
             ) {
                 BorderedButton("Board Settings") { openSettings() }
             }

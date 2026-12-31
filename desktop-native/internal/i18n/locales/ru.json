@@ -1280,7 +1280,10 @@
             "joinDiscord": "Войти в Discord",
             "help": "Помощь",
             "checkNow": "Проверить",
-            "feedbackTitle": "Отзывы"
+            "feedbackTitle": "Отзывы",
+            "mobileApp": "Мобильное приложение",
+            "openTestFlight": "Открыть TestFlight",
+            "downloadAPK": "Скачать APK"
         },
         "everos": {
             "title": "Проверки",
@@ -4145,6 +4148,7 @@
         },
         "background": {
             "shelf": "Фоновые",
+            "running": "выполняется: {{count}}",
             "title": "Фоновые сессии",
             "hint": "Добавьте в избранное, чтобы оставить в основном списке",
             "banner": "Фоновая сессия",
@@ -6638,6 +6642,11 @@
             "groupByWorkspace": "Группировать по воркспейсу",
             "groupByStatus": "Группировать по статусу",
             "wsStyle": "Вид воркспейсов",
+            "filter": "Фильтр",
+            "unreadOnly": "Только непрочитанные",
+            "groupAndSort": "Группировка и сортировка",
+            "manageWorkspace": "Управление: {{name}}",
+            "wsStyleFilter": "Значок фильтра",
             "wsStyleChips": "Плашки",
             "wsStyleCards": "Карточки",
             "wsStyleDeck": "Колода",
@@ -6684,6 +6693,8 @@
             "hintWorkspace": "воркспейс",
             "moreAgents": "Установить другие агенты…",
             "defaultTip": "Новый чат {{agent}} (правый клик — меню)",
+            "defaultTipIn": "Новый чат {{agent}} в {{name}} (правый клик — меню)",
+            "in": "Новое в {{name}}",
             "defaultBadge": "По умолч."
         },
         "sort": {
@@ -7504,7 +7515,10 @@
         "paneLeft": "Слева",
         "paneRight": "Справа",
         "paneTop": "Сверху",
-        "paneBottom": "Снизу"
+        "paneBottom": "Снизу",
+        "goneNote": "Этого файла больше нет. Ниже — то, что было записано в этом чате.",
+        "unreachNote": "Сейчас этот файл не прочитать. Ниже — то, что было записано в этом чате.",
+        "allChanges": "Показать все изменения ({{count}})"
     },
     "board": {
         "title": "Доски",
@@ -7631,7 +7645,14 @@
             "metricShort": "Целевая метрика",
             "metricDesc": "Необязательная метрика и целевое значение",
             "frozenShort": "Замороженные пути",
-            "frozenDesc": "Файлы, защищённые от правок агента"
+            "frozenDesc": "Файлы, защищённые от правок агента",
+            "mode": "Verification",
+            "modeAuto": "AI Auto",
+            "modeCustom": "Custom",
+            "autoDesc": "AI automatically chooses and dry-runs the right check for each task",
+            "probeBtn": "Preview & test",
+            "autoBadge": "AI Auto",
+            "goalPh": "Optional: describe in plain language what counts as passing"
         },
         "autopilot": {
             "enable": "Автопилот (итерации до прохождения проверки)",
@@ -8000,7 +8021,7 @@
         },
         "obj": {
             "remove": "Убрать",
-            "add": "Добавьте команду, напр. go test ./..."
+            "add": "Describe what counts as done, e.g. all unit tests pass and build succeeds"
         },
         "signoff": "Ревьюер подписывает",
         "filter": {

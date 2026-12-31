@@ -694,24 +694,24 @@ func (a *App) bdCardDialog(c *ui.Context, p *theme.Palette) {
 					})
 				}
 				if cd.RunSummary != nil {
-				if g4Btn(c.Key("bd-det-view-run"), p, g4B{v: g4Outline, sm: true, icon: bdIRuns, iconSize: 12, label: i18n.T("board.runs.viewRun", "View Run")}).Clicked() {
-					st.detail = ""
-					a.bdOpenCardRuns(st, cd.ID)
-				}
-			} else if strings.TrimSpace(f.verifyCmd) != "" || (st.board() != nil && st.board().Verify != nil) {
-				if g4Btn(c.Key("bd-det-start-ap"), p, g4B{v: g4Outline, sm: true, icon: bdIRuns, iconSize: 12, label: i18n.T("board.runs.startAutopilot", "Autopilot"), spin: st.runActing == "start"}).Clicked() {
-					if m := edits(); len(m) > 0 {
-						a.bdMutate(http.MethodPatch, bdPath("cards", cd.ID), m, func(_ *bdCard, _ string, err error) {
-							if err == nil {
-								a.bdStartCardRun(st, cd.ID)
-							}
-						})
-					} else {
-						a.bdStartCardRun(st, cd.ID)
+					if g4Btn(c.Key("bd-det-view-run"), p, g4B{v: g4Outline, sm: true, icon: bdIRuns, iconSize: 12, label: i18n.T("board.runs.viewRun", "View Run")}).Clicked() {
+						st.detail = ""
+						a.bdOpenCardRuns(st, cd.ID)
+					}
+				} else if cd.ID != "" {
+					if g4Btn(c.Key("bd-det-start-ap"), p, g4B{v: g4Outline, sm: true, icon: bdIRuns, iconSize: 12, label: i18n.T("board.runs.startAutopilot", "Autopilot"), spin: st.runActing == "start"}).Clicked() {
+						if m := edits(); len(m) > 0 {
+							a.bdMutate(http.MethodPatch, bdPath("cards", cd.ID), m, func(_ *bdCard, _ string, err error) {
+								if err == nil {
+									a.bdStartCardRun(st, cd.ID)
+								}
+							})
+						} else {
+							a.bdStartCardRun(st, cd.ID)
+						}
 					}
 				}
-			}
-			ui.Box(c).Grow(1)
+				ui.Box(c).Grow(1)
 				bdIssueLink(c, p, "bd-det-issue", cd.Issue, textSm)
 			})
 			title := g3Input(c.Key("bd-det-title"), p, &f.name, i18n.T("board.cardTitle", "Title"))
@@ -784,12 +784,12 @@ func (a *App) bdCardDialog(c *ui.Context, p *theme.Palette) {
 				}
 			}
 			if cd.RunSummary != nil {
-				if g4Btn(c.Key("bd-det-view-run"), p, g4B{v: g4Outline, sm: true, icon: bdIRuns, iconSize: 12, label: i18n.T("board.runs.viewRun", "View Run")}).Clicked() {
+				if g4Btn(c.Key("bd-det-view-run-ft"), p, g4B{v: g4Outline, sm: true, icon: bdIRuns, iconSize: 12, label: i18n.T("board.runs.viewRun", "View Run")}).Clicked() {
 					st.detail = ""
 					a.bdOpenCardRuns(st, cd.ID)
 				}
-			} else if strings.TrimSpace(f.verifyCmd) != "" || (st.board() != nil && st.board().Verify != nil) {
-				if g4Btn(c.Key("bd-det-start-ap"), p, g4B{v: g4Outline, sm: true, icon: bdIRuns, iconSize: 12, label: i18n.T("board.runs.startAutopilot", "Autopilot"), spin: st.runActing == "start"}).Clicked() {
+			} else if cd.ID != "" {
+				if g4Btn(c.Key("bd-det-start-ap-ft"), p, g4B{v: g4Outline, sm: true, icon: bdIRuns, iconSize: 12, label: i18n.T("board.runs.startAutopilot", "Autopilot"), spin: st.runActing == "start"}).Clicked() {
 					if m := edits(); len(m) > 0 {
 						a.bdMutate(http.MethodPatch, bdPath("cards", cd.ID), m, func(_ *bdCard, _ string, err error) {
 							if err == nil {

@@ -76,6 +76,9 @@ func (s *Service) Register(r *router.Registry, group string) {
 		q := req.URL.Query()
 		return s.DetectVerify(q.Get("dir"), q.Get("boardId"))
 	})
+	route(http.MethodPost, "/api/boards/detect-verify", func(req *http.Request, b *jsonx.Object) (any, error) {
+		return s.ResolveVerifyAPI(req.Context(), b)
+	})
 
 	// Autopilot Run routes on cards.
 	route(http.MethodGet, "/api/boards/cards/:cardId/run", func(req *http.Request, _ *jsonx.Object) (any, error) {

@@ -1272,7 +1272,10 @@
       "joinDiscord": "Discord'a katıl",
       "help": "Yardım",
       "checkNow": "Şimdi denetle",
-      "feedbackTitle": "Geri bildirim"
+      "feedbackTitle": "Geri bildirim",
+      "mobileApp": "Mobil uygulama",
+      "openTestFlight": "TestFlight'ı aç",
+      "downloadAPK": "APK'yı indir"
     },
     "memory": {
       "title": "Bellek",
@@ -4055,6 +4058,7 @@
     },
     "background": {
       "shelf": "Arka Plan",
+      "running": "{{count}} çalışıyor",
       "title": "Arka plan oturumları",
       "hint": "Ana listede tutmak için favorilere ekleyin",
       "banner": "Arka plan oturumu",
@@ -6514,6 +6518,11 @@
       "groupByWorkspace": "Çalışma alanına göre grupla",
       "groupByStatus": "Duruma göre grupla",
       "wsStyle": "Çalışma alanı stili",
+      "filter": "Filtre",
+      "unreadOnly": "Yalnızca okunmamış",
+      "groupAndSort": "Grupla ve sırala",
+      "manageWorkspace": "{{name}} alanını yönet",
+      "wsStyleFilter": "Filtre simgesi",
       "wsStyleChips": "Etiketler",
       "wsStyleCards": "Kartlar",
       "wsStyleDeck": "Kart stiti",
@@ -6556,6 +6565,8 @@
       "hintWorkspace": "çalışma alanı",
       "moreAgents": "Daha fazla ajan yükleyin…",
       "defaultTip": "Yeni {{agent}} sohbeti (menü için sağ tıklayın)",
+      "defaultTipIn": "{{name}} içinde yeni {{agent}} sohbeti (menü için sağ tıklayın)",
+      "in": "{{name}} içinde yeni",
       "defaultBadge": "Varsayılan"
     },
     "sort": {
@@ -7346,7 +7357,10 @@
     "paneLeft": "Sol",
     "paneRight": "Sağ",
     "paneTop": "Üst",
-    "paneBottom": "Alt"
+    "paneBottom": "Alt",
+    "goneNote": "Bu dosya artık yok. Aşağıda bu sohbette yazılanlar var.",
+    "unreachNote": "Bu dosya şu anda okunamıyor. Aşağıda bu sohbette yazılanlar var.",
+    "allChanges": "{{count}} değişikliğin tümünü göster"
   },
   "board": {
     "title": "Board'lar",
@@ -7475,7 +7489,14 @@
       "metricShort": "Hedef metrik",
       "metricDesc": "İsteğe bağlı ölçüm metriği ve hedefi",
       "frozenShort": "Donmuş yollar",
-      "frozenDesc": "Ajanların değiştiremeyeceği dosyalar"
+      "frozenDesc": "Ajanların değiştiremeyeceği dosyalar",
+      "mode": "Verification",
+      "modeAuto": "AI Auto",
+      "modeCustom": "Custom",
+      "autoDesc": "AI automatically chooses and dry-runs the right check for each task",
+      "probeBtn": "Preview & test",
+      "autoBadge": "AI Auto",
+      "goalPh": "Optional: describe in plain language what counts as passing"
     },
     "autopilot": {
       "enable": "Otopilot (doğrulanana kadar yinele)",
@@ -7836,7 +7857,7 @@
     },
     "obj": {
       "remove": "Kaldır",
-      "add": "Bir komut ekle, ör. go test ./..."
+      "add": "Describe what counts as done, e.g. all unit tests pass and build succeeds"
     },
     "signoff": "İnceleyici onaylar",
     "filter": {

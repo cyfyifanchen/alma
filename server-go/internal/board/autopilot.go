@@ -254,22 +254,6 @@ func (s *Service) startAutopilotCardLocked(c *Card, b *Board, to target, verifyO
 	if s.ap == nil {
 		return nil, errors.New("autopilot manager not initialized")
 	}
-	v := verifyOverride
-	if v == nil {
-		v = effectiveVerify(c, b)
-	}
-	if v == nil || strings.TrimSpace(v.Command) == "" {
-		return nil, bad("verify.command is required to start an autopilot run")
-	}
-	pol := policyOverride
-	if pol == nil {
-		pol = effectiveAutopilot(c, b)
-	}
-	var effPol autopilot.Policy
-	if pol != nil {
-		effPol = *pol
-	}
-	effPol.Enabled = true
 
 	repoDir := FolderPath(to.cwd)
 	if repoDir == "" && b != nil {
@@ -286,6 +270,63 @@ func (s *Service) startAutopilotCardLocked(c *Card, b *Board, to target, verifyO
 	if repoDir == "" {
 		return nil, bad("a project folder is required for autopilot verification")
 	}
+
+	v := verifyOverride
+	if v == nil {
+		v = effectiveVerify(c, b)
+	}
+	if v == nil || strings.TrimSpace(v.Command) == "" {
+		// Automatically resolve and dry-run verify command via LLM + repo signals (zero manual input!).
+		cardTitle, cardBody := c.Title, c.Body
+		userGoal := ""
+		if v != nil {
+			userGoal = v.Goal
+		}
+		userPrefs := v
+		ask := s.llmAskFunc()
+		s.unlock()
+		resolved := autopilot.ResolveVerify(context.Background(), autopilot.ResolveVerifyInput{
+			Dir:       repoDir,
+			Goal:      userGoal,
+			CardTitle: cardTitle,
+			CardBody:  cardBody,
+			Ask:       ask,
+			DryRun:    true,
+		})
+		s.lock()
+		merged := resolved.Verify
+		if userPrefs != nil {
+			if userPrefs.Goal != "" && merged.Goal == "" {
+				merged.Goal = userPrefs.Goal
+			}
+			if userPrefs.ReviewGate != nil && userPrefs.ReviewGate.Enabled {
+				rg := *userPrefs.ReviewGate
+				if rg.Criteria == "" && merged.Goal != "" {
+					rg.Criteria = merged.Goal
+				}
+				merged.ReviewGate = &rg
+			}
+			if len(userPrefs.FrozenPaths) > 0 {
+				merged.FrozenPaths = userPrefs.FrozenPaths
+			}
+			if userPrefs.Metric != nil && strings.TrimSpace(userPrefs.Metric.Name) != "" {
+				merged.Metric = userPrefs.Metric
+			}
+			if userPrefs.SimplicityBias {
+				merged.SimplicityBias = true
+			}
+		}
+		v = &merged
+	}
+	pol := policyOverride
+	if pol == nil {
+		pol = effectiveAutopilot(c, b)
+	}
+	var effPol autopilot.Policy
+	if pol != nil {
+		effPol = *pol
+	}
+	effPol.Enabled = true
 
 	wtBase := c.WorktreeBase
 	if wtBase == "" && b != nil {
@@ -397,6 +438,15 @@ func (s *Service) Overview() *jsonx.Object {
 	return out
 }
 
+func (s *Service) llmAskFunc() autopilot.LLMAskFn {
+	if s.o.Review == nil {
+		return nil
+	}
+	return func(ctx context.Context, systemPrompt, userPrompt string) (string, error) {
+		return s.o.Review(ctx, systemPrompt, userPrompt, "")
+	}
+}
+
 // DetectVerify suggests ready-to-use verification presets for a folder or board.
 func (s *Service) DetectVerify(dir, boardIDOrName string) (*jsonx.Object, error) {
 	resolved := FolderPath(dir)
@@ -419,6 +469,82 @@ func (s *Service) DetectVerify(dir, boardIDOrName string) (*jsonx.Object, error)
 	out := jsonx.NewRecord(2)
 	out.Set("dir", resolved)
 	out.Set("presets", toJSONValue(presets))
+	return out, nil
+}
+
+// ResolveVerifyAPI runs LLM-driven verification selection + optional host dry-run
+// for a folder, board, or specific card (POST /api/boards/detect-verify).
+func (s *Service) ResolveVerifyAPI(ctx context.Context, in *jsonx.Object) (*jsonx.Object, error) {
+	dir := trim(str(in, "dir"))
+	boardID := trim(str(in, "boardId"))
+	cardID := trim(str(in, "cardId"))
+	goal := trim(str(in, "goal"))
+	title := trim(str(in, "title"))
+	body := trim(str(in, "body"))
+	dryRun := true
+	if in.Has("dryRun") {
+		if b, ok := in.Val("dryRun").(bool); ok {
+			dryRun = b
+		}
+	}
+
+	resolved := FolderPath(dir)
+	if cardID != "" || (resolved == "" && boardID != "") {
+		s.lock()
+		s.syncProjects()
+		var b *Board
+		if cardID != "" {
+			if c, err := s.findCard(cardID); err == nil {
+				b = s.boardOf(c)
+				if title == "" {
+					title = c.Title
+				}
+				if body == "" {
+					body = c.Body
+				}
+				if resolved == "" {
+					resolved = FolderPath(c.Cwd)
+				}
+			}
+		}
+		if b == nil && boardID != "" {
+			b, _ = s.findBoard(boardID)
+		}
+		if resolved == "" && b != nil {
+			if d, derr := s.projectDirOf(b); derr == nil {
+				resolved = d
+			} else {
+				resolved = FolderPath(b.Cwd)
+			}
+		}
+		s.unlock()
+	}
+	if resolved == "" {
+		return nil, bad("a project folder is required to detect verification")
+	}
+
+	res := autopilot.ResolveVerify(ctx, autopilot.ResolveVerifyInput{
+		Dir:       resolved,
+		Goal:      goal,
+		CardTitle: title,
+		CardBody:  body,
+		Ask:       s.llmAskFunc(),
+		DryRun:    dryRun,
+	})
+	out := jsonx.NewRecord(8)
+	out.Set("dir", resolved)
+	out.Set("verify", toJSONValue(res.Verify))
+	out.Set("presets", toJSONValue(res.Presets))
+	out.Set("source", res.Source)
+	out.Set("dryRunRan", res.DryRunRan)
+	out.Set("dryRunExit", res.DryRunExit)
+	out.Set("dryRunDurationMs", res.DryRunDurationMs)
+	if res.DryRunTail != "" {
+		out.Set("dryRunTail", res.DryRunTail)
+	}
+	if res.Repaired {
+		out.Set("repaired", true)
+	}
 	return out, nil
 }
 

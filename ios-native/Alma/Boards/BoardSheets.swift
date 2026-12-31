@@ -800,6 +800,7 @@ struct BoardSettingsSheet: View {
     // Board Autopilot & deterministic verification
     @State private var worktrees = false
     @State private var worktreeBase = ""
+    @State private var verifyGoal = ""
     @State private var verifyCmd = ""
     @State private var autopilotOn = false
     @State private var metricName = ""
@@ -847,31 +848,32 @@ struct BoardSettingsSheet: View {
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                         }
-                        TextField("Verification command", text: $verifyCmd, prompt: Text("go test ./..."))
-                            .font(.body.monospaced())
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        if !verifyCmd.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Toggle("Autopilot (iterate until verified)", isOn: $autopilotOn)
+                        Toggle("Autopilot (AI auto-verifies)", isOn: $autopilotOn)
+                            .toggleStyle(.almaSwitch)
+                        if autopilotOn {
+                            Toggle("Keep improvements, undo regressions", isOn: $keepOrRevert)
                                 .toggleStyle(.almaSwitch)
-                            if autopilotOn {
-                                TextField("Target metric (optional)", text: $metricName, prompt: Text("val_bpb / ns/op"))
+                            Toggle("Independent code review", isOn: $reviewGate)
+                                .toggleStyle(.almaSwitch)
+                            Stepper(value: $tracksCount, in: 1...8) {
+                                HStack {
+                                    Text("Parallel branches")
+                                    Spacer()
+                                    Text("\(tracksCount)").monospacedDigit().foregroundStyle(.secondary)
+                                }
+                            }
+                            TextField("Acceptance goal (optional)", text: $verifyGoal, prompt: Text("Describe in plain language what counts as passing"))
+                            TextField("Custom verify command", text: $verifyCmd, prompt: Text("Auto — chosen & tested by AI"))
+                                .font(.body.monospaced())
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                            if !verifyCmd.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                TextField("Target metric (optional)", text: $metricName, prompt: Text("p99_ms / ns/op"))
                                     .textInputAutocapitalization(.never)
                                     .autocorrectionDisabled()
                                 if !metricName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                    TextField("Target value", text: $metricTarget, prompt: Text("0.95"))
+                                    TextField("Target value", text: $metricTarget, prompt: Text("40"))
                                         .keyboardType(.decimalPad)
-                                }
-                                Toggle("Keep improvements, undo regressions", isOn: $keepOrRevert)
-                                    .toggleStyle(.almaSwitch)
-                                Toggle("Zero-context review gate", isOn: $reviewGate)
-                                    .toggleStyle(.almaSwitch)
-                                Stepper(value: $tracksCount, in: 1...8) {
-                                    HStack {
-                                        Text("Parallel tracks")
-                                        Spacer()
-                                        Text("\(tracksCount)").monospacedDigit().foregroundStyle(.secondary)
-                                    }
                                 }
                             }
                         }
@@ -951,6 +953,7 @@ struct BoardSettingsSheet: View {
                 syncProject = board.projectSync.map { BoardProject($0) }
                 worktrees = board.worktrees
                 worktreeBase = board.worktreeBase ?? ""
+                verifyGoal = board.verify?.goal ?? ""
                 verifyCmd = board.verify?.command ?? ""
                 metricName = board.verify?.metric?.name ?? ""
                 if let t = board.verify?.metric?.target { metricTarget = String(t) }
@@ -997,15 +1000,17 @@ struct BoardSettingsSheet: View {
         ]
         let wtBase = worktreeBase.trimmingCharacters(in: .whitespacesAndNewlines)
         if !wtBase.isEmpty || board != nil { f["worktreeBase"] = .string(wtBase) }
+        let vGoal = verifyGoal.trimmingCharacters(in: .whitespacesAndNewlines)
         let vCmd = verifyCmd.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !vCmd.isEmpty {
-            let mName = metricName.trimmingCharacters(in: .whitespacesAndNewlines)
-            let metric = mName.isEmpty ? nil : BoardMetricSpec(name: mName, target: Double(metricTarget.trimmingCharacters(in: .whitespacesAndNewlines)))
-            f["verify"] = BoardVerifySpec(command: vCmd, metric: metric, reviewGateEnabled: reviewGate).json
-            f["autopilot"] = BoardAutopilotPolicy(enabled: autopilotOn, keepOrRevert: keepOrRevert ? true : nil, tracksCount: tracksCount).json
+        let mName = metricName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let metric = mName.isEmpty ? nil : BoardMetricSpec(name: mName, target: Double(metricTarget.trimmingCharacters(in: .whitespacesAndNewlines)))
+        if !vGoal.isEmpty || !vCmd.isEmpty || reviewGate || metric != nil {
+            f["verify"] = BoardVerifySpec(goal: vGoal, command: vCmd, metric: metric, reviewGateEnabled: reviewGate).json
         } else if board?.verify != nil {
             f["verify"] = .null
-            f["autopilot"] = BoardAutopilotPolicy(enabled: false).json
+        }
+        if autopilotOn || board?.autopilot != nil {
+            f["autopilot"] = BoardAutopilotPolicy(enabled: autopilotOn, keepOrRevert: keepOrRevert ? true : nil, tracksCount: tracksCount).json
         }
         let cwd = workspace.isEmpty ? (Optional(folder).trimmedNonEmpty ?? "") : ""
         let m = Optional(model).trimmedNonEmpty ?? ""

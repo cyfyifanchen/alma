@@ -105,7 +105,9 @@ Only move a card to `done` when it is done the way the user counts it (for code 
 Boards support unattended verify-and-iterate runs (pass/fail rework or metric-driven keep-or-revert, single or multi-track in parallel Git worktrees, with a shared attempt ledger and quiet morning summary):
 
 ```bash
-alma board detect-verify ~/code/app                              # auto-detect verify commands (go test, pnpm test, pytest, program.md…)
+alma board detect-verify ~/code/app                              # static repo scan (package.json scripts, monorepo modules, Makefile…)
+alma board detect-verify ~/code/app --ai --title "Lower P99"     # LLM-designed verify command + host dry-run self-check (auto-repaired if broken)
+alma board run <card> --autopilot                                # zero-config Autopilot: AI auto-selects & dry-runs verify if none is configured
 alma board set "<board>" --verify "go test ./..." --autopilot on # attach a board-wide verify contract + autopilot policy
 alma board add "<board>" "Speed up parser" --verify "go test -run=^$ -bench=. ./..." --metric ns/op --parser go-bench --direction lower --target 1200 --keep-or-revert --tracks 3 --agents claude,codex,pi --run
 alma board runs "<board>"                                        # board morning digest & run summaries

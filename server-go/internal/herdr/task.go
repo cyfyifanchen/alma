@@ -42,6 +42,7 @@ type snapPane struct {
 	cwd, agent, status, termTitle, turnTitle string
 	sleeping                                 bool
 	usageLimit                               *jsonx.Object
+	accountError                             *jsonx.Object
 	disconnected                             *jsonx.Object
 }
 
@@ -167,6 +168,7 @@ func parseSnap(v any) (*herdrSnap, bool) {
 		}
 		x.sleeping = p.Val("sleeping") == true
 		x.usageLimit = objOf(p.Val("usage_limit"))
+		x.accountError = objOf(p.Val("account_error"))
 		x.disconnected = objOf(p.Val("disconnected"))
 		if slashesOnly(x.cwd) {
 			return nil, false
@@ -192,6 +194,7 @@ type chatSummary struct {
 	cwd              string // "" is null
 	sleeping         bool
 	usageLimit       *jsonx.Object
+	accountError     *jsonx.Object
 	disconnected     *jsonx.Object
 }
 
@@ -224,6 +227,9 @@ func (c chatSummary) json(followed bool) *jsonx.Object {
 	}
 	if c.usageLimit != nil {
 		o.Set("usage_limit", c.usageLimit)
+	}
+	if c.accountError != nil {
+		o.Set("account_error", c.accountError)
 	}
 	if c.disconnected != nil {
 		o.Set("disconnected", c.disconnected)
@@ -291,7 +297,7 @@ func listWorkspaces(s *herdrSnap) []workspaceSummary {
 			if p.workspace != ws.id {
 				continue
 			}
-			c := chatSummary{pane: p.id, tabID: p.tab, agent: p.agent, status: p.status, title: p.turnTitle, sleeping: p.sleeping, usageLimit: p.usageLimit, disconnected: p.disconnected}
+			c := chatSummary{pane: p.id, tabID: p.tab, agent: p.agent, status: p.status, title: p.turnTitle, sleeping: p.sleeping, usageLimit: p.usageLimit, accountError: p.accountError, disconnected: p.disconnected}
 			t, ok := tabs[p.tab]
 			switch {
 			case ok && t.label != "":
@@ -308,6 +314,8 @@ func listWorkspaces(s *herdrSnap) []workspaceSummary {
 				c.status = "disconnected"
 			} else if p.usageLimit != nil && c.status != "working" {
 				c.status = "usage_limited"
+			} else if p.accountError != nil && c.status != "working" {
+				c.status = "account_error"
 			}
 			if c.title == "" {
 				c.title = p.termTitle

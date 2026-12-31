@@ -125,6 +125,17 @@ func TestBdVerifyFormRoundtripAndLegionPlainTerms(t *testing.T) {
 		t.Fatalf("unexpected policy: %+v", pol)
 	}
 
+	// AI Auto verify mode clears manual command while keeping review gate + autopilot enabled.
+	autoF := bdForm{verifyMode: "auto", verifyCmd: "should-be-ignored", reviewGate: true, autopilotOn: true}
+	av := bdFormVerifySpec(&autoF)
+	if av == nil || av.Command != "" || av.ReviewGate == nil || !av.ReviewGate.Enabled {
+		t.Fatalf("expected auto verify spec preserving review gate, got %+v", av)
+	}
+	apol := bdFormAutopilotPolicy(&autoF)
+	if apol == nil || !apol.Enabled {
+		t.Fatalf("expected autopilot enabled without manual command, got %+v", apol)
+	}
+
 	// Legion plain terminology toggle (#13).
 	lgSetPlainTerms(false)
 	if got := lgRole("cmd"); got != "Commander" {

@@ -980,6 +980,14 @@
         "voice": {
             "pause": "일시 중지",
             "play": "재생"
+        },
+        "skillsCommandsAndPrompts": "Skill, 명령 및 프롬프트",
+        "skillsAndCommands": "Skill 및 명령",
+        "skillsAndPrompts": "Skill 및 프롬프트",
+        "slash": {
+            "allSkills": "모든 Skill",
+            "allCommands": "모든 명령",
+            "allPrompts": "모든 프롬프트"
         }
     },
     "reasoning": {
@@ -1274,7 +1282,10 @@
             "joinDiscord": "Discord 참여",
             "help": "도움말",
             "checkNow": "지금 확인",
-            "feedbackTitle": "피드백"
+            "feedbackTitle": "피드백",
+            "mobileApp": "모바일 앱",
+            "openTestFlight": "TestFlight 열기",
+            "downloadAPK": "APK 다운로드"
         },
         "memory": {
             "title": "메모리",
@@ -1969,7 +1980,9 @@
             "deleteLabelTitle": "라벨 삭제",
             "deleteLabelDesc": "이 라벨을 삭제할까요? 이 라벨을 쓰는 채팅에서 라벨이 사라져요.",
             "sidebarSmart": "스마트",
-            "sidebarSmartDesc": "툴 모델로 작업 주제별 자동 분류"
+            "sidebarSmartDesc": "툴 모델로 작업 주제별 자동 분류",
+            "translucentGlass": "반투명 유리",
+            "translucentGlassDesc": "사이드바와 다크 패널 뒤로 데스크톱이 은은하게 비쳐요"
         },
         "network": {
             "title": "네트워크",
@@ -4064,10 +4077,16 @@
             "unpin": "사이드바에서 빼기",
             "off": "끄기",
             "offDone": "남은 할당량을 껐습니다",
-            "offHint": "더 이상 읽지 않습니다. 설정 → 일반 → 표시할 기능에서 다시 켤 수 있습니다."
+            "offHint": "더 이상 읽지 않습니다. 설정 → 일반 → 표시할 기능에서 다시 켤 수 있습니다.",
+            "windowLeft": "사용량 기간 {{pct}} 남음",
+            "machine": "컴퓨터",
+            "cpu": "CPU",
+            "memory": "메모리",
+            "disk": "디스크"
         },
         "background": {
             "shelf": "백그라운드",
+            "running": "{{count}}개 실행 중",
             "title": "백그라운드 세션",
             "hint": "즐겨찾기에 추가하면 기본 목록에 남아요",
             "banner": "백그라운드 세션",
@@ -4262,6 +4281,18 @@
             "deleteCategory": "카테고리 삭제",
             "moveToCategory": "스마트 분류",
             "moveToUncategorized": "미분류로 이동"
+        },
+        "undo": {
+            "inline": "{{label}}, {{key}}로 되돌리기",
+            "done": "완료",
+            "archived": "아카이브됨",
+            "archivedCount": "{{count}}개 아카이브됨"
+        },
+        "done": {
+            "archiveAll": "모두 아카이브",
+            "archiveAllTitle": "완료된 채팅 {{count}}개를 아카이브할까요?",
+            "archiveAllTitleOne": "완료된 채팅을 아카이브할까요?",
+            "archiveAllDesc": "아카이브에서 언제든 다시 볼 수 있어요."
         }
     },
     "windowControls": {
@@ -6529,6 +6560,11 @@
             "groupByWorkspace": "워크스페이스별로 묶기",
             "groupByStatus": "상태별로 묶기",
             "wsStyle": "워크스페이스 스타일",
+            "filter": "필터",
+            "unreadOnly": "읽지 않은 항목만",
+            "groupAndSort": "그룹 및 정렬",
+            "manageWorkspace": "{{name}} 관리",
+            "wsStyleFilter": "필터 아이콘",
             "wsStyleChips": "칩",
             "wsStyleCards": "카드",
             "wsStyleDeck": "덱",
@@ -6571,6 +6607,8 @@
             "hintWorkspace": "워크스페이스",
             "moreAgents": "에이전트 더 설치…",
             "defaultTip": "새 {{agent}} 채팅 (오른쪽 클릭하면 메뉴 열기)",
+            "defaultTipIn": "{{name}}에 새 {{agent}} 채팅 (오른쪽 클릭하면 메뉴 열기)",
+            "in": "{{name}}에 새로 만들기",
             "defaultBadge": "기본값"
         },
         "sort": {
@@ -7269,7 +7307,8 @@
             "section": "완료",
             "back": "목록으로 되돌렸어요",
             "busy": "이 채팅은 아직 끝나지 않았어요",
-            "changeFailed": "'완료' 목록을 업데이트하지 못했어요: {{error}}"
+            "changeFailed": "'완료' 목록을 업데이트하지 못했어요: {{error}}",
+            "archiveAllDesc": "이전 채팅에서 언제든 다시 볼 수 있어요."
         },
         "widget": {
             "thisComputer": "이 컴퓨터",
@@ -7364,7 +7403,10 @@
         "paneLeft": "왼쪽",
         "paneRight": "오른쪽",
         "paneTop": "위쪽",
-        "paneBottom": "아래쪽"
+        "paneBottom": "아래쪽",
+        "goneNote": "이 파일은 이제 없어요. 아래는 이 채팅에서 작성한 내용이에요.",
+        "unreachNote": "지금은 이 파일을 읽을 수 없어요. 아래는 이 채팅에서 작성한 내용이에요.",
+        "allChanges": "변경 {{count}}개 모두 보기"
     },
     "board": {
         "title": "보드",
@@ -7493,7 +7535,14 @@
             "metricShort": "목표 지표",
             "metricDesc": "선택적 벤치마크 지표와 목표값",
             "frozenShort": "동결 경로",
-            "frozenDesc": "에이전트가 수정할 수 없는 파일"
+            "frozenDesc": "에이전트가 수정할 수 없는 파일",
+            "mode": "Verification",
+            "modeAuto": "AI Auto",
+            "modeCustom": "Custom",
+            "autoDesc": "AI automatically chooses and dry-runs the right check for each task",
+            "probeBtn": "Preview & test",
+            "autoBadge": "AI Auto",
+            "goalPh": "Optional: describe in plain language what counts as passing"
         },
         "autopilot": {
             "enable": "오토파일럿 (검증 통과까지 반복)",
@@ -7858,7 +7907,7 @@
         },
         "obj": {
             "remove": "제거",
-            "add": "명령 추가, 예: go test ./..."
+            "add": "Describe what counts as done, e.g. all unit tests pass and build succeeds"
         },
         "signoff": "리뷰어가 승인",
         "filter": {
@@ -8186,5 +8235,9 @@
         "errorAuth": "웹 페이지를 게시하려면 로그인하거나 설정 → 데이터에서 공유 서버 토큰을 설정하세요.",
         "errorUnreachable": "공유 서버에 연결할 수 없습니다. 네트워크 또는 설정 → 데이터의 공유 서버 URL을 확인하세요.",
         "openShareSettings": "공유 설정"
+    },
+    "lightbox": {
+        "hintSingle": "스크롤로 확대/축소 · Esc로 닫기",
+        "hintMulti": "← →로 탐색 · 스크롤로 확대/축소 · Esc로 닫기"
     }
 }

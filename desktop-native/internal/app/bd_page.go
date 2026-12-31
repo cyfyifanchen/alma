@@ -99,12 +99,12 @@ func bdStatusMark(c *ui.Context, p *theme.Palette, status herdr.AgentStatus, id 
 
 // ---- the sidebar's entry ----
 
-// bdEntry is Boards at the top of the herdr sidebar's list: shown once
-// the server of the computer the sidebar shows has answered with boards
-// (a remembered computer's own Alma, through the tunnel).
-func (a *App) bdEntry(c *ui.Context, p *theme.Palette, sel hdsSel) {
+// bdEntry is Boards in the herdr sidebar's foot: shown once the server of
+// the computer the sidebar shows has answered with boards (a remembered
+// computer's own Alma, through the tunnel). It says whether it is there.
+func (a *App) bdEntry(c *ui.Context, p *theme.Palette, sel hdsSel) bool {
 	if !a.featOn(featBoards) { // features_shown.go
-		return
+		return false
 	}
 	host := herdr.LocalHostID
 	if sel.Host != nil {
@@ -115,40 +115,15 @@ func (a *App) bdEntry(c *ui.Context, p *theme.Palette, sel hdsSel) {
 		a.bdProbeOf(st)
 	}
 	if !st.avail {
-		return
-	}
-	active := a.cvRoute() == bdRoute
-	label := i18n.T("board.title", "Boards")
-	b := ui.ButtonBase(c.Key("bd-entry")).FillWidth().Shrink(0).Height(32).Gap(8).Radius(7).Padding(0, 8).
-		AlignItems(ui.Center).Label(label).Margin(0, 0, 4, 0)
-	fg := p.Foreground.Alpha(0.78)
-	if active {
-		fg = p.Foreground
-	} else if b.Hovered() {
-		b.Background(rowHover(p))
-	}
-	b.Transition(colorFade(150 * time.Millisecond))
-	fg = fadeColor(b, fgKey{}, fg, 150*time.Millisecond)
-	sc := float32(1)
-	if b.Pressed() {
-		sc = .985
-	}
-	if sc = b.AnimateWith(bdPressKey{}, sc, bdPressDur, bdEaseOut); sc != 1 {
-		b.TransformOrigin(.5, .5).Scale(sc, sc)
+		return false
 	}
 	needs := 0
 	for _, bd := range st.boards {
 		needs += bd.Counts.NeedsYou
 	}
-	b.Children(func() {
-		if active && !w3On() {
-			ui.Box(c.Key("hl")).Absolute().Left(0).Top(0).Right(0).Bottom(0).Radius(7).Background(p.Foreground.Alpha(0.07)).PassThrough().
-				Transition(ui.ElementTransition{Animation: &hdsSpring, Match: hdsRowMatch{}})
-		}
-		ui.Icon(c, bdIKanban).Size(14, 14).Shrink(0).TextColor(fg)
-		ui.Text(c, label).Grow(1).MinWidth(0).TextAlign(ui.Start).FontSize(textSm).LineHeight(lhSm).TextColor(fg).MaxLines(1)
-		if needs > 0 {
-			bdNeedsCount(c, p, needs)
+	b := footIcon(c, p, "bd-entry", bdIKanban, i18n.T("board.title", "Boards"), a.cvRoute() == bdRoute, func() {
+		if needs > 0 { // a card waits on you
+			ui.Box(c.Key("needs")).Absolute().Top(4).Right(4).Size(5, 5).Radius(999).Background(hdsOrange500).PassThrough()
 		}
 	})
 	if b.Clicked() {
@@ -157,6 +132,7 @@ func (a *App) bdEntry(c *ui.Context, p *theme.Palette, sel hdsSel) {
 		}
 		a.navigate(bdRoute)
 	}
+	return true
 }
 
 // bdNeedsCount is a small orange count of cards waiting on the person.

@@ -1947,7 +1947,7 @@ Usage:
   alma terminal <exec|read|write|list|create|kill>   The terminal panel's sessions (alias: term)
   alma preview <start|stop|status|detect>   Live preview server for the workspace
 
-  alma send <photo|file|audio|video|voice> [--chat <id> | --thread <id>] <path> [caption]   Send a file to a chat or thread
+  alma send <photo|file|audio|video|voice> [--chat <id> | --thread <id>] <path> [caption]   Send a file to a chat or thread; the caption says what it is and shows with it
   alma send widget "/absolute/path/widget.html" [title]   In a herdr pane: a live page drawn in the user's Alma chat
   alma send text [--platform weixin|telegram|discord|feishu|lark|dingtalk] [--chat <id>] "<text>"   Send text as is to a channel chat (--file <path|-> for a file or stdin)
   alma send chats [--json]   The chats of plugins' channels, by the address --chat and cron's --deliver-to take
@@ -8616,6 +8616,7 @@ Without --squad: the squad of the project this folder is in.`;
                 process.exit(1);
             }
             const agent = flag('--to') || 'alma';
+            const account = flag('--account');
             const computer = flag('--computer');
             const cwd = flag('--cwd');
             const workspace = flag('--workspace');
@@ -8628,6 +8629,7 @@ Without --squad: the squad of the project this folder is in.`;
                 from,
                 to: {
                     agent,
+                    ...(account ? { account } : {}),
                     computer: placed.computer,
                     cwd: placed.cwd ? _path.resolve(placed.cwd) : placed.cwd,
                     workspace: placed.workspace,
@@ -9379,9 +9381,30 @@ Without --squad: the squad of the project this folder is in.`;
         }
         if (sub === 'detect-verify') {
             const boardQ = flag('--board');
+            const cardQ = flag('--card');
+            const titleQ = flag('--title');
+            const useAI = has('--ai') || !!cardQ || !!titleQ;
             const dir = rest.join(' ').trim();
+            const resolvedDir = dir ? _path.resolve(dir.replace(/^~(?=$|\/)/, _os.homedir())) : '';
+            if (useAI) {
+                const body = { dryRun: !has('--no-dry-run') };
+                if (resolvedDir) body.dir = resolvedDir;
+                if (boardQ) body.boardId = boardQ;
+                if (cardQ) body.cardId = await resolveCardArg(cardQ);
+                if (titleQ) body.title = titleQ;
+                const o = await call('POST', '/api/boards/detect-verify', body);
+                if (asJson) {
+                    console.log(JSON.stringify(o, null, 2));
+                    return;
+                }
+                const v = o.verify || {};
+                const dry = o.dryRunRan ? ` (dry-run exit=${o.dryRunExit}, ${o.dryRunDurationMs}ms)` : '';
+                console.log(`[${o.source || 'auto'}] ${v.command || '(review gate)'}${dry}`);
+                if (v.autoSummary) console.log(`  ${v.autoSummary}`);
+                return;
+            }
             const qs = new URLSearchParams();
-            if (dir) qs.set('dir', _path.resolve(dir.replace(/^~(?=$|\/)/, _os.homedir())));
+            if (resolvedDir) qs.set('dir', resolvedDir);
             if (boardQ) qs.set('boardId', boardQ);
             const o = await call('GET', `/api/boards/detect-verify?${qs.toString()}`);
             if (asJson) {
@@ -9700,9 +9723,11 @@ Without --squad: the squad of the project this folder is in.`;
                         ? `  [disconnected${c.disconnected?.command ? `: ${c.disconnected.command}` : ''}]`
                         : c.status === 'usage_limited'
                           ? `  [usage limit${c.usage_limit?.reset_text ? `: resets ${c.usage_limit.reset_text}` : ''}]`
-                          : c.sleeping
-                            ? '  [sleeping]'
-                            : '';
+                          : c.status === 'account_error'
+                            ? `  [account error${c.account_error?.kind ? `: ${c.account_error.kind}` : ''}]`
+                            : c.sleeping
+                              ? '  [sleeping]'
+                              : '';
                     console.log(`    ${c.pane_id.padEnd(10)} ${(c.agent || 'none').padEnd(6)} ${(c.agent || c.status === 'disconnected' ? c.status : 'no agent (a shell, or its agent exited)').padEnd(13)} ${c.tab}${c.title ? ` — ${c.title}` : ''}${c.cwd && c.cwd !== w.folder ? `  (${short(c.cwd)})` : ''}${healthTag}${grp?.name ? `  [group: ${grp.name}]` : ''}${c.followed ? '  [followed]' : ''}`);
                 }
             }
@@ -9881,6 +9906,7 @@ Without --squad: the squad of the project this folder is in.`;
                 cwd: (c => (c && computer ? short(c) : c))(flag('--cwd')), // the shell's ~ is this computer's
                 pane: normPane(flag('--pane') ?? flag('-p')),
                 agent: flag('--agent'),
+                account: flag('--account'),
                 title: flag('--title'),
                 // The model the new chat's agent starts on: its own --model flag (claude, codex and pi all take it).
                 args: (m => (m ? ['--model', m] : undefined))(flag('--model')),
@@ -10122,6 +10148,76 @@ Without --squad: the squad of the project this folder is in.`;
             console.log(stop ? `✅ No longer following ${pane}.` : `✅ Following ${pane}: you'll be told each time it stops, until it is done.`);
             return;
         }
+        if (sub === 'candidates' || sub === 'failover-candidates') {
+            const pane = normPane(flag('--pane') ?? flag('-p'));
+            const agent = flag('--agent');
+            const account = flag('--account');
+            const asJson = takeSwitch('--json');
+            const qs = new URLSearchParams();
+            if (pane) qs.set('pane', pane);
+            if (agent) qs.set('agent', agent);
+            if (account) qs.set('account', account);
+            const suffix = qs.toString() ? `?${qs.toString()}` : '';
+            const o = await api('GET', `${hp}/failover-candidates${suffix}`);
+            if (o.error) {
+                console.error(`Error: ${o.error.message} (${o.error.code})`);
+                process.exit(1);
+            }
+            if (asJson) {
+                console.log(JSON.stringify(o, null, 2));
+                return;
+            }
+            const fmt = c => {
+                const who = `${c.agent}${c.accountName ? ` (${c.accountName})` : c.accountId ? ` (${c.accountId})` : ''}`;
+                const q = c.quotaKnown ? (c.unlimited ? 'unlimited' : `${c.minLeftPercent}% left`) : c.verified ? 'signed in' : 'installed';
+                const extra = c.excludedReason ? ` [${c.excludedReason}]` : '';
+                return `  ${who.padEnd(26)} ${q}${c.accountId ? `  --account ${c.accountId}` : ''}${extra}`;
+            };
+            if (o.candidates?.length) {
+                console.log('Available failover targets (ranked):');
+                for (const c of o.candidates) console.log(fmt(c));
+            } else {
+                console.log('No available failover targets.');
+            }
+            if (o.skipped?.length) {
+                console.log('Skipped:');
+                for (const c of o.skipped) console.log(fmt(c));
+            }
+            return;
+        }
+        if (sub === 'handoff') {
+            const pane = normPane(flag('--pane') ?? flag('-p'));
+            const to = flag('--to') ?? flag('--agent');
+            const account = flag('--account');
+            const model = flag('--model');
+            const effort = flag('--effort') ?? flag('--reasoning-effort');
+            const reason = flag('--reason');
+            const note = rest.join(' ').trim();
+            if (!pane) {
+                console.error('Usage: alma herdr handoff --pane <pane id> [--to <agent>] [--account <id|name>] [--model <M>] [--effort <E>] ["<continuation note>"]');
+                process.exit(1);
+            }
+            const o = await api('POST', `${hp}/handoff`, {
+                pane,
+                ...(to ? { to } : {}),
+                ...(account ? { account } : {}),
+                ...(model ? { model } : {}),
+                ...(effort ? { effort } : {}),
+                ...(reason ? { reason } : {}),
+                ...(note ? { note } : {}),
+            });
+            if (o.error) {
+                console.error(`Error: ${o.error.message} (${o.error.code})`);
+                process.exit(1);
+            }
+            if (computer && o.line) o.line = `${o.line} on "${computer.label.replace(/"/g, "'")}" (${computer.id})`;
+            if (o.line) console.log(`✅ ${o.line}`);
+            const accSuffix = o.to?.account_name ? ` (${o.to.account_name})` : o.to?.account ? ` (${o.to.account})` : '';
+            console.log(`Handed off ${pane} -> ${o.to?.pane_id} [${o.to?.agent}${accSuffix}]${o.followed ? ' (watch transferred)' : ''}`);
+            if (o.to?.cwd) console.log(`Folder: ${short(o.to.cwd)}`);
+            if (o.line) console.log(`✅ ${o.line}`);
+            return;
+        }
         // A file into a pane's folder, on the pane's computer (`--computer`, or
         // herdr's own other machines): the counterpart of `alma send file`.
         if (sub === 'put') {
@@ -10301,7 +10397,7 @@ Without --squad: the squad of the project this folder is in.`;
             } else console.log(`Its output: alma herdr read --pane ${pane}${computer ? ` --computer ${computer.id}` : ''}`);
             return;
         }
-        console.error(`Unknown: alma herdr ${sub}. Try: alma herdr computers [--workspaces] | where | workspaces | chats [workspace] | new | send | group | card | answer | close | follow | run | keys | read | put | sleep | wake  (--computer <name> runs it on another computer; --computer auto on new picks the one with the project)`);
+        console.error(`Unknown: alma herdr ${sub}. Try: alma herdr computers [--workspaces] | where | workspaces | chats [workspace] | new | send | handoff | candidates | group | card | answer | close | follow | run | keys | read | put | sleep | wake  (--computer <name> runs it on another computer; --computer auto on new picks the one with the project)`);
         process.exit(1);
     }
 
@@ -13271,9 +13367,14 @@ Without --squad: the squad of the project this folder is in.`;
         let widgetDesc;
         let widgetCardId;
         let voiceText;
+        let captionFlag;
 
         for (let i = 0; i < sendArgs.length; i++) {
             const token = sendArgs[i];
+            if (token === '--caption' && sendArgs[i + 1] !== undefined) {
+                captionFlag = sendArgs[++i];
+                continue;
+            }
             if (token === '--chat' && sendArgs[i + 1]) {
                 chatId = sendArgs[++i];
                 chatIdExplicit = true;
@@ -13304,7 +13405,7 @@ Without --squad: the squad of the project this folder is in.`;
         }
 
         const actualFilePath = positional[0];
-        const actualCaption = positional.slice(1).join(' ') || undefined;
+        const actualCaption = (captionFlag ?? positional.slice(1).join(' ')) || undefined;
         const isVoice = (subcmd || '').toLowerCase() === 'voice';
 
         if (voiceText !== undefined && !isVoice) {
@@ -13347,6 +13448,11 @@ Without --squad: the squad of the project this folder is in.`;
                 console.error(`❌ Use the file's absolute path: alma send ${subcmd} "${abs}"`);
                 process.exit(1);
             }
+            // What the file is, or a widget's title, on the line right after the
+            // one that names the file, where the herdr chat reads it. The first
+            // line stays word for word: Almas from before captions look for it.
+            const caption = Array.from((actualCaption || '').replace(/\s+/g, ' ').trim()).slice(0, 2000).join('').trim();
+            const captionLine = caption ? `\nCaption: ${caption}` : '';
             if (subcmd.toLowerCase() === 'widget') {
                 // The herdr chat reads the file and draws it inline, as widgetRenderer.
                 if (!/\.html?$/i.test(abs)) {
@@ -13360,10 +13466,10 @@ Without --squad: the squad of the project this folder is in.`;
                 // The whole path, on a line of its own: the herdr chat reads what was
                 // sent from it (hdc_filecards.go hdcSentOutput), which holds even when
                 // the command names the file through "$F", $(…) or a heredoc.
-                console.log(`✅ Sent ${abs} to the user: their Alma chat draws it as a live widget.`);
+                console.log(`✅ Sent ${abs} to the user: their Alma chat draws it as a live widget.${captionLine}`);
                 return;
             }
-            console.log(`✅ Sent ${abs} to the user: it shows in their Alma chat as a file they can open.`);
+            console.log(`✅ Sent ${abs} to the user: it shows in their Alma chat as a file they can open.${captionLine}`);
             return;
         }
         if ((subcmd || '').toLowerCase() === 'widget') {
