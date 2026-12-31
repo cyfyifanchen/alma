@@ -42,17 +42,23 @@ const ux55FavTTL = 2 * time.Minute
 // ux55Image is the picture ws's tile shows: the picked image icon, else
 // the project's own favicon; nil for an emoji or the letter.
 func (a *App) ux55Image(ws *api.Workspace) ui.ImageSource {
+	img, _ := pjDataImage(a.ux55ImageURL(ws)) // an emoji is no image
+	return img
+}
+
+// ux55ImageURL is that picture's data: URL, or the emoji picked for ws; ""
+// for the letter.
+func (a *App) ux55ImageURL(ws *api.Workspace) string {
 	if ws == nil {
-		return nil
+		return ""
 	}
 	if ws.Icon != nil && *ws.Icon != "" {
-		img, _ := pjDataImage(*ws.Icon)
-		return img // an emoji is no image
+		return *ws.Icon
 	}
 	// The plain chats' folder is no project: a picture in it is one an agent
 	// left there.
 	if ws.IsTemporary || sbProjChats(ws) || ws.RemoteHostID != nil && *ws.RemoteHostID != "" || ws.Path == "" {
-		return nil
+		return ""
 	}
 	key := ws.ID + "\x00" + ws.Path
 	ux55FavMu.Lock()
@@ -88,11 +94,10 @@ func (a *App) ux55Image(ws *api.Workspace) ui.ImageSource {
 		}()
 	}
 	ux55FavMu.Unlock()
-	if v == nil || *v == "" {
-		return nil
+	if v == nil {
+		return ""
 	}
-	img, _ := pjDataImage(*v)
-	return img
+	return *v
 }
 
 // ux55ICO is an .ico's largest picture as PNG: a PNG entry as it is, a

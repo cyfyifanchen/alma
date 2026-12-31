@@ -1901,13 +1901,14 @@ func (a *App) sbGroupHeader(c *ui.Context, p *theme.Palette, g *sbProjGroup) {
 				}
 			}
 			left.Children(func() {
-				img := a.ux55Image(g.ws) // ux55_project_favicon.go
+				logo := a.ux55ImageURL(g.ws) // ux55_project_favicon.go
+				img, _ := pjDataImage(logo)
 				sbHeadLead(c, p, !closed, func() {
 					switch {
 					case w3On():
 						w3Folder(c, closed) // w3_tree.go
 					case img != nil:
-						ui.Image(c, img).Size(16, 16).Fit(ui.Contain).Radius(3.25)
+						hdsLogoAlone(c, p, logo, img, 16, 3.25)
 					case g.emoji:
 						ui.Text(c, g.glyph).FontSize(11).LineHeight(1)
 					case g.chats:

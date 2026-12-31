@@ -90,10 +90,11 @@ func (a *App) pjIdentity(c *ui.Context, p *theme.Palette, ws *api.Workspace) {
 		// Icon trigger: a 28px tile (an image goes without the tile).
 		trig := ui.ButtonBase(c.Key("icon")).Size(22.75, 22.75).Radius(6.5).Justify(ui.Center).AlignItems(ui.Center).Shrink(0).
 			Label(T("projectCard.changeIcon", "Change icon")).Tooltip(T("projectCard.changeIcon", "Change icon"))
-		img, isImg := pjDataImage(icon)
+		logo := icon
+		img, isImg := pjDataImage(logo)
 		if !isImg && icon == "" { // ux55: the project's own favicon
-			img = a.ux55Image(ws)
-			isImg = img != nil
+			logo = a.ux55ImageURL(ws)
+			img, isImg = pjDataImage(logo)
 		}
 		if !isImg {
 			trig.Border(1, p.Foreground.Alpha(0.08)).Background(p.Foreground.Alpha(0.04))
@@ -103,7 +104,7 @@ func (a *App) pjIdentity(c *ui.Context, p *theme.Palette, ws *api.Workspace) {
 		}
 		trig.Transition(colorFade(hoverDuration)).Children(func() {
 			if isImg {
-				ui.Image(c, img).Size(22.75, 22.75).Fit(ui.Contain).Radius(4.875)
+				hdsLogoAlone(c, p, logo, img, 22.75, 4.875)
 				return
 			}
 			g, emoji := sbGlyph(ws, name)

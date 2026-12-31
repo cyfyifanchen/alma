@@ -731,15 +731,18 @@ func (a *App) hdsWsCard(c *ui.Context, p *theme.Palette, sel hdsSel, ws *herdr.W
 		tile = base
 	}
 	name = fadeColor(b, fgKey{}, name, 200*time.Millisecond)
-	logo := a.hdsWsIcon(sel, id) // hds_wsicons.go: the project's own logo
+	look := a.hdsWsLookOf(sel, id) // hds_wsicons.go: the project's own logo
+	plate, plated := look.tone.plate(p.Dark)
 	b.Children(func() {
 		mk := ui.Box(c.Key("wsmark:"+id)).Size(22, 22).Shrink(0).Radius(6).Justify(ui.Center).AlignItems(ui.Center)
-		if logo == nil { // a logo goes without the tile, as a project's in the sidebar
+		if look.img == nil { // a logo goes without the tile, as a project's in the sidebar
 			mk.Background(tile).Transition(colorFade(200 * time.Millisecond))
+		} else if plated {
+			mk.Background(plate)
 		}
 		mk.Children(func() {
-			if logo != nil {
-				ui.Image(c, logo).Size(22, 22).Fit(ui.Contain).Radius(5)
+			if look.img != nil {
+				hdsLogoImage(c, look, 22, 5, plated)
 				return
 			}
 			if ws == nil {
