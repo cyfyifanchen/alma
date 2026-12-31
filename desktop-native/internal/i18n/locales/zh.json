@@ -4739,7 +4739,7 @@
         "draftOpenConsult": "在咨询里让 Alma 起草",
         "changeIcon": "更换图标",
         "searchEmoji": "搜索 emoji",
-        "useLetterIcon": "改回首字母",
+        "fromPicture": "选择图片",
         "fromApp": "从本机应用选择",
         "fromWebsite": "使用网站图标",
         "siteUrlPlaceholder": "网址，例如 github.com",

@@ -4731,7 +4731,7 @@
         "draftOpenConsult": "Поручить Alma заполнить её в режиме консультации",
         "changeIcon": "Сменить значок",
         "searchEmoji": "Поиск эмодзи",
-        "useLetterIcon": "Использовать букву",
+        "fromPicture": "Выбрать изображение",
         "fromApp": "Выбрать из установленных приложений",
         "fromWebsite": "Взять значок сайта",
         "siteUrlPlaceholder": "Адрес сайта, например github.com",

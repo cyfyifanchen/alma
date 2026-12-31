@@ -7,7 +7,9 @@ package app
 // index.html links…). Alma's project tile showed only a letter, and even
 // an app or site icon picked in the project card came out as the letter.
 // The tile and the card now show the picked image, else the project's own
-// favicon; an emoji or the letter only when there is neither.
+// icon; an emoji or the letter only when there is neither. The server finds
+// it the way the Agents screen's workspace icons are found: app icons, logos
+// and favicons wherever they are in the project.
 
 import (
 	"bytes"
@@ -47,7 +49,9 @@ func (a *App) ux55Image(ws *api.Workspace) ui.ImageSource {
 		img, _ := pjDataImage(*ws.Icon)
 		return img // an emoji is no image
 	}
-	if ws.IsTemporary || ws.RemoteHostID != nil && *ws.RemoteHostID != "" || ws.Path == "" {
+	// The plain chats' folder is no project: a picture in it is one an agent
+	// left there.
+	if ws.IsTemporary || sbProjChats(ws) || ws.RemoteHostID != nil && *ws.RemoteHostID != "" || ws.Path == "" {
 		return nil
 	}
 	key := ws.ID + "\x00" + ws.Path
@@ -64,19 +68,22 @@ func (a *App) ux55Image(ws *api.Workspace) ui.ImageSource {
 		cl, ctx, id := a.client, a.ctx, ws.ID
 		go func() {
 			u, err := cl.WorkspaceFavicon(ctx, id)
-			a.update(func() {
+			a.updateIf(func() bool { // the same answer as last time draws nothing
 				ux55FavMu.Lock()
 				defer ux55FavMu.Unlock()
 				if err != nil {
 					if !stale {
 						delete(ux55Fav, key) // ask again next time
 					}
-					return
-				}
-				if old := ux55Fav[key]; old == nil || *old != u {
-					ux55Fav[key] = &u
+					return false
 				}
 				ux55FavAt[key] = time.Now()
+				shown := ""
+				if old := ux55Fav[key]; old != nil {
+					shown = *old
+				}
+				ux55Fav[key] = &u
+				return shown != u
 			})
 		}()
 	}

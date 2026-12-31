@@ -20,6 +20,7 @@ type pjIdentState struct {
 
 	pop     bool
 	pres    presence
+	side    string // the sidebar project the popover hangs from, "" for the card (pj_sideicon.go)
 	view    string // "", "apps", "site"
 	emojiQ  string
 	emojiF  bool
@@ -113,10 +114,12 @@ func (a *App) pjIdentity(c *ui.Context, p *theme.Palette, ws *api.Workspace) {
 			}
 		})
 		if trig.Clicked() {
-			st.pop = !st.pop
+			st.pop, st.side = !st.pop, ""
 			st.view, st.emojiQ, st.emojiF, st.appsF, st.siteF = "", "", false, false, false
 		}
-		a.pjIconPopover(c, p, ws, trig, icon != "")
+		if st.side == "" {
+			a.pjIconPopover(c, p, ws, trig, icon != "")
+		}
 
 		if st.renaming {
 			in := ui.TextInputBase(c.Key("rename"), &st.name).Height(22.75).Padding(0, 4.875).Radius(radiusSm).
@@ -229,7 +232,11 @@ func (a *App) pjIconPopover(c *ui.Context, p *theme.Palette, ws *api.Workspace, 
 		w, h = szPjSubW+2, szPjSubH+2 // sz_pj_sub.go
 	}
 	ui.PopoverBase(c, trig, &shown, func(panel ui.Element) {
-		panel.AttachTo(trig, ui.AnchorTopStart, ui.AnchorBottomStart)
+		if st.side != "" { // under the sidebar's header
+			panel.AttachTo(trig, ui.AnchorBottomStart, ui.AnchorTopStart)
+		} else {
+			panel.AttachTo(trig, ui.AnchorTopStart, ui.AnchorBottomStart)
+		}
 		pjPopPanel(panel, p, &st.pres, open, w)
 		if h > 0 {
 			panel.Height(h)

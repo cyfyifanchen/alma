@@ -2005,6 +2005,7 @@ func (a *App) sbGroupHeader(c *ui.Context, p *theme.Palette, g *sbProjGroup) {
 			}
 		case h.Clicked() && c.Modifiers()&ui.Alt != 0: // pa_projall.go: Option-click folds or opens them all
 			a.paSetAll(!s.projCollapsed[g.id])
+		case h.Clicked() && a.pjSideIconClose(g.id): // a press beside its open icon popover
 		case h.Clicked():
 			a.sbProjToggle(g.id)
 		}
@@ -2012,7 +2013,9 @@ func (a *App) sbGroupHeader(c *ui.Context, p *theme.Palette, g *sbProjGroup) {
 			b := h.Bounds()
 			x, y, _ := h.PointerPosition()
 			s.wsMenu = &sbWsMenuState{wsID: g.id, x: b.X + x, y: b.Y + y}
+			a.pjSideIconClose(g.id)
 		}
+		a.pjSideIcon(c, p, g.ws, h) // pj_sideicon.go
 	})
 }
 

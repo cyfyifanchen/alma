@@ -4681,7 +4681,7 @@
         "draftOpenConsult": "상담에서 Alma에게 초안 맡기기",
         "changeIcon": "아이콘 변경",
         "searchEmoji": "이모지 검색",
-        "useLetterIcon": "대신 글자 사용",
+        "fromPicture": "이미지 선택",
         "fromApp": "설치된 앱에서 선택",
         "fromWebsite": "웹사이트 아이콘 사용",
         "siteUrlPlaceholder": "웹사이트 주소, 예: github.com",

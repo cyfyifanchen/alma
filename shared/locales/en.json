@@ -4741,7 +4741,7 @@
         "draftOpenConsult": "Have Alma draft it in Consult",
         "changeIcon": "Change icon",
         "searchEmoji": "Search emoji",
-        "useLetterIcon": "Use the letter instead",
+        "fromPicture": "Choose a picture",
         "fromApp": "Choose from installed apps",
         "fromWebsite": "Use a website’s icon",
         "siteUrlPlaceholder": "Website address, e.g. github.com",
