@@ -702,6 +702,9 @@ func New(cfg Config) *Server {
 		s.limitResume.observe(frame)  // limitresume.go
 		s.TeamHost.ThreadEvent(frame) // G283: the members, while Node is idle
 		s.idleThreadHookEvent(frame)  // file-based thread.created/deleted while Node is idle
+		if s.Archive != nil && r.Enabled(archiver.Group) {
+			s.Archive.Observe(frame) // a deleted or incognito chat keeps no archive
+		}
 	}
 	s.Threads.HiddenThread = s.lanes.Has    // after OnBroadcast: the orchestrator above hears a lane, no client does
 	s.Threads.LiveRooms = func() []string { // a room's members think in their lanes: it has no turn of its own
@@ -1049,6 +1052,10 @@ func New(cfg Config) *Server {
 		return rec.ID, rec.Version, rec.Title, rec.Description, rewrittenHTML, nil
 	}
 	s.trash = ths
+	if r.Enabled(archiver.Group) { // a chat gone for good, or back from Recently Deleted
+		ths.ArchiveForget = func(ids ...string) { s.Archive.Forget(ids...) }
+		ths.ArchiveSoon = func(id string) { s.Archive.ArchiveThread(id) }
+	}
 	if threadshttp.WorktreeCleanupInGo() {
 		ths.RemoveWorktree = workspaces.RemoveWorktree // G336
 	}
@@ -1441,7 +1448,7 @@ func New(cfg Config) *Server {
 		return genSmallText(ctx, refsGen, s.DB, system, prompt, "", "[References] generateSmallText failed")
 	}
 	s.Refs.Register(r)
-	s.Archive = &archiver.Service{DB: s.DB, Dir: s.archiveDir} // B54
+	s.Archive = &archiver.Service{DB: s.DB, Dir: s.archiveDir, OwnDir: s.ownArchiveDir()} // B54
 	s.Archive.Register(r)
 	s.UsageMig = &usage.Migrator{DB: s.DB, ThreadSync: s.Bridge.ThreadSync} // B55
 	s.UsageMig.Register(r)

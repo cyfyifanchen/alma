@@ -4928,6 +4928,8 @@ export class APIServer {
     private leadTurnForGo: ((threadId: string, text: string) => Promise<'started' | 'busy' | 'failed'>) | null = null;
     private notificationWatcher: MacNotificationWatcher | null = null;
     private threadArchiver: ThreadArchiver | null = null;
+    /** Chats deleted before the archiver was up. */
+    private archivesToForget: string[] = [];
     private activityRecorderService: ActivityRecorderService | null = null;
     private activityStore: ActivityStore | null = null;
     private activityAnalyzer: ActivityAnalyzer | null = null;
@@ -17033,6 +17035,7 @@ Write it in the same language as the user's message (or the agent's reply if the
         try {
             const purged = databaseService.purgeExpiredTrashedThreads();
             for (const entry of purged) for (const ws of entry.workspaceIds) void this.trashOrphanedChatWorkspace(ws);
+            this.forgetThreadArchives(purged.map(entry => entry.threadId));
             if (purged.length > 0) console.log(`[ThreadTrash] purged ${purged.length} chat(s) deleted over 30 days ago`);
         } catch (error) {
             console.error('[ThreadTrash] purge failed:', error);
@@ -17057,6 +17060,7 @@ Write it in the same language as the user's message (or the agent's reply if the
             if (result.status === 'exists') return res.status(409).json({ error: 'A thread with this id already exists' });
             console.log(`[ThreadTrash] restored ${req.params.id}`);
             this.broadcastThreadSync('thread_created', result.thread);
+            this.archiveThreadSoon(req.params.id); // its updated_at is older than the archiver's last pass
             res.json({ thread: result.thread });
         } catch (error) {
             console.error('Error restoring thread:', error);
@@ -17070,6 +17074,7 @@ Write it in the same language as the user's message (or the agent's reply if the
             const purged = databaseService.purgeTrashedThread(req.params.id);
             if (!purged) return res.status(404).json({ error: 'Deleted thread not found' });
             for (const ws of purged.workspaceIds) void this.trashOrphanedChatWorkspace(ws);
+            this.forgetThreadArchives([req.params.id]);
             res.status(204).send();
         } catch (error) {
             console.error('Error purging deleted thread:', error);
@@ -22381,6 +22386,8 @@ Write it in the same language as the user's message (or the agent's reply if the
     private applyThreadSyncSideEffects(type: string, data: any): boolean {
         // go-bridge(b79): a list the Go server stored reaches Node's mirror here.
         if (type === 'todo_update') mirrorTodoUpdate(data);
+        // A deleted or incognito chat keeps no Markdown archive.
+        if (data?.id && (type === 'thread_deleted' || (type === 'thread_updated' && data.isIncognito === true))) this.forgetThreadArchives([data.id]);
         if (type === 'context_compaction_started' && data?.threadId) {
             this.compactingThreads.set(data.threadId, Date.now());
         } else if (type === 'context_compacted' && data?.threadId) {
@@ -31834,16 +31841,8 @@ ${memoryList}`;
             // go-bridge(turn-finish): a Go turn reports to the Go archiver itself.
             if (archiveByGo) {
                 // nothing: Go's ArchiveThread runs once /turn/finish answers
-            } else if (GO_ARCHIVE_URL) {
-                goBridgePost(GO_ARCHIVE_URL, '/__alma_go/archive-node', { op: 'thread', threadId }).catch(err => {
-                    console.error(`[ThreadArchiver] Failed to archive thread ${threadId}:`, err);
-                });
-            } else if (this.threadArchiver) {
-                try {
-                    this.threadArchiver.archiveThread(threadId);
-                } catch {
-                    // ignore archive errors
-                }
+            } else {
+                this.archiveThreadSoon(threadId);
             }
         });
 
@@ -45471,6 +45470,31 @@ ${result.logs}
         }
     }
 
+    /** Writes a chat's archive once its turns settle (the Go server's archiver, else this process's). */
+    private archiveThreadSoon(threadId: string): void {
+        if (GO_ARCHIVE_URL) {
+            goBridgePost(GO_ARCHIVE_URL, '/__alma_go/archive-node', { op: 'thread', threadId }).catch(err => {
+                console.error(`[ThreadArchiver] Failed to archive thread ${threadId}:`, err);
+            });
+            return;
+        }
+        this.threadArchiver?.archiveThread(threadId);
+    }
+
+    /** Removes the archives of chats that were deleted, purged or made incognito. */
+    private forgetThreadArchives(threadIds: string[]): void {
+        if (threadIds.length === 0) return;
+        if (GO_ARCHIVE_URL) {
+            goBridgePost(GO_ARCHIVE_URL, '/__alma_go/archive-node', { op: 'forget', threadIds }).catch(err => {
+                console.error('[ThreadArchiver] Failed to remove archives:', err);
+            });
+        } else if (this.threadArchiver) {
+            void this.threadArchiver.forget(threadIds);
+        } else {
+            this.archivesToForget.push(...threadIds);
+        }
+    }
+
     private initializeThreadArchiver(): void {
         // The Go server runs it (GO_ARCHIVE_URL).
         if (GO_ARCHIVE_URL) return;
@@ -45484,8 +45508,9 @@ ${result.logs}
             // start() schedules its first pass a couple of minutes out, off the
             // startup path. With no archive state yet that pass covers every
             // thread, so there is no separate synchronous first-run archive.
-            this.threadArchiver = new ThreadArchiver(workspacePath);
+            this.threadArchiver = new ThreadArchiver(workspacePath, databaseService.getOrCreateDefaultWorkspace().path);
             this.threadArchiver.start();
+            this.forgetThreadArchives(this.archivesToForget.splice(0));
         } catch (err) {
             console.error('[ThreadArchiver] Init error:', err);
         }
