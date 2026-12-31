@@ -871,6 +871,9 @@ func (a *App) sbGtdRow(c *ui.Context, p *theme.Palette, it *sbGtdItem, t *api.Th
 			tfg = p.SidebarAccFg
 		}
 		row.Children(func() {
+			if !it.nest.isLgLeaf && it.nest.depth > 0 {
+				leadNestConnector(c, p, denH)
+			}
 			fold = a.sbNestChevron(c, p, id, it.nest.kids, tfg) // fork_nest.go: a source folds its forks
 			m := sbThreadMeta(t)
 			auto := !sel && m.AutoTodo != nil && m.GtdStatus == "todo"
