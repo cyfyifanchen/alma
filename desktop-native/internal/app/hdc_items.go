@@ -555,7 +555,7 @@ func hdcImageVersioned(url, src, home string) string {
 	if strings.HasPrefix(p, "~/") && home != "" {
 		p = home + p[1:]
 	}
-	if !filepath.IsAbs(p) || strings.Contains(url, "://") && !strings.Contains(url, "/api/herdr/file?") {
+	if !filepath.IsAbs(p) || strings.Contains(url, "://") && !strings.Contains(url, "/api/herdr/file?") && !strings.Contains(url, "/api/herdr/sent?") {
 		return url
 	}
 	if v := hdcFileVer(p); v != 0 {
@@ -631,16 +631,38 @@ func (a *App) hdcImageCol(c *ui.Context, p *theme.Palette, ps *hdcPaneSt, src st
 	return a.hdcImageIn(c, p, ps, src, maxH, ui.Rect{}, true)
 }
 
-// hdcImageIn reports whether there is a picture: one that couldn't be read
-// draws nothing.
-func (a *App) hdcImageIn(c *ui.Context, p *theme.Palette, ps *hdcPaneSt, src string, maxH float32, vp ui.Rect, fit bool) bool {
-	url := hdcImageURLFor(ps.sel, src)
-	if !ps.sel.Remote && ps.sel.Machine == "" {
-		url = hdcImageVersioned(url, src, hdcHome())
+// hdcSentImage is hdcImageCol for a picture the agent sent. The pictures'
+// route serves only what is under the home folder or a temporary one, links
+// followed, so one on an external drive was refused; the sent files' route
+// serves whatever the pane's transcript says was sent.
+func (a *App) hdcSentImage(c *ui.Context, p *theme.Palette, ps *hdcPaneSt, abs string, maxH float32) bool {
+	return a.hdcImageIn(c, p, ps, abs, maxH, ui.Rect{}, true, hdcSentURL(ps.sel, abs))
+}
+
+// hdcImageIn reports whether there is a picture: one that couldn't be read,
+// at its own address or at any of others, draws nothing.
+func (a *App) hdcImageIn(c *ui.Context, p *theme.Palette, ps *hdcPaneSt, src string, maxH float32, vp ui.Rect, fit bool, others ...string) bool {
+	versioned := func(url string) string {
+		if ps.sel.Remote || ps.sel.Machine != "" {
+			return url
+		}
+		return hdcImageVersioned(url, src, hdcHome())
 	}
+	url := versioned(hdcImageURLFor(ps.sel, src))
 	// Sized for where it's drawn, at 2x: up to maxH DIPs tall and as wide as
 	// a chat column gets. The gallery's 480 px tile came out blurred here.
 	pic := a.gwThumbFit(url, hdcImgMaxPx, int(maxH*2))
+	for _, o := range others {
+		if !pic.failed {
+			break
+		}
+		if o == "" {
+			continue // a pane this chat no longer has
+		}
+		if o = versioned(o); o != url {
+			url, pic = o, a.gwThumbFit(o, hdcImgMaxPx, int(maxH*2))
+		}
+	}
 	if pic.failed {
 		return false
 	}

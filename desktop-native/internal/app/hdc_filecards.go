@@ -146,15 +146,17 @@ func (a *App) hdcFileCards(c *ui.Context, p *theme.Palette, ps *hdcPaneSt, text 
 	if ps.sel == nil || ps.sel.Remote {
 		return
 	}
-	files := hdcReplyFiles(text, ps.sel.Pane.Cwd, hdcHome())
+	var files []string
+	for _, abs := range hdcReplyFiles(text, ps.sel.Pane.Cwd, hdcHome()) {
+		if !ps.sentFiles[abs] { // its card is with the call that sent it
+			files = append(files, abs)
+		}
+	}
 	if len(files) == 0 {
-		return
+		return // an empty column would still take a gap
 	}
 	ui.Column(c.Key("hdc-files")).Gap(chatStep).FillWidth().MaxWidth(440).Children(func() {
 		for _, abs := range files {
-			if ps.sentFiles[abs] {
-				continue // its card is with the call that sent it
-			}
 			ui.Column(c.Key(abs)).FillWidth().Children(func() { a.hdcFileCard(c, p, abs) })
 		}
 	})
@@ -685,9 +687,13 @@ func (a *App) hdcSentCards(c *ui.Context, p *theme.Palette, ps *hdcPaneSt, g []h
 			switch {
 			case msgFileKind(abs) == "image":
 				cell.Children(func() {
-					if a.hdcImageCol(c, p, ps, abs, 260) {
+					if a.hdcSentImage(c, p, ps, abs, 260) {
 						hdcSentCaption(c, p, s.caption)
+						return
 					}
+					// Deleted since, or not readable: its card says so much,
+					// where nothing left a blank as tall as the gaps around it.
+					ui.Column(c.Key("card")).FillWidth().MaxWidth(440).Children(func() { a.hdcFileCardFor(c, p, ps.sel, abs, s.caption) })
 				})
 			case cvIsVideo("", abs):
 				cell.Children(func() { a.hdcSentVideo(c, p, ps, s, i) })
